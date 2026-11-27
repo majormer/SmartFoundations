@@ -23,6 +23,7 @@
 #include "Hologram/FGSplineHologram.h"
 #include "Hologram/FGBuildableHologram.h"
 #include "Hologram/FGBlueprintHologram.h"
+#include "Holograms/Adapters/SFBlueprintAdapter.h"
 #include "Features/AutoConnect/SFBlueprintLiftSeams.h"
 #include "Hologram/FGConveyorPoleHologram.h"      // #341: belt-support parent hologram (covers stackable/wall/ceiling)
 #include "Hologram/FGFactoryBuildingHologram.h"   // [#497] grid-child validation cancel at the override the poles dispatch to
@@ -2223,7 +2224,10 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
                 FSFConveyorConstructionLinks::Prepare(self, constructionID);
             FSFBlueprintSeamService::CaptureBeltConstructionBindings(self, constructionID);
             for (auto* Copy : BlueprintChildren)
+            {
+                FSFBlueprintAdapter::SetGridCopyConstructionBounds(*self, *Copy);
                 FSFBlueprintSeamService::CaptureBeltConstructionBindings(Copy, constructionID);
+            }
             for (auto* Conduit : SeamConduitChildren)
                 if (auto* Belt = Cast<ASFConveyorBeltHologram>(Conduit)) Belt->CaptureConstructionPeers(constructionID);
 			const int32 MembersBeforeNative = out_children.Num();
