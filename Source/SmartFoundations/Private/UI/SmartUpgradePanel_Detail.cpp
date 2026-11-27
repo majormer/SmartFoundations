@@ -188,6 +188,23 @@ void USmartUpgradePanel::OnUpgradeCompleted(const FSFUpgradeExecutionResult& Res
 		}
 	}
 
+	// Keep the selection and the reason visible when the operation stops before
+	// processing a target. A scan refresh would replace the reason with its count.
+	if (!Result.bCompleted && !Result.bUncertain && Result.TotalProcessed == 0 && !Result.ErrorMessage.IsEmpty())
+	{
+		const FText Message = FText::Format(LOCTEXT("Upgrade_StoppedBeforeReplacement",
+			"Upgrade stopped before replacement. {0}"), FText::FromString(Result.ErrorMessage));
+		if (SharedStatusText)
+		{
+			SharedStatusText->SetText(Message);
+		}
+		if (StatusText)
+		{
+			StatusText->SetText(Message);
+		}
+		return;
+	}
+
 	// Update status with results
 	if (StatusText)
 	{
