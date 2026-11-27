@@ -1018,14 +1018,14 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
             {
                 scope(self, Inventory);
                 // Native payment follows Construct. Expansion consumes the staged
-                // grid and builds exact-endpoint wires outside the hologram tree,
+                // grid and builds staged wires outside the hologram tree,
                 // so a later quote would otherwise omit their cable cost. Keep only
                 // the authority's validated root quote, scoped to this native request.
                 FSFScalingSpec PaymentSpec;
                 if (self && self->CanConstruct() && FindStagedSpec(self, PaymentSpec, false)
                     && (PaymentSpec.bScaleDaisyChainPower
                         || PaymentSpec.ConduitPlan.ContainsByPredicate([](const FSFConduitPlanEntry& Entry)
-                            { return Entry.bExactPowerEndpoints; })))
+                            { return Entry.Kind == ESFConduitPlanKind::Wire; })))
                     SFProxyGridConstructionCost::RetainForRequest(self, self->GetCost(true));
                 return;
             }
@@ -1832,7 +1832,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 			// Designer: mBlueprintProxy is SaveGame, so a designer-resident buildable pointing
 			// at a Smart WORLD proxy makes the blueprint save chase that reference out of the
 			// designer ("saving a blueprint saves the whole world").
-            FSFNativeConstructionContext::FScope SpecGrouping(self, constructionID);
+            FSFNativeConstructionContext::FScope SpecGrouping(self, constructionID, bHasScaling);
 			AFGBlueprintProxy* GroupProxy = nullptr;
 			if (UWorld* World = self->GetWorld(); World && self->GetBlueprintDesigner() == nullptr)
 			{

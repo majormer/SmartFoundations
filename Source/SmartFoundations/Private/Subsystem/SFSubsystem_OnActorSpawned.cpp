@@ -788,6 +788,9 @@ void USFSubsystem::OnActorSpawned(AActor* SpawnedActor)
 	AFGBuildablePowerPole* PowerPole = Cast<AFGBuildablePowerPole>(SpawnedActor);
 	if (PowerPole)
 	{
+		// [MP-AUTH] The staged wire plan owns this placement, including a plan with no wires.
+		if (FSFNativeConstructionContext::HasStagedScalingFor(PowerPole)) return;
+
 		// Replacement construction preserves the old graph through vanilla migration.
 		// A retained placement plan must not attach new wires before that transfer.
 		if (USFUpgradeExecutionService::IsConstructingPowerReplacement(GetWorld())) return;

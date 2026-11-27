@@ -29,6 +29,7 @@ struct FContext
     bool bBlueprint = false;
     bool bHadDesigner = false;
     bool bMultiGrid = false;
+    bool bHasStagedScaling = false;
     bool bCreatingGroup = false;
     bool bCreationAttempted = false;
 };
@@ -52,7 +53,7 @@ AFGHologram* ParentOf(AFGHologram* Preview)
 }
 }
 
-FSFNativeConstructionContext::FScope::FScope(AFGHologram* Preview, const FNetConstructionID& Id)
+FSFNativeConstructionContext::FScope::FScope(AFGHologram* Preview, const FNetConstructionID& Id, bool bHasStagedScaling)
 {
     if (!IsInGameThread() || !IsValid(Preview)) return;
     bEntered = true;
@@ -65,7 +66,11 @@ FSFNativeConstructionContext::FScope::FScope(AFGHologram* Preview, const FNetCon
     {
         if (Outer && Outer->World.Get() == World && SameInput(Outer->Id, Id)
             && FObjectKey(Root) == Outer->RootKey)
-        { NativeConstructionContexts.Add(Outer); return; }
+        {
+            Outer->bHasStagedScaling |= bHasStagedScaling;
+            NativeConstructionContexts.Add(Outer);
+            return;
+        }
         if (!IsValid(Root) || Seen.Contains(Root) || Root->GetWorld() != World || !Root->HasAuthority())
         { NativeConstructionContexts.Add(TSharedPtr<FContext>()); return; }
         Seen.Add(Root);
@@ -82,6 +87,7 @@ FSFNativeConstructionContext::FScope::FScope(AFGHologram* Preview, const FNetCon
     Basis->bBlueprint = Root->IsA<AFGBlueprintHologram>();
     Basis->bHadDesigner = Root->GetBlueprintDesigner() != nullptr;
     Basis->bMultiGrid = HasGrid(Root);
+    Basis->bHasStagedScaling = bHasStagedScaling;
     NativeConstructionContexts.Add(MoveTemp(Basis));
 }
 FSFNativeConstructionContext::FScope::~FScope()
@@ -91,6 +97,15 @@ FSFNativeConstructionContext::FScope::~FScope()
 AFGHologram* FSFNativeConstructionContext::GetRoot()
 {
     return IsInGameThread() && !NativeConstructionContexts.IsEmpty() && NativeConstructionContexts.Last() ? NativeConstructionContexts.Last()->Root.Get() : nullptr;
+}
+
+bool FSFNativeConstructionContext::HasStagedScalingFor(const AFGBuildable* Buildable)
+{
+    if (!IsInGameThread() || NativeConstructionContexts.IsEmpty() || !IsValid(Buildable)) return false;
+    const auto& Context = NativeConstructionContexts.Last();
+    const auto* Root = Context ? Context->Root.Get() : nullptr;
+    return Context && Context->bHasStagedScaling && IsValid(Root)
+        && Context->World.Get() == Buildable->GetWorld() && Root->GetBuildClass() == Buildable->GetClass();
 }
 bool FSFNativeConstructionContext::MatchesInput(const FObjectKey& Root, const FNetConstructionID& Id, const UWorld* World)
 {
