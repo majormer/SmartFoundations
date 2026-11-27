@@ -16,7 +16,7 @@ namespace SFConveyorLiftHologramState
     bool MatchesSelectedPassthroughs(AFGHologram* Root, AFGHologram* Cell, const FTransform& Pose);
     bool CanReplayFloorPlacement(AFGHologram* Root, const FHitResult& Hit);
     bool CanReplayFloorOwner(AActor* Floor, AFGBuildableBlueprintDesigner* Designer, const FVector& Normal);
-    bool ValidatePreview(ASFConveyorLiftPreviewHologram* Preview);
+    bool ValidatePreview(ASFConveyorLiftPreviewHologram* Preview, bool& bSpacingOffGrid);
     void ReleasePreview(ASFConveyorLiftPreviewHologram* Preview);
     bool Prepare(AFGHologram* Root, const FSFScalingSpec* Spec = nullptr);
     AFGHologram* FindPreparedCell(AFGHologram* Preview);

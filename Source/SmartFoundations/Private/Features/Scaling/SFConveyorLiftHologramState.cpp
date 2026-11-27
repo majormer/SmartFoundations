@@ -6,6 +6,7 @@
 #include "Features/Scaling/SFScalingSpec.h"
 #include "Subsystem/SFPositionCalculator.h"
 #include "Subsystem/SFHologramDataService.h"
+#include "Subsystem/SFSubsystem.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/World.h"
 #include "Hologram/FGConveyorLiftHologram.h"
@@ -308,7 +309,20 @@ namespace
         USFHologramDataService::EnableValidation(Cell);
         return Cell;
     }
-    bool ResolveLiftGridCell(AFGHologram* Cell, AFGHologram* Root, const FTransform& Pose)
+    bool RequiresExactStraightSpacing(const FSFCounterState& Counters)
+    {
+        const FIntVector& Grid = Counters.GridCounters;
+        const int32 X = FMath::Abs(Grid.X);
+        const int32 Y = FMath::Abs(Grid.Y);
+        const bool bHasSpacing = (X > 1 && Y == 1 && Counters.SpacingX != 0)
+            || (Y > 1 && X == 1 && Counters.SpacingY != 0);
+        return bHasSpacing && FMath::Abs(Grid.Z) == 1 && FMath::IsNearlyZero(Counters.RotationZ)
+            && Counters.StepsX == 0 && Counters.StepsY == 0
+            && Counters.StaggerX == 0 && Counters.StaggerY == 0;
+    }
+
+    bool ResolveLiftGridCell(AFGHologram* Cell, AFGHologram* Root, const FTransform& Pose,
+        bool bRequireExactSpacing, bool* bSpacingOffGrid = nullptr)
     {
         if (!IsValid(Cell) || !IsValid(Root) || Root->GetUpgradedActor()) return false;
         ON_SCOPE_EXIT { if (IsValid(Cell)) Cell->SetActorHiddenInGame(true); };
@@ -378,7 +392,10 @@ namespace
                 || (bAttachedStart && !MatchesRequestedBinding(Cell, Root, 0, BasePose))) continue;
             FVector SelectedNudge = Nudge;
             FTransform ResolvedPose = Cell->GetActorTransform();
-            if (!MatchesNativeFloorSnap(Root, Cell, Hit, BasePose))
+            const bool bMatchesFloorSnap = MatchesNativeFloorSnap(Root, Cell, Hit, BasePose);
+            const bool bSnapChangesSpacing = bRequireExactSpacing && bMatchesFloorSnap
+                && !MatchesSelectedPose(ResolvedPose, BasePose);
+            if (!bMatchesFloorSnap || bSnapChangesSpacing)
             {
                 // Unlocking native nudge retains the selected position but clears its
                 // offset. Reconstruct that legal floor displacement with native nudge,
@@ -392,7 +409,11 @@ namespace
             }
             ResolvedPose.AddToTranslation(SelectedNudge);
             SFConveyorLiftHologramState::Sync(Root, Cell);
-            if (!ReplaySelectedNudge(Cell, SelectedNudge) || !MatchesSelectedPose(Cell->GetActorTransform(), ResolvedPose)) continue;
+            if (!ReplaySelectedNudge(Cell, SelectedNudge) || !MatchesSelectedPose(Cell->GetActorTransform(), ResolvedPose))
+            {
+                if (bSpacingOffGrid && bSnapChangesSpacing) *bSpacingOffGrid = true;
+                continue;
+            }
             const FTransform NativePose = Cell->GetActorTransform();
             const bool bAttachedEnd = GetBinding(Root, 1) || GetPassthrough(Root, 1);
             // Native end selection follows an unlocked, already-positioned first end.
@@ -512,13 +533,16 @@ bool SFConveyorLiftHologramState::HasProxyGrid(AFGHologram* Root)
         if (IsValid(Child) && !Child->IsDisabled() && Child->IsA<ASFConveyorLiftPreviewHologram>()) return true;
     return false;
 }
-bool SFConveyorLiftHologramState::ValidatePreview(ASFConveyorLiftPreviewHologram* Preview)
+bool SFConveyorLiftHologramState::ValidatePreview(ASFConveyorLiftPreviewHologram* Preview, bool& bSpacingOffGrid)
 {
     AFGHologram* Root = Preview->GetParentHologram();
     if (!IsHandled(Root)) return false;
+    const auto* Subsystem = USFSubsystem::Get(Root->GetWorld());
+    const bool bRequireExactSpacing = Subsystem && RequiresExactStraightSpacing(Subsystem->GetCounterState());
     auto& Entry = LiftGridScratchCells.FindOrAdd(Root);
     if (!Entry.IsValid()) Entry = SpawnLiftGridCell(Root, Preview->GetRequestedPose());
-    if (!Entry.IsValid() || !ResolveLiftGridCell(Entry.Get(), Root, Preview->GetRequestedPose()))
+    if (!Entry.IsValid() || !ResolveLiftGridCell(Entry.Get(), Root, Preview->GetRequestedPose(),
+        bRequireExactSpacing, &bSpacingOffGrid))
     {
         return false;
     }
@@ -580,12 +604,15 @@ bool SFConveyorLiftHologramState::Prepare(AFGHologram* Root, const FSFScalingSpe
     TMap<TWeakObjectPtr<AFGBuildablePassthrough>, uint8> ReservedHoleFaces;
     if (!ReservePassthroughFaces(Root, ReservedHoleFaces)) return false;
     for (int32 Index = 0; Index < 2; ++Index) if (auto* Binding = GetBinding(Root, Index)) Reserved.Add(Binding);
+    const auto* Subsystem = USFSubsystem::Get(Root->GetWorld());
+    const bool bRequireExactSpacing = Spec ? RequiresExactStraightSpacing(Spec->Counters)
+        : Subsystem && RequiresExactStraightSpacing(Subsystem->GetCounterState());
     for (const FTransform& Pose : Poses)
     {
         AFGHologram* Cell = SpawnLiftGridCell(Root, Pose);
         if (!Cell) return false;
         LiftGridRequestCells.Add(Cell);
-        if (!ResolveLiftGridCell(Cell, Root, Pose)) return false;
+        if (!ResolveLiftGridCell(Cell, Root, Pose, bRequireExactSpacing)) return false;
         for (const FTransform& ExistingPose : AcceptedPoses)
             if (MatchesSelectedPose(Cell->GetActorTransform(), ExistingPose)) return false;
         AcceptedPoses.Add(Cell->GetActorTransform());
