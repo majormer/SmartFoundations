@@ -17,6 +17,7 @@ namespace
     constexpr double LiftHoleRiseLimit = 400.0;
     constexpr double LiftHoleLateralLimit = 100.0;
     constexpr double LiftHolePoseTolerance = 0.1;
+    constexpr double LiftHoleTraceSurfaceSlack = 1.0;
 }
 
 bool FSFNativeFloorHolePlacement::ReplayLiftHoleNudge(AFGPassthroughHologram* Native, const FTransform& Pose, FString& Detail)
@@ -102,6 +103,11 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
     // malformed preset data must not turn a placement into an unbounded world probe.
     if (ExpectedThickness > 100000.0f) return Fail(TEXT("floor_hole_thickness_exceeds_capture_bound"));
     const double Span = ExpectedThickness * 0.5 + 200.0;
+    // Level lift-hole grid cells must replay at their own floor height. Starting
+    // above that floor by the full search margin can hit a stacked floor first.
+    const bool bFindSameLevelLiftMount = bReplayLiftNudge && !bAllowLowerMount;
+    const double TraceStart = bFindSameLevelLiftMount
+        ? ExpectedThickness * 0.5 + LiftHoleTraceSurfaceSlack : Span;
     ECollisionChannel BuildChannel = ECC_MAX;
     if (const auto* Profile = UCollisionProfile::Get())
         for (int32 Index = 0; Index < ECC_MAX; ++Index)
@@ -112,8 +118,21 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
     // native buildable instances, especially on a dedicated authority. Resolve
     // its configured name because the native TC_BuildGun constant is not exported
     // by every supported target's import library.
-    Root->GetWorld()->LineTraceMultiByChannel(Hits, Pose.GetLocation() + Axis * Span,
-        Pose.GetLocation() - Axis * Span, BuildChannel, Query);
+    auto TraceMount = [&](const FVector& Center, TArray<FHitResult>& SurfaceHits)
+    {
+        Root->GetWorld()->LineTraceMultiByChannel(SurfaceHits, Center + Axis * TraceStart,
+            Center - Axis * Span, BuildChannel, Query);
+        if (bFindSameLevelLiftMount)
+        {
+            // A stack can obscure either face. Let native replay choose the
+            // real hit that produces the requested pose and floor thickness.
+            TArray<FHitResult> OppositeHits;
+            Root->GetWorld()->LineTraceMultiByChannel(OppositeHits, Center - Axis * TraceStart,
+                Center + Axis * TraceStart, BuildChannel, Query);
+            SurfaceHits.Append(MoveTemp(OppositeHits));
+        }
+    };
+    TraceMount(Pose.GetLocation(), Hits);
     if (Hits.IsEmpty())
     {
         // Adjacent foundation collision meshes can leave a sub-centimetre seam.
@@ -126,8 +145,7 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
         {
             TArray<FHitResult> NearbyHits;
             const FVector Center = Pose.GetLocation() + Offset;
-            Root->GetWorld()->LineTraceMultiByChannel(NearbyHits, Center + Axis * Span,
-                Center - Axis * Span, BuildChannel, Query);
+            TraceMount(Center, NearbyHits);
             Hits.Append(NearbyHits);
             if (Hits.Num() > 64) return Fail(TEXT("floor_hole_hit_capture_exceeds_bound"));
         }
@@ -203,7 +221,10 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
         if (bNudged && !bAllowLowerMount
             && !FMath::IsNearlyEqual(Pose.GetLocation().Z, Native->GetActorLocation().Z, LiftHolePoseTolerance))
         {
-            LastFailure = TEXT("native_floor_hole_grid_requires_same_level_mount");
+            LastFailure = FString::Printf(
+                TEXT("native_floor_hole_grid_requires_same_level_mount: hit=%s mountZ=%.3f impactZ=%.3f replayZ=%.3f"),
+                *GetNameSafe(Hit.GetActor()), Hit.GetActor() ? Hit.GetActor()->GetActorLocation().Z : 0.0,
+                Hit.ImpactPoint.Z, Native->GetActorLocation().Z);
             continue;
         }
         if (bNudged && !ReplayLiftHoleNudge(Native, Pose, NudgeFailure))
