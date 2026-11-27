@@ -270,6 +270,9 @@ namespace
         FIntProperty* Step = FindFProperty<FIntProperty>(AFGConveyorLiftHologram::StaticClass(), TEXT("mActivePointIdx"));
         if (!Top || !Step) return false;
         const FTransform Selected = *Top->ContainerPtrToValuePtr<FTransform>(Root);
+        // The first-end replay sets the body yaw. The second-end update uses the
+        // player's separate scroll selection to orient the mouth before snapping.
+        if (bConnection) Cell->SetScrollRotateValue(Root->GetScrollRotateValue());
         for (FHitResult Hit : Hits)
         {
             SFNativeHit::ResolveForPlacement(Hit);
