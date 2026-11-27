@@ -23,6 +23,8 @@
 #include "Equipment/FGBuildGunBuild.h"
 #include "FGCharacterPlayer.h"
 #include "Misc/ScopeExit.h"
+#include "Patching/NativeHookManager.h"
+#include "Templates/UnrealTemplate.h"
 #include "UObject/UnrealType.h"
 
 // SP/MP DIVERGENCE MAP — conveyor lift scaling
@@ -67,6 +69,7 @@ namespace
     TMap<TWeakObjectPtr<AFGHologram>, TWeakObjectPtr<AFGHologram>> LiftGridPreparedCells;
     TArray<TWeakObjectPtr<AFGHologram>> LiftGridRequestCells;
     bool bLiftGridRequestActive = false;
+    thread_local AFGHologram* ActiveLiftPreviewCell = nullptr;
     struct FCellReceipt
     {
         TWeakObjectPtr<AFGHologram> Root;
@@ -534,6 +537,14 @@ bool SFConveyorLiftHologramState::HasProxyGrid(AFGHologram* Root)
         if (IsValid(Child) && !Child->IsDisabled() && Child->IsA<ASFConveyorLiftPreviewHologram>()) return true;
     return false;
 }
+void SFConveyorLiftHologramState::InstallPreviewSnapHook()
+{
+    SUBSCRIBE_METHOD(AFGHologram::OnSnap,
+        [](auto& Scope, AFGHologram* Hologram)
+        {
+            if (ActiveLiftPreviewCell && Hologram == ActiveLiftPreviewCell) Scope.Cancel();
+        });
+}
 bool SFConveyorLiftHologramState::ValidatePreview(ASFConveyorLiftPreviewHologram* Preview, bool& bSpacingOffGrid)
 {
     AFGHologram* Root = Preview->GetParentHologram();
@@ -542,13 +553,16 @@ bool SFConveyorLiftHologramState::ValidatePreview(ASFConveyorLiftPreviewHologram
     const bool bRequireExactSpacing = Subsystem && RequiresExactStraightSpacing(Subsystem->GetCounterState());
     auto& Entry = LiftGridScratchCells.FindOrAdd(Root);
     if (!Entry.IsValid()) Entry = SpawnLiftGridCell(Root, Preview->GetRequestedPose());
-    if (!Entry.IsValid() || !ResolveLiftGridCell(Entry.Get(), Root, Preview->GetRequestedPose(),
-        bRequireExactSpacing, &bSpacingOffGrid))
+    AFGHologram* Cell = Entry.Get();
+    if (!Cell) return false;
+    // Continuous native attachment replay must not emit player snap feedback.
+    TGuardValue<AFGHologram*> PreviewCellGuard(ActiveLiftPreviewCell, Cell);
+    if (!ResolveLiftGridCell(Cell, Root, Preview->GetRequestedPose(), bRequireExactSpacing, &bSpacingOffGrid))
     {
         return false;
     }
-    Preview->SyncGeometry(Entry.Get());
-    Preview->ApplyResolvedPose(Entry->GetActorTransform());
+    Preview->SyncGeometry(Cell);
+    Preview->ApplyResolvedPose(Cell->GetActorTransform());
     return true;
 }
 void SFConveyorLiftHologramState::ReleasePreview(ASFConveyorLiftPreviewHologram* Preview)

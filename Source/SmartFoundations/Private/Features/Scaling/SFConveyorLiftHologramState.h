@@ -9,6 +9,7 @@ struct FNetConstructionID;
 
 namespace SFConveyorLiftHologramState
 {
+    void InstallPreviewSnapHook();
     bool IsHandled(const AFGHologram* Root);
     void Sync(AFGHologram* Parent, AFGHologram* Child);
     bool TryGetDimensions(AFGHologram* Root, FVector& OutDimensions);

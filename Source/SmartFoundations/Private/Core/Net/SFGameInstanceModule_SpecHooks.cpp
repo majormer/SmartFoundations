@@ -172,6 +172,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 {
     FSFConveyorConstructionLinks::InstallHooks();
     SFNativeAttachmentGridState::InstallLiftSplitHook();
+    SFConveyorLiftHologramState::InstallPreviewSnapHook();
 	static const FName GridChildTag(TEXT("SF_GridChild"));
     FSFBlueprintRailSeams::InstallNativeHooks();
 
