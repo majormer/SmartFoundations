@@ -7,6 +7,7 @@
  */
 
 #include "UI/SmartUpgradePanelImpl.h"
+#include "FGConstructDisqualifier.h"
 #include "FGRecipeManager.h"
 #include "Core/SFNativeHit.h"
 
@@ -192,8 +193,22 @@ void USmartUpgradePanel::OnUpgradeCompleted(const FSFUpgradeExecutionResult& Res
 	// processing a target. A scan refresh would replace the reason with its count.
 	if (!Result.bCompleted && !Result.bUncertain && Result.TotalProcessed == 0 && !Result.ErrorMessage.IsEmpty())
 	{
-		const FText Message = FText::Format(LOCTEXT("Upgrade_StoppedBeforeReplacement",
-			"Upgrade stopped before replacement. {0}"), FText::FromString(Result.ErrorMessage));
+		TArray<FText> Reasons;
+		for (const auto& Disqualifier : Result.BlockingDisqualifiers)
+		{
+			if (Disqualifier)
+			{
+				const FText Reason = UFGConstructDisqualifier::GetDisqualifyingText(Disqualifier);
+				if (!Reason.IsEmpty())
+				{
+					Reasons.Add(Reason);
+				}
+			}
+		}
+		const FText Message = Reasons.IsEmpty()
+			? LOCTEXT("Upgrade_StoppedBeforeReplacement", "Upgrade stopped before replacement.")
+			: FText::Format(LOCTEXT("Upgrade_StoppedBeforeReplacementWithReason",
+				"Upgrade stopped before replacement. {0}"), FText::Join(FText::AsCultureInvariant(TEXT(" ")), Reasons));
 		if (SharedStatusText)
 		{
 			SharedStatusText->SetText(Message);

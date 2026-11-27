@@ -1253,7 +1253,8 @@ int32 USFUpgradeExecutionService::ProcessSingleUpgrade(AFGBuildable* Buildable, 
 
 		HitResult.bBlockingHit = true;
 		FString PreparationReason;
-		if (!PrepareConveyorUpgradeHologram(OldBelt, Hologram, PreparationReason))
+		if (!PrepareConveyorUpgradeHologram(OldBelt, Hologram, PreparationReason,
+			ConveyorOwner->Active->Result.BlockingDisqualifiers))
 		{
 			ConveyorOwner->Active->Result.ErrorMessage = PreparationReason;
 			Hologram->Destroy();
@@ -1610,7 +1611,8 @@ int32 USFUpgradeExecutionService::ProcessSingleUpgrade(AFGBuildable* Buildable, 
         // for both whole-plan preflight and the actual native replacement.
 		// Share the native placement-frame contract with whole-plan preflight.
 		FString PreparationReason;
-		if (!PrepareConveyorUpgradeHologram(OldLift, LiftHologram, PreparationReason))
+		if (!PrepareConveyorUpgradeHologram(OldLift, LiftHologram, PreparationReason,
+			ConveyorOwner->Active->Result.BlockingDisqualifiers))
 		{
 			ConveyorOwner->Active->Result.ErrorMessage = PreparationReason;
 			LiftHologram->Destroy();

@@ -39,6 +39,8 @@ A separate switch for hypertube previews, independent of Pipe Auto-Connect.
 
 Use these settings to control power cable previews.
 
+The panel toggle applies to the current placement, including on dedicated servers.
+
 - Enable or disable power Auto-Connect.
 - Choose connection mode.
 - Set connection range.
@@ -125,4 +127,4 @@ In **Mods → Smart! Camera**, views appear automatically under their supplying 
 
 ---
 
-_Last updated: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_
+_Last updated: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_

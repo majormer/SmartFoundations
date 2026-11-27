@@ -25,6 +25,8 @@ Use it when you want to upgrade many belts, lifts, pipes, or power poles without
 5. Review the material cost.
 6. Run the upgrade.
 
+If the upgrade stops before replacing anything, the panel keeps the selection and shows the reason when one is available.
+
 Power poles and wall outlets still open the normal Smart Panel when held so they can be scaled. To upgrade them, open Smart Upgrade from a wire/power line or use scan modes.
 
 ## Scan Modes
@@ -80,4 +82,4 @@ Network Upgrade has a selected existing belt and populated scan results. Scannin
 
 ---
 
-_Last updated: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_
+_Last updated: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_

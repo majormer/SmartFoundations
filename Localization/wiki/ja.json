@@ -3801,7 +3801,8 @@
     "text": "_最終更新: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_\n",
     "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Smart-Assistance:0": {
     "text": "# Smart アシスタンス",
@@ -4851,7 +4852,8 @@
     "text": "_最終更新: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_\n",
     "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Smart-Walking:0": {
     "text": "# Smart ウォーク",
@@ -6452,5 +6454,29 @@
     "status": "reviewed",
     "review_method": "local-model independent semantic pass + structural checks; no native-speaker certification",
     "obsolete": true
+  },
+  "Settings-Reference:69": {
+    "text": "パネルの切り替えは、専用サーバーでも現在の設置に適用されます。",
+    "status": "reviewed",
+    "source_hash": "2543ed3843e1d1c5e4d3dccf1ef5eee6c90d3c0cf5a150ff61c5d6288814e497",
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Settings-Reference:70": {
+    "text": "_最終更新: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Smart-Upgrade:40": {
+    "text": "何も交換されずにアップグレードが停止した場合、パネルには選択が残り、理由がわかる場合は表示されます。",
+    "status": "reviewed",
+    "source_hash": "e2a3a8247980449233b0ff400b0edf9557f8f8788331dd111f112425201cf3a6",
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Smart-Upgrade:41": {
+    "text": "_最終更新: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
   }
 }
