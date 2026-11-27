@@ -4,6 +4,7 @@
 #include "Core/SFNativeHit.h"
 #include "Features/Scaling/Holograms/SFConveyorLiftPreviewHologram.h"
 #include "Features/Scaling/SFScalingSpec.h"
+#include "Features/Scaling/SFProxyGridConstructionCost.h"
 #include "Subsystem/SFPositionCalculator.h"
 #include "Subsystem/SFHologramDataService.h"
 #include "Subsystem/SFSubsystem.h"
@@ -627,6 +628,27 @@ bool SFConveyorLiftHologramState::Prepare(AFGHologram* Root, const FSFScalingSpe
         }
         Accepted.Add(Cell);
     }
+    // The native aggregate overprices the attached server lift cells. Capture
+    // their individually validated prices and retain the total through payment.
+    const bool bReconstructedGrid = Spec && Previews.IsEmpty() && !Accepted.IsEmpty();
+    TArray<FItemAmount> GridCost;
+    auto AddCost = [&GridCost](const TArray<FItemAmount>& Items)
+    {
+        for (const FItemAmount& Item : Items)
+        {
+            if (FItemAmount* Existing = GridCost.FindByPredicate(
+                [&Item](const FItemAmount& Entry) { return Entry.ItemClass == Item.ItemClass; }))
+                Existing->Amount += Item.Amount;
+            else
+                GridCost.Add(Item);
+        }
+    };
+    if (bReconstructedGrid)
+    {
+        AddCost(Root->GetCost(false));
+        for (const AFGHologram* Child : Root->GetHologramChildren())
+            if (IsValid(Child) && !Child->IsDisabled()) AddCost(Child->GetCost(true));
+    }
     for (int32 Index = 0; Index < Accepted.Num(); ++Index)
     {
         auto* Cell = Accepted[Index];
@@ -636,6 +658,7 @@ bool SFConveyorLiftHologramState::Prepare(AFGHologram* Root, const FSFScalingSpe
         Receipt.Root = Root; Receipt.RootKey = FObjectKey(Root); Receipt.World = Root->GetWorld();
         Receipt.WorldKey = FObjectKey(Root->GetWorld()); Receipt.Payer = Root->GetConstructionInstigator();
         Receipt.Quote = Cell->GetCost(false);
+        if (bReconstructedGrid) AddCost(Receipt.Quote);
         Receipt.BuildClass = Cell->GetBuildClass().Get(); Receipt.Pose = Cell->GetActorTransform();
         Receipt.Top = *Top->ContainerPtrToValuePtr<FTransform>(Cell);
         for (int32 Mouth = 0; Mouth < 2; ++Mouth)
@@ -664,6 +687,7 @@ bool SFConveyorLiftHologramState::Prepare(AFGHologram* Root, const FSFScalingSpe
         }
         else LiftGridPreparedCells.Add(Previews[Index], Accepted[Index]);
     }
+    if (bReconstructedGrid) SFProxyGridConstructionCost::RetainForRequest(Root, GridCost);
     LiftGridPreparedRoots[Root] = true;
     return true;
 }
