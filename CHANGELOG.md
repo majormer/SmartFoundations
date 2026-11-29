@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Extend inside the Blueprint Designer** - Belt-connected machines can now be extended inside the Designer in single-player and on dedicated servers. Copies that fit stay part of the saved design when reopened and are removed when you clear it. Copies outside the Designer are refused before materials are spent. (Issue #640, reported by Gordon)
 - **Lift floor holes across stacked foundations** - Upward and downward grids now place the holes at the previewed positions when both floors can support them. If a hole has no support, the grid stays unbuilt and costs nothing. (Issue #631, reported by Marra)
 - **Extended Blueprint outlines** - Each copy shows its own full outline in Blueprint Dismantle mode, so you can see which copy you are selecting. (Issue #636, reported by @leanwrldd)
 - **Spacing in straight conveyor lift rows** - Supported rows keep the spacing you set. If the floor snap grid cannot match that spacing, the preview tells you why the row cannot be placed. (Issue #608, reported by Beans42)

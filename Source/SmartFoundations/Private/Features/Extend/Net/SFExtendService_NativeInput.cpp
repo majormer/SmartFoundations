@@ -390,19 +390,54 @@ AFGBlueprintProxy* GroupLocalSingleExtend(const FSFExtendNativeInputOperation& O
 }
 }
 
+namespace
+{
+ESFConveyorCohortStatus CaptureExtendConveyorCohort(USFConstructionOperationCoordinator& Owner,
+    const TArray<TWeakObjectPtr<AFGBuildableConveyorBase>>& Seeds,
+    const TWeakObjectPtr<AFGBuildableBlueprintDesigner>& ExpectedDesigner,
+    FSFConveyorCohort& Cohort, FString& Reason)
+{
+    if (ExpectedDesigner.IsStale())
+    {
+        Reason = TEXT("Extend Blueprint Designer is no longer live");
+        return ESFConveyorCohortStatus::Inconsistent;
+    }
+
+    auto* Designer = ExpectedDesigner.Get();
+    const auto Status = FSFConveyorCohortValidator::Capture(Owner, Seeds, Cohort, Reason, Designer != nullptr);
+    if (Designer && (Status == ESFConveyorCohortStatus::CoherentStructure || Status == ESFConveyorCohortStatus::NativePending)
+        && (!Cohort.Designer.IsSet() || Cohort.Designer.GetValue() != FObjectKey(Designer)))
+    {
+        Reason = TEXT("Extend conveyors do not belong to the admitted Blueprint Designer");
+        return ESFConveyorCohortStatus::Inconsistent;
+    }
+    return Status;
+}
+}
+
 bool USFExtendService::ValidateCapturedConstructionPlan(AFGHologram* Root) const
 {
     if (!StoredCloneTopology) return true;
     TArray<FHologramFrame> Frames;
     if (!IsValid(Root) || !CaptureFrames(Root, Frames)) return false;
+    auto* Designer = Root->GetBlueprintDesigner();
+    const auto* Source = IsRestoredCloneTopologyActive() ? nullptr : GetLastExtendTopology().SourceBuilding.Get();
+    if (Source && Source->GetBlueprintDesigner() && Source->GetBlueprintDesigner() != Designer) return false;
     // The same class boundary used by completion must hold before effects,
     // not first be discovered after native construction/payment has happened.
     for (const auto& Frame : Frames)
     {
         if (Frame.bDisabled) continue;
-        if (!Frame.Actor.IsValid() || Frame.Actor->GetBlueprintDesigner() != Root->GetBlueprintDesigner()) return false;
+        if (!Frame.Actor.IsValid() || Frame.Actor->GetBlueprintDesigner() != Designer) return false;
         auto* BuildClass = Cast<UClass>(Frame.BuildClass.ResolveObjectPtr());
         if (!BuildClass) continue; // nonmaterializing native helper/preview node
+        if (Designer && !Designer->IsLocationInsideDesigner(Frame.Actor->GetActorLocation()))
+        {
+            UE_LOG(LogSmartFoundations, Log,
+                TEXT("Extend/Restore plan rejected before construction: %s is outside its Blueprint Designer."),
+                *GetNameSafe(Frame.Actor.Get()));
+            return false;
+        }
         if (!IsSupportedExtendBuildClass(BuildClass))
         {
             UE_LOG(LogSmartFoundations, Log,
@@ -634,7 +669,7 @@ bool USFExtendService::PrepareRemoteNativeInput(AFGHologram* Root)
     if (!Operation->SourceSeeds.IsEmpty())
     {
         FString Reason;
-        if (FSFConveyorCohortValidator::Capture(*Owner, Operation->SourceSeeds, Operation->Before, Reason) != ESFConveyorCohortStatus::CoherentStructure) return false;
+        if (CaptureExtendConveyorCohort(*Owner, Operation->SourceSeeds, Operation->Designer, Operation->Before, Reason) != ESFConveyorCohortStatus::CoherentStructure) return false;
         for (const auto& Actor : Operation->Before.AffectedActors) if (!Owner->AdoptActor(Operation->Key, Actor.Get())) return false;
         if (FSFConveyorCohortValidator::SnapshotCargo(*Owner, Operation->Before, Operation->BeforeCargo, Reason) != ESFConveyorCohortStatus::CoherentStructure) return false;
     }
@@ -822,7 +857,7 @@ bool USFExtendService::QueueNativeBuildInput(UFGBuildGunStateBuild* Receiver, bo
             if (!Operation->SourceSeeds.IsEmpty())
             {
                 FString Reason;
-                if (FSFConveyorCohortValidator::Capture(*Owner, Operation->SourceSeeds, Operation->Before, Reason) != ESFConveyorCohortStatus::CoherentStructure)
+                if (CaptureExtendConveyorCohort(*Owner, Operation->SourceSeeds, Operation->Designer, Operation->Before, Reason) != ESFConveyorCohortStatus::CoherentStructure)
                 { Reject(TEXT("source_cohort_not_settled_or_supported")); return; }
                 for (const auto& Actor : Operation->Before.AffectedActors)
                     if (!Owner->AdoptActor(Operation->Key, Actor.Get())) { Reject(TEXT("source_cohort_conflict")); return; }
@@ -997,7 +1032,7 @@ void USFExtendService::ObserveOwnedNativeInput(const TSharedPtr<FSFExtendNativeI
     {
         FSFConveyorCohort Settled;
         FString Reason;
-        const auto Status = FSFConveyorCohortValidator::Capture(*Owner, Operation->Remaining, Settled, Reason);
+        const auto Status = CaptureExtendConveyorCohort(*Owner, Operation->Remaining, Operation->Designer, Settled, Reason);
         if (Status != ESFConveyorCohortStatus::CoherentStructure)
         {
             if (Status != ESFConveyorCohortStatus::NativePending || ++Operation->SettlementPhases >= 120) Uncertain(Reason);
@@ -1290,7 +1325,7 @@ void USFExtendService::ContinueOwnedFactorySettings(const TSharedPtr<FSFExtendNa
     {
         FSFConveyorCohort Current;
         FString Reason;
-        const auto Status = FSFConveyorCohortValidator::Capture(*Owner, Operation->Remaining, Current, Reason);
+        const auto Status = CaptureExtendConveyorCohort(*Owner, Operation->Remaining, Operation->Designer, Current, Reason);
         if (Status != ESFConveyorCohortStatus::CoherentStructure && Status != ESFConveyorCohortStatus::NativePending)
         { Fail(TEXT("native_membership_changed_before_settings")); return; }
         for (const auto& Actor : Current.AffectedActors)

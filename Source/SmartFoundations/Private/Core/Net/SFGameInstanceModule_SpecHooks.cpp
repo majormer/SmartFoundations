@@ -1047,7 +1047,11 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
             {
                 SFExtendCommitValidation::SetPrepared(self, false); // recursive validation cannot reconstruct twice
                 bool Valid = true;
-                if (Staged) Valid = Extend->ReconstructCommitOnServer(self, Commit) > 0 && Extend->IsScaledExtendValid();
+                if (Staged)
+                {
+                    Valid = Extend->ReconstructCommitOnServer(self, Commit) > 0 && Extend->IsScaledExtendValid();
+                    if (!Valid) Reason = Extend->GetScaledExtendInvalidReason();
+                }
                 if (Valid && !ASFWaterPumpChildHologram::ValidateWaterTree(self))
                 {
                     Valid = false;
