@@ -1,4 +1,4 @@
-﻿// Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
+// Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 /**
  * USFSubsystem - RPC handlers + configuration system + recipe copying + restore-enhanced + pipe-tier + auto-connect setters.
@@ -7,6 +7,7 @@
 
 #include "Subsystem/SFSubsystemImpl.h"
 #include "Holograms/Core/SFSignSupportMode.h"
+#include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "Features/Extend/Net/SFExtendAuthorityScope.h"
 #include "Features/Walk/SFWalkService.h"
 #include "Buildables/FGBuildableFactory.h"
@@ -1842,15 +1843,7 @@ bool USFSubsystem::IsCurrentHologramAutoConnectCapable() const
 bool USFSubsystem::IsScaleDaisyChainAvailable(AFGHologram* Hologram) const
 {
 	AFGHologram* Candidate = Hologram ? Hologram : ActiveHologram.Get();
-	UClass* BuildClass = Candidate ? Candidate->GetBuildClass() : nullptr;
-	if (!BuildClass || !BuildClass->IsChildOf(AFGBuildableFactory::StaticClass()))
-	{
-		return false;
-	}
-
-	UWorld* World = Candidate->GetWorld();
-	AFGUnlockSubsystem* Unlocks = World ? AFGUnlockSubsystem::Get(World) : nullptr;
-	return Unlocks && Unlocks->IsCircuitDaisyChainingUnlocked();
+	return Candidate && SFScalingSpecExpansion::IsScaleDaisyChainAvailable(Candidate->GetBuildClass(), Candidate->GetWorld());
 }
 
 bool USFSubsystem::IsScaleDaisyChainPowerOverrideDirty() const

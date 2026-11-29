@@ -1682,7 +1682,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 					// zoop, not Smart, is placing would wire against buildings that don't exist.
 					const FSFCounterState Counters = SS->GetCounterState();
 					const bool bDaisyEnabled = SS->GetAutoConnectRuntimeSettings().bScaleDaisyChainPower;
-					if (bDaisyEnabled && FMath::Abs(Counters.GridCounters.X) >= 2)
+					if (bDaisyEnabled && SFScalingSpecExpansion::HasScaleDaisyChainRow(self->GetBuildClass(), Counters))
 					{
 						AActor* BuiltParent = scope(self, out_children, constructionID);
 						SFScalingSpecExpansion::SpawnScaleDaisyChainPowerPostConstruct(

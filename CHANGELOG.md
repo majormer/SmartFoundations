@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [35.1.6] - 2026-11-27
 
+### Added
+
+- **Daisy-chain lights when scaling** - Smart can wire a row of Ceiling Lights, Street Lights, Wall-Mounted Flood Lights, or Flood Light Towers as you build it. Connect power to one end to light the whole row. (Issue #642, reported by Nikolai and weezernuts)
+
 ### Fixed
 
 - **Extend inside the Blueprint Designer** - Belt-connected machines can now be extended inside the Designer in single-player and on dedicated servers. Copies that fit stay part of the saved design when reopened and are removed when you clear it. Copies outside the Designer are refused before materials are spent. (Issue #640, reported by Gordon)
