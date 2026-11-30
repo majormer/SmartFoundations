@@ -3095,11 +3095,11 @@
     "source": "# Smart! Wiki",
     "source_hash": "038ca62eb6578049f81c8f3e2efe29a19cbb2fdbc169afef592b81744c2e0e20"
   },
-  "Home:22": {
+  "Home:24": {
     "page": "Home",
     "position": 2,
-    "source": "![Smart! logo by XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/main/Resources/Icon128.png)",
-    "source_hash": "ea4935427fb885830dfb9c948c4c755005a131d88f616e8a1fc3f7f0bd066a51"
+    "source": "![Smart! logo by XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/Resources/Icon128.png)",
+    "source_hash": "fbb544a9ca5dfe3e3bff7e7a61c93b960c100c6196264bd2e638df7e215c8a34"
   },
   "Home:1": {
     "page": "Home",

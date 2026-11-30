@@ -1,6 +1,6 @@
 # Smart! Wiki
 
-![Smart! logo by XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/main/Resources/Icon128.png)
+![Smart! logo by XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/Resources/Icon128.png)
 
 Smart! helps you build bigger, cleaner factories in Satisfactory with fewer repeated clicks.
 
