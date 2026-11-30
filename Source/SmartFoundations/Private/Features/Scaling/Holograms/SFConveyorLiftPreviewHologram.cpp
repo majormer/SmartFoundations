@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/Scaling/Holograms/SFConveyorLiftPreviewHologram.h"
+#include "Features/Scaling/Holograms/SFLiftSpacingDisqualifier.h"
 #include "SmartFoundations.h"
 #include "Features/Scaling/SFConveyorLiftHologramState.h"
 #include "Components/StaticMeshComponent.h"
@@ -81,12 +82,14 @@ void ASFConveyorLiftPreviewHologram::CheckValidPlacement()
     SyncGeometry(GetParentHologram());
     RememberRequestedPose();
     ResetConstructDisqualifiers();
-    if (!bGeometryReady || !SFConveyorLiftHologramState::ValidatePreview(this))
+    bool bSpacingOffGrid = false;
+    if (!bGeometryReady || !SFConveyorLiftHologramState::ValidatePreview(this, bSpacingOffGrid))
     {
         // A rejected request may later return to the previous successful pose.
         // Capture that new request even when it equals LastResolvedPose.
         bHasResolvedPose = false;
-        AddConstructDisqualifier(UFGCDInvalidPlacement::StaticClass());
+        AddConstructDisqualifier(bSpacingOffGrid
+            ? USFLiftSpacingDisqualifier::StaticClass() : UFGCDInvalidPlacement::StaticClass());
     }
 }
 void ASFConveyorLiftPreviewHologram::SetPlacementMaterialState(EHologramMaterialState State)

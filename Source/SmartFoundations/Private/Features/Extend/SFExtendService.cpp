@@ -106,6 +106,7 @@
 #include "FGCharacterPlayer.h"
 #include "FGPlayerController.h"  // AFGPlayerController (was transitively included via the size-registry files removed in T3)
 #include "FGConstructDisqualifier.h"
+#include "Buildables/FGBuildableBlueprintDesigner.h"
 #include "FGInventoryComponent.h"
 #include "FGCentralStorageSubsystem.h"  // Extend affordability: Dimensional Depot stock
 #include "Resources/FGItemDescriptor.h"  // Extend affordability: item names for diagnostics
@@ -1013,6 +1014,22 @@ bool USFExtendService::BuildCommitSpecForMP(AFGHologram* ParentHologram, FSFExte
 
 // [MP-AUTH] (Extend Â§2) Server-authoritative commit reconstruction. Called from the construct seam
 // (Net: Hook B). Derives topology from the server's own graph walk - NEVER from client-shipped data.
+static bool ApplyExtendSourceDesigner(AFGHologram* Parent, AFGBuildable* Source)
+{
+    auto* Designer = Source->GetBlueprintDesigner();
+    if (!Designer) return true;
+    if (!IsValid(Designer) || Designer->IsActorBeingDestroyed()
+        || Designer->GetWorld() != Parent->GetWorld()
+        || (Parent->HasAuthority() && !Designer->GetBuildablesInBlueprintDesigner().Contains(Source))
+        || (Parent->GetBlueprintDesigner() && Parent->GetBlueprintDesigner() != Designer)
+        || !Designer->IsLocationInsideDesigner(Parent->GetActorLocation()))
+    {
+        return false;
+    }
+    Parent->SetInsideBlueprintDesigner(Designer);
+    return true;
+}
+
 int32 USFExtendService::ReconstructCommitOnServer(AFGHologram* ParentHologram, const FSFExtendCommitSpec& Spec)
 {
     FSFExtendAuthorityScope::BeginReconstruction(Subsystem.Get(), ParentHologram);
@@ -1105,6 +1122,14 @@ int32 USFExtendService::ReconstructCommitOnServer(AFGHologram* ParentHologram, c
     {
         UE_LOG(LogSmartExtend, Verbose,
             TEXT("[EXTEND-MP] ReconstructCommitOnServer: no source building in the commit - nothing reconstructed."));
+        return 0;
+    }
+
+    // The Designer is resolved from the authoritative source before the children and
+    // their power plan are reconstructed. The native construct message can omit it.
+    if (!ApplyExtendSourceDesigner(ParentHologram, Source))
+    {
+        ScaledExtendInvalidReason = UFGConstructDisqualifier::GetDisqualifyingText(UFGCDNotAllowedInBlueprint::StaticClass()).ToString();
         return 0;
     }
 
@@ -1999,6 +2024,7 @@ void USFExtendService::RefreshExtension(AFGHologram* SourceHologram, bool bForce
     // So we position directly with SetActorLocation - the build gun can't override because our override blocks it
     ActiveHologram->SetActorLocation(NewLocation);
     ActiveHologram->SetActorRotation(Clone1Rotation);
+    const bool bDesignerValid = ApplyExtendSourceDesigner(ActiveHologram, HitBuilding);
 
     // Also update root component to ensure mesh moves
     if (USceneComponent* Root = ActiveHologram->GetRootComponent())
@@ -2016,9 +2042,10 @@ void USFExtendService::RefreshExtension(AFGHologram* SourceHologram, bool bForce
     // checks during extend mode, so no encroachment disqualifiers get added.
     EHologramMaterialState ExtendMaterialState = EHologramMaterialState::HMS_OK;
     const bool bWaterValid = ASFWaterPumpChildHologram::ValidateWaterTree(ActiveHologram);
-    if (!bScaledExtendValid || !bWaterValid)
+    if (!bScaledExtendValid || !bWaterValid || !bDesignerValid)
     {
         if (!bWaterValid) ActiveHologram->AddConstructDisqualifier(UFGCDNeedsWaterVolume::StaticClass());
+        if (!bDesignerValid) ActiveHologram->AddConstructDisqualifier(UFGCDNotAllowedInBlueprint::StaticClass());
         // Lane segment validation failed â€” keep hologram red and block building
         ActiveHologram->SetPlacementMaterialState(EHologramMaterialState::HMS_ERROR);
         ExtendMaterialState = EHologramMaterialState::HMS_ERROR;

@@ -28,6 +28,7 @@ class SMARTFOUNDATIONS_API FSFBlueprintAdapter : public FSFHologramAdapterBase
 public:
 	explicit FSFBlueprintAdapter(AFGBlueprintHologram* InHologram);
 	virtual ~FSFBlueprintAdapter() = default;
+	static void SetGridCopyConstructionBounds(const AFGBlueprintHologram& Parent, AFGBlueprintHologram& Copy);
 
 	// ISFHologramAdapter interface
 	virtual FBoxSphereBounds GetBuildingBounds() const override;

@@ -2,6 +2,7 @@
 
 #include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "SmartFoundations.h"
+#include "Algo/Find.h"
 #include "Features/Scaling/SFBeamHologramState.h"
 #include "Features/Scaling/SFLadderHologramState.h"
 #include "Features/Scaling/SFHypertubeSupportHologramState.h"
@@ -27,6 +28,7 @@
 #include "FGUnlockSubsystem.h"
 #include "Buildables/FGBuildable.h"
 #include "Buildables/FGBuildableFactory.h"
+#include "Buildables/FGBuildableLightSource.h"
 #include "Buildables/FGBuildableWire.h"
 #include "Shared/Power/SFWireDesignerRegistration.h"  // [#421] designer containment for direct-spawned wires
 #include "Resources/FGItemDescriptor.h"
@@ -1159,24 +1161,19 @@ void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
 
 namespace
 {
+	const FName WallFloodlightClass(TEXT("Build_FloodlightWall_C"));
+
+	bool SF_IsWallFloodlightRow(const UClass* BuildClass)
+	{
+		return BuildClass && BuildClass->GetFName() == WallFloodlightClass;
+	}
+
 	struct FSFScaleDaisyTarget
 	{
 		AActor* Actor = nullptr;
 		UFGCircuitConnectionComponent* Connection = nullptr;
 		FVector Location = FVector::ZeroVector;
 	};
-
-	bool SF_IsScaleDaisyChainEnabled(UObject* WorldContext, bool bRequested)
-	{
-		if (!WorldContext || !bRequested)
-		{
-			return false;
-		}
-
-		UWorld* World = WorldContext->GetWorld();
-		AFGUnlockSubsystem* Unlocks = World ? AFGUnlockSubsystem::Get(World) : nullptr;
-		return Unlocks && Unlocks->IsCircuitDaisyChainingUnlocked();
-	}
 
 	UFGCircuitConnectionComponent* SF_FirstCircuitConnection(AActor* Actor)
 	{
@@ -1205,14 +1202,6 @@ namespace
 	bool SF_CanUseCircuitForDaisy(UFGCircuitConnectionComponent* Connection)
 	{
 		return Connection && Connection->GetNumFreeConnections() > 0;
-	}
-
-	bool SF_IsScaleDaisyEligibleClass(UClass* BuildClass)
-	{
-		// AFGBuildableGenerator derives from AFGBuildableFactory. This boundary also keeps
-		// circuit-bearing infrastructure (power towers, switches, and lights) out of the
-		// scale-time factory chain while remaining compatible with modded factory classes.
-		return BuildClass && BuildClass->IsChildOf(AFGBuildableFactory::StaticClass());
 	}
 
 	void SF_AddScaleDaisyTarget(AActor* Actor, UClass* BuildClass, TArray<FSFScaleDaisyTarget>& OutTargets)
@@ -1250,9 +1239,10 @@ namespace
 		const TArray<FSFScaleDaisyTarget>& Targets,
 		const FVector& Origin,
 		const FRotator& Rotation,
+		bool bAlongY,
 		TMap<FIntPoint, TArray<FSFScaleDaisyTarget>>& OutRows)
 	{
-		const FVector RowAxis = Rotation.RotateVector(FVector(0.f, 1.f, 0.f));
+		const FVector RowAxis = Rotation.RotateVector(bAlongY ? FVector::ForwardVector : FVector::RightVector);
 		const FVector UpAxis = Rotation.RotateVector(FVector(0.f, 0.f, 1.f));
 
 		for (const FSFScaleDaisyTarget& Target : Targets)
@@ -1263,7 +1253,7 @@ namespace
 			OutRows.FindOrAdd(FIntPoint(RowKey, LayerKey)).Add(Target);
 		}
 
-		const FVector LaneAxis = Rotation.RotateVector(FVector(1.f, 0.f, 0.f));
+		const FVector LaneAxis = Rotation.RotateVector(bAlongY ? FVector::RightVector : FVector::ForwardVector);
 		for (auto& RowPair : OutRows)
 		{
 			TArray<FSFScaleDaisyTarget>& Row = RowPair.Value;
@@ -1328,6 +1318,32 @@ namespace
 	}
 }
 
+bool IsScaleDaisyChainAvailable(const UClass* BuildClass, UWorld* World)
+{
+	if (!BuildClass || !World) return false;
+
+	// These vanilla lights have two native wire slots without the factory daisy-chain research.
+	if (BuildClass->IsChildOf(AFGBuildableLightSource::StaticClass()))
+	{
+		static const FName NativeDaisyChainLights[] = {
+			TEXT("Build_CeilingLight_C"),
+			TEXT("Build_StreetLight_C"),
+			WallFloodlightClass,
+			TEXT("Build_FloodlightPole_C")
+		};
+		return Algo::Find(NativeDaisyChainLights, BuildClass->GetFName()) != nullptr;
+	}
+
+	if (!BuildClass->IsChildOf(AFGBuildableFactory::StaticClass())) return false;
+	const AFGUnlockSubsystem* Unlocks = AFGUnlockSubsystem::Get(World);
+	return Unlocks && Unlocks->IsCircuitDaisyChainingUnlocked();
+}
+
+bool HasScaleDaisyChainRow(const UClass* BuildClass, const FSFCounterState& Counters)
+{
+	return FMath::Abs(SF_IsWallFloodlightRow(BuildClass) ? Counters.GridCounters.Y : Counters.GridCounters.X) >= 2;
+}
+
 TArray<FItemAmount> GetScaleDaisyChainPowerCost(AFGHologram* Parent)
 {
 	TArray<FItemAmount> Cost;
@@ -1345,24 +1361,18 @@ void GetScaleDaisyChainPowerSpans(AFGHologram* Parent, TArray<TPair<FVector, FVe
 	OutSpans.Reset();
 	USFSubsystem* SS = Parent ? USFSubsystem::Get(Parent->GetWorld()) : nullptr;
 	const bool bRequested = SS && SS->GetAutoConnectRuntimeSettings().bScaleDaisyChainPower;
-	if (!Parent || !SS || !SS->IsScaleDaisyChainAvailable(Parent)
-		|| SS->IsExtendModeActive() || !SF_IsScaleDaisyChainEnabled(Parent, bRequested))
+	if (!bRequested || !SS->IsScaleDaisyChainAvailable(Parent) || SS->IsExtendModeActive())
 	{
 		return;
 	}
 
 	const FSFCounterState Counters = SS->GetCounterState();
-	if (FMath::Abs(Counters.GridCounters.X) < 2)
-	{
-		return;
-	}
-
 	UClass* BuildClass = Parent->GetBuildClass();
-	if (!SF_IsScaleDaisyEligibleClass(BuildClass))
+	// Wall floodlights scale laterally along their mounting surface.
+	if (!HasScaleDaisyChainRow(BuildClass, Counters))
 	{
 		return;
 	}
-
 	TArray<FSFScaleDaisyTarget> Targets;
 	SF_AddScaleDaisyTarget(Parent, BuildClass, Targets);
 	for (AFGHologram* Child : Parent->GetHologramChildren())
@@ -1379,7 +1389,7 @@ void GetScaleDaisyChainPowerSpans(AFGHologram* Parent, TArray<TPair<FVector, FVe
 	}
 
 	TMap<FIntPoint, TArray<FSFScaleDaisyTarget>> Rows;
-	SF_GroupScaleDaisyRows(Targets, Parent->GetActorLocation(), Parent->GetActorRotation(), Rows);
+	SF_GroupScaleDaisyRows(Targets, Parent->GetActorLocation(), Parent->GetActorRotation(), SF_IsWallFloodlightRow(BuildClass), Rows);
 
 	for (const auto& RowPair : Rows)
 	{
@@ -1786,13 +1796,12 @@ int32 SpawnScaleDaisyChainPowerPostConstruct(AActor* BuiltParent, const TArray<A
 	const FSFCounterState& Counters, bool bEnabled, AFGBlueprintProxy* GroupProxy, TArray<AActor*>* OutBuiltWires)
 {
 	UWorld* World = BuiltParent ? BuiltParent->GetWorld() : nullptr;
-	if (!World || !SF_IsScaleDaisyChainEnabled(BuiltParent, bEnabled) || FMath::Abs(Counters.GridCounters.X) < 2)
+	if (!World || !bEnabled)
 	{
 		return 0;
 	}
-
 	UClass* BuildClass = BuiltParent->GetClass();
-	if (!SF_IsScaleDaisyEligibleClass(BuildClass))
+	if (!HasScaleDaisyChainRow(BuildClass, Counters) || !IsScaleDaisyChainAvailable(BuildClass, World))
 	{
 		return 0;
 	}
@@ -1815,7 +1824,7 @@ int32 SpawnScaleDaisyChainPowerPostConstruct(AActor* BuiltParent, const TArray<A
 	}
 
 	TMap<FIntPoint, TArray<FSFScaleDaisyTarget>> Rows;
-	SF_GroupScaleDaisyRows(Targets, BuiltParent->GetActorLocation(), BuiltParent->GetActorRotation(), Rows);
+	SF_GroupScaleDaisyRows(Targets, BuiltParent->GetActorLocation(), BuiltParent->GetActorRotation(), SF_IsWallFloodlightRow(BuildClass), Rows);
 
 	int32 Built = 0;
 	for (auto& RowPair : Rows)

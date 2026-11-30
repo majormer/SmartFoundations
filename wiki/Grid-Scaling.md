@@ -50,6 +50,8 @@ Conveyor Lift Mk.1–Mk.6 can be repeated after selecting the first end, height 
 
 Beams retain selected length and mode, ladders retain native segment spacing, and Jump Pads retain their selected launch angle. Sign grids offer **Auto / None** supports; use ordinary nudge to position them. Native mounting and placement permissions still apply.
 
+To wire a row of lights as you build it, see [Daisy-Chain Power When Scaling](Settings-Reference#power-auto-connect).
+
 ## Large Grids
 
 Smart! is built to scale far. Large previews use lighter representations where supported, and growing a grid adds the new part — everything you already placed stays put instead of the whole preview redrawing. Jumping straight to a very large grid fills in progressively over a moment or two rather than freezing while everything appears at once. (Extremely large grids are still bounded by how much the game engine can hold at one time; Smart! will warn you as you approach that limit. If a placement is too large for the game to accept in one click, Smart! now refuses it with a "Placement too large" message instead of failing silently — your preview stays up, so just scale it down a step or two, place, and continue the grid from there.)
@@ -66,4 +68,4 @@ If a buildable does not scale correctly, try a smaller test first and report the
 
 ---
 
-_Last updated: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_
+_Last updated: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_

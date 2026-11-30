@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **Audience note:** This changelog is read by players, not developers. Entries should describe what players experience — what was broken, what it felt like, and what's better now. Class names, internal APIs, and implementation details belong in code comments or design docs, not here. Unless an entry says otherwise, changes apply to both single-player and multiplayer.
 
+## [35.1.6] - 2026-11-29
+
+### Added
+
+- **Daisy-chain lights when scaling** - Smart can wire a row of Ceiling Lights, Street Lights, Wall-Mounted Flood Lights, or Flood Light Towers as you build it. Connect power to one end to light the whole row. (Issue #642, reported by Nikolai and weezernuts)
+
+### Fixed
+
+- **Extend inside the Blueprint Designer** - Belt-connected machines can now be extended inside the Designer in single-player and on dedicated servers. Copies that fit stay part of the saved design when reopened and are removed when you clear it. Copies outside the Designer are refused before materials are spent. (Issue #640, reported by Gordon)
+- **Lift floor holes across stacked foundations** - Upward and downward grids now place the holes at the previewed positions when both floors can support them. If a hole has no support, the grid stays unbuilt and costs nothing. (Issue #631, reported by Marra)
+- **Extended Blueprint outlines** - Each copy shows its own full outline in Blueprint Dismantle mode, so you can see which copy you are selecting. (Issue #636, reported by @leanwrldd)
+- **Spacing in straight conveyor lift rows** - Supported rows keep the spacing you set. If the floor snap grid cannot match that spacing, the preview tells you why the row cannot be placed. (Issue #608, reported by Beans42)
+- **Conveyor lift costs on dedicated servers** - A lift grid now charges the correct total for the lifts it builds. (Issue #637)
+- **Repeating clicks in mounted conveyor lift previews** - A stationary lift grid no longer repeats the snap sound. Ordinary attachment snaps and height adjustments still make a sound. (Issue #609, reported by Beans42)
+- **Scaling conveyor lifts snapped at both ends** - Each lift in the scaled row now keeps the selected end rotation, so it can connect at both ends and carry items. (Issue #610, reported by Beans42)
+- **Upgrade rejections** - If Upgrade cannot replace any of the selected conveyors, the panel keeps the reason visible. For example, it tells you when you are missing materials instead of showing only the scan count. (Issue #622, reported by AdrianBajeczny)
+- **Power Auto-Connect on dedicated servers** - The server honors the Smart Panel toggle for the current build. Turning it off leaves the pole unwired. Turning it on connects eligible wires and charges the quoted Cable. (Issue #624, reported by @peacemaker83)
+
 ## [35.1.5] - 2026-11-21
 
 Restores Smart! compatibility with Satisfactory 1.2.5.1 (build 520140). Update Satisfactory Mod Loader to 3.12.1 or later and install the same Smart! version on the server and clients.

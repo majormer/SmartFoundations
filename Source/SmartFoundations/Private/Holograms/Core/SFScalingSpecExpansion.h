@@ -75,11 +75,17 @@ namespace SFScalingSpecExpansion
 	 */
 	void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec);
 
+	/** Buildable families supported by the scaling daisy-chain planner. */
+	bool IsScaleDaisyChainAvailable(const UClass* BuildClass, UWorld* World);
+
+	/** Whether the active grid contains a multi-cell row on this family's chaining axis. */
+	bool HasScaleDaisyChainRow(const UClass* BuildClass, const FSFCounterState& Counters);
+
 	/**
 	 * Issue #487: estimate the extra cable cost for scale-time building-to-building power
 	 * daisy-chains. Uses the live preview grid (parent + SF_GridChild holograms) and the same
-	 * local-X row policy used by construction. Returns empty when disabled, locked, unsupported,
-	 * or not a multi-cell X grid.
+	 * row policy used by construction: local Y for wall floodlights and local X otherwise.
+	 * Returns empty when disabled, locked, unsupported, or without a multi-cell row.
 	 */
 	TArray<struct FItemAmount> GetScaleDaisyChainPowerCost(AFGHologram* Parent);
 

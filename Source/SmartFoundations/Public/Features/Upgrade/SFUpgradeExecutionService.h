@@ -13,6 +13,7 @@ class USFSubsystem;
 class AFGBuildable;
 class AFGPlayerController;
 class AFGCharacterPlayer;
+class UFGConstructDisqualifier;
 struct FSFConveyorUpgradeOwner;
 struct FSFNativeFactoryUpgradeWork;
 
@@ -123,9 +124,13 @@ struct FSFUpgradeExecutionResult
 	UPROPERTY()
 	bool bCompleted = false;
 
-	/** Error message if any */
+	/** Diagnostic detail for logs and result consumers. */
 	UPROPERTY()
 	FString ErrorMessage;
+
+	/** Native validation reasons, resolved to display text by the requesting client. */
+	UPROPERTY()
+	TArray<TSubclassOf<UFGConstructDisqualifier>> BlockingDisqualifiers;
 
 	/** Number of connections validated against the pre-upgrade manifest */
 	UPROPERTY()
@@ -272,7 +277,8 @@ private:
 	bool PrepareConveyorCargoTransfer(class AFGBuildableConveyorBase* Old, bool bExplicitExport);
 	bool RetireConveyorSource(class AFGBuildableConveyorBase* Old);
 	bool PreflightConveyorUpgrade(class AFGBuildableConveyorBase* Old, TSubclassOf<class UFGRecipe> Recipe, FString& Reason);
-	bool PrepareConveyorUpgradeHologram(class AFGBuildableConveyorBase* Old, class AFGHologram* Hologram, FString& Reason);
+	bool PrepareConveyorUpgradeHologram(class AFGBuildableConveyorBase* Old, class AFGHologram* Hologram, FString& Reason,
+		TArray<TSubclassOf<UFGConstructDisqualifier>>& BlockingDisqualifiers);
 	bool SettleConveyorResources();
 	bool DeliverConveyorCompanionRefunds();
 	int32 PrepareConveyorSettlement(AFGBuildable* Old, TSubclassOf<class UFGRecipe> Recipe,

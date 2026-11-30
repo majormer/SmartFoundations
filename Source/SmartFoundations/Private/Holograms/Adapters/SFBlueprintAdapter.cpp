@@ -10,6 +10,23 @@ FSFBlueprintAdapter::FSFBlueprintAdapter(AFGBlueprintHologram* InHologram)
 {
 }
 
+void FSFBlueprintAdapter::SetGridCopyConstructionBounds(const AFGBlueprintHologram& Parent, AFGBlueprintHologram& Copy)
+{
+	if (!Parent.mBlueprintDescriptor || Parent.mBlueprintDescriptor != Copy.mBlueprintDescriptor
+		|| !Parent.mLocalBounds.IsValid || Parent.mLocalBounds.Min.ContainsNaN() || Parent.mLocalBounds.Max.ContainsNaN())
+	{
+		return;
+	}
+
+	// Each native Blueprint offset is subtracted from the asset coordinates for that hologram.
+	// Rebase the parent's bounds into the copy's frame before native construction saves its proxy.
+	const FVector Offset = Parent.mLocalBoundsOffset - Copy.mLocalBoundsOffset;
+	if (!Offset.ContainsNaN())
+	{
+		Copy.mLocalBounds = Parent.mLocalBounds.ShiftBy(Offset);
+	}
+}
+
 FBoxSphereBounds FSFBlueprintAdapter::GetBuildingBounds() const
 {
 	if (AFGBlueprintHologram* Blueprint = Cast<AFGBlueprintHologram>(HologramPtr.Get()))

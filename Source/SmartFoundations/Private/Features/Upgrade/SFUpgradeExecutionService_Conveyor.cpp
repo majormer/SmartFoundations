@@ -306,7 +306,12 @@ void USFUpgradeExecutionService::RunOwnedConveyorUpgrade(FSFConstructionOperatio
         {
             if (!ProjectedAvailable.Contains(Entry.Key)) ProjectedAvailable.Add(Entry.Key, ConveyorMaterialCount(Player, Entry.Key));
             Operation->MaterialsBefore.FindOrAdd(Entry.Key) = ConveyorMaterialCount(Player, Entry.Key);
-            if (ProjectedAvailable[Entry.Key] < Entry.Value) { Reject(TEXT("Full target materials must be reserved before each conveyor replacement")); return; }
+            if (ProjectedAvailable[Entry.Key] < Entry.Value)
+            {
+                Operation->Result.BlockingDisqualifiers.Add(UFGCDUnaffordable::StaticClass());
+                Reject(TEXT("Full target materials must be reserved before each conveyor replacement"));
+                return;
+            }
             ProjectedAvailable[Entry.Key] -= Entry.Value;
         }
         for (const auto& Entry : Ledger.NetRefund)
@@ -551,8 +556,10 @@ bool USFUpgradeExecutionService::ReserveConveyorCharge(const FSFUpgradeSettlemen
     return true;
 }
 
-bool USFUpgradeExecutionService::PrepareConveyorUpgradeHologram(AFGBuildableConveyorBase* Old, AFGHologram* Holo, FString& Reason)
+bool USFUpgradeExecutionService::PrepareConveyorUpgradeHologram(AFGBuildableConveyorBase* Old, AFGHologram* Holo, FString& Reason,
+    TArray<TSubclassOf<UFGConstructDisqualifier>>& BlockingDisqualifiers)
 {
+    BlockingDisqualifiers.Reset();
     auto* Coordinator = Subsystem ? Subsystem->GetConstructionCoordinator() : nullptr;
     auto Fail = [&Reason](const TCHAR* Message) { Reason = Message; return false; };
     auto* Player = CurrentParams.PlayerController ? Cast<AFGCharacterPlayer>(CurrentParams.PlayerController->GetPawn()) : nullptr;
@@ -609,16 +616,15 @@ bool USFUpgradeExecutionService::PrepareConveyorUpgradeHologram(AFGBuildableConv
         Failure = TEXT("Native placement rejected the conveyor replacement.");
         TArray<TSubclassOf<UFGConstructDisqualifier>> Disqualifiers;
         Holo->GetConstructDisqualifiers(Disqualifiers);
-        bool bHasHardReason = false;
         for (const auto& Disqualifier : Disqualifiers)
         {
             if (Disqualifier && !UFGConstructDisqualifier::GetIsSoftDisqualifier(Disqualifier))
             {
                 Failure += TEXT(" ") + UFGConstructDisqualifier::GetDisqualifyingText(Disqualifier).ToString();
-                bHasHardReason = true;
+                BlockingDisqualifiers.AddUnique(Disqualifier);
             }
         }
-        if (!bHasHardReason) Failure += TEXT(" Native validation provided no blocking reason.");
+        if (BlockingDisqualifiers.IsEmpty()) Failure += TEXT(" Native validation provided no blocking reason.");
     }
     if (!Failure.IsEmpty()) { Reason = MoveTemp(Failure); return false; }
     if (ConveyorOwner && ConveyorOwner->Active
@@ -642,7 +648,8 @@ bool USFUpgradeExecutionService::PreflightConveyorUpgrade(AFGBuildableConveyorBa
     AFGHologram* Holo = AFGHologram::SpawnHologramFromRecipe(Recipe, Player->GetBuildGun(), Old->GetActorLocation(), Player);
     if (!Holo) return Fail(TEXT("Cannot prepare native replacement hologram"));
     Holo->SetInsideBlueprintDesigner(Old->GetBlueprintDesigner());
-    bool bValid = PrepareConveyorUpgradeHologram(Old, Holo, Reason);
+    bool bValid = PrepareConveyorUpgradeHologram(Old, Holo, Reason,
+        ConveyorOwner->Active->Result.BlockingDisqualifiers);
     if (bValid) bValid = SFConveyorUpgradeCompanions::Capture(Old, Holo, *ConveyorOwner->Active,
         *Subsystem->GetConstructionCoordinator(), Reason);
     Holo->Destroy();

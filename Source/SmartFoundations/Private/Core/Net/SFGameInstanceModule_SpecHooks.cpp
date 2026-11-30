@@ -23,6 +23,7 @@
 #include "Hologram/FGSplineHologram.h"
 #include "Hologram/FGBuildableHologram.h"
 #include "Hologram/FGBlueprintHologram.h"
+#include "Holograms/Adapters/SFBlueprintAdapter.h"
 #include "Features/AutoConnect/SFBlueprintLiftSeams.h"
 #include "Hologram/FGConveyorPoleHologram.h"      // #341: belt-support parent hologram (covers stackable/wall/ceiling)
 #include "Hologram/FGFactoryBuildingHologram.h"   // [#497] grid-child validation cancel at the override the poles dispatch to
@@ -171,6 +172,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 {
     FSFConveyorConstructionLinks::InstallHooks();
     SFNativeAttachmentGridState::InstallLiftSplitHook();
+    SFConveyorLiftHologramState::InstallPreviewSnapHook();
 	static const FName GridChildTag(TEXT("SF_GridChild"));
     FSFBlueprintRailSeams::InstallNativeHooks();
 
@@ -1017,14 +1019,14 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
             {
                 scope(self, Inventory);
                 // Native payment follows Construct. Expansion consumes the staged
-                // grid and builds exact-endpoint wires outside the hologram tree,
+                // grid and builds staged wires outside the hologram tree,
                 // so a later quote would otherwise omit their cable cost. Keep only
                 // the authority's validated root quote, scoped to this native request.
                 FSFScalingSpec PaymentSpec;
                 if (self && self->CanConstruct() && FindStagedSpec(self, PaymentSpec, false)
                     && (PaymentSpec.bScaleDaisyChainPower
                         || PaymentSpec.ConduitPlan.ContainsByPredicate([](const FSFConduitPlanEntry& Entry)
-                            { return Entry.bExactPowerEndpoints; })))
+                            { return Entry.Kind == ESFConduitPlanKind::Wire; })))
                     SFProxyGridConstructionCost::RetainForRequest(self, self->GetCost(true));
                 return;
             }
@@ -1045,7 +1047,11 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
             {
                 SFExtendCommitValidation::SetPrepared(self, false); // recursive validation cannot reconstruct twice
                 bool Valid = true;
-                if (Staged) Valid = Extend->ReconstructCommitOnServer(self, Commit) > 0 && Extend->IsScaledExtendValid();
+                if (Staged)
+                {
+                    Valid = Extend->ReconstructCommitOnServer(self, Commit) > 0 && Extend->IsScaledExtendValid();
+                    if (!Valid) Reason = Extend->GetScaledExtendInvalidReason();
+                }
                 if (Valid && !ASFWaterPumpChildHologram::ValidateWaterTree(self))
                 {
                     Valid = false;
@@ -1676,7 +1682,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 					// zoop, not Smart, is placing would wire against buildings that don't exist.
 					const FSFCounterState Counters = SS->GetCounterState();
 					const bool bDaisyEnabled = SS->GetAutoConnectRuntimeSettings().bScaleDaisyChainPower;
-					if (bDaisyEnabled && FMath::Abs(Counters.GridCounters.X) >= 2)
+					if (bDaisyEnabled && SFScalingSpecExpansion::HasScaleDaisyChainRow(self->GetBuildClass(), Counters))
 					{
 						AActor* BuiltParent = scope(self, out_children, constructionID);
 						SFScalingSpecExpansion::SpawnScaleDaisyChainPowerPostConstruct(
@@ -1831,7 +1837,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 			// Designer: mBlueprintProxy is SaveGame, so a designer-resident buildable pointing
 			// at a Smart WORLD proxy makes the blueprint save chase that reference out of the
 			// designer ("saving a blueprint saves the whole world").
-            FSFNativeConstructionContext::FScope SpecGrouping(self, constructionID);
+            FSFNativeConstructionContext::FScope SpecGrouping(self, constructionID, bHasScaling);
 			AFGBlueprintProxy* GroupProxy = nullptr;
 			if (UWorld* World = self->GetWorld(); World && self->GetBlueprintDesigner() == nullptr)
 			{
@@ -2223,7 +2229,10 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
                 FSFConveyorConstructionLinks::Prepare(self, constructionID);
             FSFBlueprintSeamService::CaptureBeltConstructionBindings(self, constructionID);
             for (auto* Copy : BlueprintChildren)
+            {
+                FSFBlueprintAdapter::SetGridCopyConstructionBounds(*self, *Copy);
                 FSFBlueprintSeamService::CaptureBeltConstructionBindings(Copy, constructionID);
+            }
             for (auto* Conduit : SeamConduitChildren)
                 if (auto* Belt = Cast<ASFConveyorBeltHologram>(Conduit)) Belt->CaptureConstructionPeers(constructionID);
 			const int32 MembersBeforeNative = out_children.Num();

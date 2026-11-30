@@ -2961,7 +2961,8 @@
     "text": "_Последна актуализация: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_\n",
     "source_hash": "90cb2f4ec0a877789160414441d87af9660480498e3243f7517711c84cc354bf",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "History-and-Credits:0": {
     "text": "# История и благодарности",
@@ -3801,7 +3802,8 @@
     "text": "_Последна актуализация: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_\n",
     "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Smart-Assistance:0": {
     "text": "# Smart помощ",
@@ -4851,7 +4853,8 @@
     "text": "_Последна актуализация: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_\n",
     "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Smart-Walking:0": {
     "text": "# Smart Ходене",
@@ -6452,5 +6455,50 @@
     "status": "reviewed",
     "review_method": "Direct assistant contextual translation and review; structural validation; no native-speaker certification",
     "obsolete": true
+  },
+  "Settings-Reference:69": {
+    "text": "Превключвателят в панела се прилага за текущото поставяне, включително на специализирани сървъри.",
+    "status": "reviewed",
+    "source_hash": "2543ed3843e1d1c5e4d3dccf1ef5eee6c90d3c0cf5a150ff61c5d6288814e497",
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Settings-Reference:70": {
+    "text": "_Последна актуализация: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator.",
+    "obsolete": true
+  },
+  "Smart-Upgrade:40": {
+    "text": "Ако надграждането спре, преди да бъде подменено нещо, панелът запазва избора и показва причината, ако е известна.",
+    "status": "reviewed",
+    "source_hash": "e2a3a8247980449233b0ff400b0edf9557f8f8788331dd111f112425201cf3a6",
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Smart-Upgrade:41": {
+    "text": "_Последна актуализация: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Grid-Scaling:29": {
+    "text": "За да окабелите ред осветителни тела при изграждането му, вижте [Верижно захранване при мащабиране](Settings-Reference#power-auto-connect).",
+    "status": "reviewed",
+    "source_hash": "32b00dada6fee28aca6234a42f09b57675bf4fa68bf6a92e791b6b4b2fd40c47"
+  },
+  "Grid-Scaling:30": {
+    "text": "_Последна актуализация: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
+  },
+  "Settings-Reference:71": {
+    "text": "При включена настройка използвайте оста X, за да свържете верижно ред осветителни тела от тип **Таванно осветление**, **Улична лампа** или **Прожекторна кула**. За **Стенен прожектор** използвайте оста Y по протежение на стената. Подайте захранване в единия край, за да светне целият ред. Осветителните тела могат да се свързват верижно и преди да отключите **Подобрени захранващи изводи**. Прилагат се обичайният разход на кабел и ограниченията за свързване.",
+    "status": "reviewed",
+    "source_hash": "48a15598aa116d464ad56e3609edf2fb358636843afc00bd29acbbf0d5a7d8d2"
+  },
+  "Settings-Reference:72": {
+    "text": "_Последна актуализация: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
   }
 }

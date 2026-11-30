@@ -757,82 +757,82 @@ msgctxt "Smart,CameraView"
 msgid "Build Preview"
 msgstr "Építési előnézet"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(157)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(158)
 msgctxt "SmartCompass,East"
 msgid "E"
 msgstr "K"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(156)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(157)
 msgctxt "SmartCompass,EastNorthEast"
 msgid "ENE"
 msgstr "KÉK"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(157)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(158)
 msgctxt "SmartCompass,EastSouthEast"
 msgid "ESE"
 msgstr "KDK"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(155)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(156)
 msgctxt "SmartCompass,North"
 msgid "N"
 msgstr "É"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(156)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(157)
 msgctxt "SmartCompass,NorthEast"
 msgid "NE"
 msgstr "ÉK"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(155)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(156)
 msgctxt "SmartCompass,NorthNorthEast"
 msgid "NNE"
 msgstr "ÉÉK"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(162)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(163)
 msgctxt "SmartCompass,NorthNorthWest"
 msgid "NNW"
 msgstr "ÉÉNy"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(162)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(163)
 msgctxt "SmartCompass,NorthWest"
 msgid "NW"
 msgstr "ÉNy"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(159)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(160)
 msgctxt "SmartCompass,South"
 msgid "S"
 msgstr "D"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(158)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(159)
 msgctxt "SmartCompass,SouthEast"
 msgid "SE"
 msgstr "DK"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(158)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(159)
 msgctxt "SmartCompass,SouthSouthEast"
 msgid "SSE"
 msgstr "DDK"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(159)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(160)
 msgctxt "SmartCompass,SouthSouthWest"
 msgid "SSW"
 msgstr "DDNy"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(160)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(161)
 msgctxt "SmartCompass,SouthWest"
 msgid "SW"
 msgstr "DNy"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(161)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(162)
 msgctxt "SmartCompass,West"
 msgid "W"
 msgstr "Ny"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(161)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(162)
 msgctxt "SmartCompass,WestNorthWest"
 msgid "WNW"
 msgstr "NyÉNy"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(160)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(161)
 msgctxt "SmartCompass,WestSouthWest"
 msgid "WSW"
 msgstr "NyDNy"
@@ -1082,17 +1082,17 @@ msgctxt "SmartFoundations,Config_StackableBelt"
 msgid "Stackable Belt Auto-Connect"
 msgstr "Rakodható szalag auto csatlakozás"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(471)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(491)
 msgctxt "SmartFoundations,ConstructionContextPending"
 msgid "Synchronizing construction with the server. Try building again."
 msgstr "Építés szinkronizálása a szerverrel. Próbálj újra építeni."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(131)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(133)
 msgctxt "SmartFoundations,ExtendEnvelopeRefused"
 msgid "This construction request could not be sent safely. Re-select the source and try again."
 msgstr "Ezt az építési kérelmet nem sikerült biztonságosan elküldeni. Válaszd ki újra a forrást, és próbáld meg ismét."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(142)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(144)
 msgctxt "SmartFoundations,ExtendEnvelopeUnavailable"
 msgid "The server connection is unavailable. Try building again."
 msgstr "A szerverkapcsolat nem érhető el. Próbálj újra építeni."
@@ -1207,7 +1207,7 @@ msgctxt "SmartFoundations,Extend_CableTooLong"
 msgid "Power cable {0} exceeds its native length limit"
 msgstr "Az áramkábel ({0}) meghaladja az alapértelmezett hosszlimitet"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp(1080)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp(1090)
 msgctxt "SmartFoundations,Extend_CannotReconstruct"
 msgid "Smart could not reconstruct this Extend layout."
 msgstr "A(z) Smart nem tudta rekonstruálni ezt a Kiterjesztés elrendezést."
@@ -1217,32 +1217,32 @@ msgctxt "SmartFoundations,Extend_DuplicateOwner"
 msgid "Extend construction has duplicate owner identities"
 msgstr "A Kiterjesztés építés duplikált tulajdonosazonosítókat tartalmaz"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/Net/SFExtendService_NativeInput.cpp(842)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/Net/SFExtendService_NativeInput.cpp(968)
 msgctxt "SmartFoundations,Extend_IncompleteConstruction"
 msgid "Smart could not finish this Extend. Inspect the partial layout before continuing; affected connections remain protected."
 msgstr "A Smart nem tudta befejezni ezt a bővítést. Folytatás előtt ellenőrizd a részben megépített elrendezést; az érintett csatlakozások védettek maradnak."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp(1050)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp(1060)
 msgctxt "SmartFoundations,Extend_InvalidDistributorSettings"
 msgid "Distributor settings are missing or incompatible. Re-select the source or recapture the preset."
 msgstr "Az elosztó beállításai hiányoznak vagy nem kompatibilisek. Válaszd ki újra a forrást, vagy rögzítsd újra a sablont."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1452)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1450)
 msgctxt "SmartFoundations,Extend_LaneBelt"
 msgid "Belt"
 msgstr "Szalag"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1452)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1450)
 msgctxt "SmartFoundations,Extend_LanePipe"
 msgid "Pipe"
 msgstr "Cső"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1461)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1459)
 msgctxt "SmartFoundations,Extend_LaneTooLong"
 msgid "{0} lane too long ({1}m > {2}m maximum)"
 msgstr "A(z) {0} sáv túl hosszú ({1}m > {2}m maximum)"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1451)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1449)
 msgctxt "SmartFoundations,Extend_LaneTooShort"
 msgid "{0} lane too short ({1}m < {2}m minimum)"
 msgstr "A(z) {0} sáv túl rövid ({1}m < {2}m minimum)"
@@ -1257,27 +1257,27 @@ msgctxt "SmartFoundations,Extend_MissingTopology"
 msgid "Extend construction has no reconstructed topology"
 msgstr "A Kiterjesztés építésnek nincs rekonstruált topológiája"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/Net/SFExtendService_NativeInput.cpp(772)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/Net/SFExtendService_NativeInput.cpp(891)
 msgctxt "SmartFoundations,Extend_PreviousOperationIncomplete"
 msgid "Smart cannot Extend here because an earlier operation affecting these buildings is still incomplete."
 msgstr "A Smart itt nem tud bővíteni, mert az ezeket az épületeket érintő korábbi művelet még nem fejeződött be."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendService.cpp(1018)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendService.cpp(1020)
 msgctxt "SmartFoundations,Extend_ReconstructionIncomplete"
 msgid "Extend commit reconstruction did not complete"
 msgstr "A Kiterjesztés véglegesítési rekonstrukciója nem fejeződött be"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1394)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendScaledService.cpp(1392)
 msgctxt "SmartFoundations,Extend_RepeatedModulePose"
 msgid "Extend overlaps an earlier copy"
 msgstr "A bővítés átfed egy korábbi másolattal"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp(1056)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp(1066)
 msgctxt "SmartFoundations,Extend_SourceOrCostChanged"
 msgid "The source layout or cable quote changed. Re-select the source before building."
 msgstr "A forrás elrendezése vagy a kábelköltség megváltozott. Válaszd ki újra a forrást az építés előtt."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(379)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(394)
 msgctxt "SmartFoundations,Family_Belt"
 msgid "Conveyor Belts"
 msgstr "Futószalagok"
@@ -1287,47 +1287,47 @@ msgctxt "SmartFoundations,Family_Conveyors"
 msgid "Conveyors"
 msgstr "Futószalagok"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(381)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(396)
 msgctxt "SmartFoundations,Family_Lift"
 msgid "Conveyor Lifts"
 msgstr "Futószalag liftek"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(395)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(410)
 msgctxt "SmartFoundations,Family_Miner"
 msgid "Miners"
 msgstr "Bányagépek"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(383)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(398)
 msgctxt "SmartFoundations,Family_Pipe"
 msgid "Pipelines"
 msgstr "Csövek"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(387)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(402)
 msgctxt "SmartFoundations,Family_PowerPole"
 msgid "Power Poles"
 msgstr "Villanypóznák"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(385)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(400)
 msgctxt "SmartFoundations,Family_Pump"
 msgid "Pipeline Pumps"
 msgstr "Csővezeték pumpák"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(393)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(408)
 msgctxt "SmartFoundations,Family_Tower"
 msgid "Power Towers"
 msgstr "Távvezeték oszlopok"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(397)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(412)
 msgctxt "SmartFoundations,Family_Unknown"
 msgid "Unknown"
 msgstr "Ismeretlen"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(391)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(406)
 msgctxt "SmartFoundations,Family_WallOutletDouble"
 msgid "Wall Outlets (Double)"
 msgstr "Fali elosztók (dupla)"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(389)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeAuditService.cpp(404)
 msgctxt "SmartFoundations,Family_WallOutletSingle"
 msgid "Wall Outlets (Single)"
 msgstr "Fali elosztók (egyes)"
@@ -1927,37 +1927,42 @@ msgctxt "SmartFoundations,LiftMode_Help"
 msgid "Choose where the lift absorbs the height difference. Native placement and costs apply."
 msgstr "Válaszd ki, hol egyenlíti ki a lift a magasságkülönbséget. A standard elhelyezés és költségek érvényesek."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(620)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Scaling/Holograms/SFLiftSpacingDisqualifier.h(15)
+msgctxt "SmartFoundations,LiftSpacingMustMatchSnapGrid"
+msgid "This lift spacing does not match the floor snap grid. Adjust the spacing."
+msgstr "A teherliftek távolsága nem illeszkedik a padló illesztőrácsához. Módosítsd a távolságot."
+
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(604)
 msgctxt "SmartFoundations,MP_MissingConveyorPeers"
 msgid "The selected belt endpoints could not be captured. Refresh the placement before building."
 msgstr "A kijelölt szállítószalag-végeket nem sikerült rögzíteni. Építés előtt frissítsd az elhelyezést."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(669)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(665)
 msgctxt "SmartFoundations,MP_Notice_BlueprintGridTooLarge"
 msgid "Blueprint grid too large for one multiplayer placement (~{0} buildings, max ~{1}). Build in smaller sections."
 msgstr "A tervrajzrács túl nagy egy többjátékos elhelyezéshez (~{0} épület, max. ~{1}). Építsd kisebb szakaszokban."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(518)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(538)
 msgctxt "SmartFoundations,MP_Notice_ExtendStageFailed"
 msgid "Smart!: Extend commit could not be staged - try again."
 msgstr "Smart!: A kiterjesztés véglegesítése nem volt előkészíthető - próbáld újra."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(844)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(839)
 msgctxt "SmartFoundations,MP_Notice_GridTooLarge"
 msgid "Grid too large for multiplayer ({0} cells, max ~{1}). Build in smaller sections."
 msgstr "A rács túl nagy a többjátékos módhoz ({0} cella, max. ~{1}). Építsd kisebb szakaszokban."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(637)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(633)
 msgctxt "SmartFoundations,MP_Notice_TooManyConduits"
 msgid "Too many auto-connect belts/pipes for one multiplayer placement ({0}). Build in smaller sections."
 msgstr "Túl sok automatikusan csatlakoztatott szalag/cső egy többjátékos elhelyezéshez ({0}). Építsd kisebb szakaszokban."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(631)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(627)
 msgctxt "SmartFoundations,MP_Notice_TooManyConduitsDebug"
 msgid "Smart!: too many auto-connect belts/pipes/wires for one multiplayer placement ({0}). Build in smaller sections."
 msgstr "Smart!: Túl sok automatikusan összekapcsolt futószalag/csővezeték/kábel egy többjátékos elhelyezéshez ({0}). Építs kisebb szakaszokban."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(566)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(586)
 msgctxt "SmartFoundations,MP_Notice_WaterExtractorDeepWater"
 msgid "Every water extractor must be placed on deep water."
 msgstr "Minden Szivattyút mély vízre kell helyezni."
@@ -1967,12 +1972,12 @@ msgctxt "SmartFoundations,Module_DefaultName"
 msgid "Module {0}"
 msgstr "Modul {0}"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(195)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(197)
 msgctxt "SmartFoundations,Notice_ConstructPayloadTooLarge"
 msgid "Placement too large ({0} KB). Build in smaller sections."
 msgstr "Az elhelyezés túl nagy ({0} KB). Építs kisebb részletekben."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(382)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_NetHooks.cpp(402)
 msgctxt "SmartFoundations,Notice_SignSupportHeight"
 msgid "Sign supports must reach the mounting surface at a native pole height. Adjust height, spacing or steps."
 msgstr "A táblatartóknak el kell érniük a rögzítési felületet egy standard oszlopmagasságon. Állítsd be a magasságot, a térközt vagy a lépcsőket."
@@ -3247,7 +3252,7 @@ msgctxt "SmartFoundations,Restore_RecipeManagerUnavailable"
 msgid "Recipe manager is unavailable"
 msgstr "A receptkezelő nem érhető el"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendService.cpp(1087)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/Features/Extend/SFExtendService.cpp(1089)
 msgctxt "SmartFoundations,Restore_ReconstructionFailed"
 msgid "Restore commit reconstruction failed"
 msgstr "A visszaállítási megerősítés rekonstrukciója sikertelen"
@@ -3872,12 +3877,12 @@ msgctxt "SmartFoundations,UpgradeRow_WallOutlet"
 msgid "Wall Outlet Mk.{0}"
 msgstr "Fali elosztó Mk.{0}"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1138)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1170)
 msgctxt "SmartFoundations,Upgrade_AllTiersRow"
 msgid "All tiers"
 msgstr "Minden szint"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1139)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1171)
 msgctxt "SmartFoundations,Upgrade_AllTiersTooltip_Logistics"
 msgid "Change differing logistics tiers to the target. Power poles and wall outlets only upgrade."
 msgstr "Az eltérő logisztikai szintek módosítása a célszintre. A villanypóznák és a fali elosztók csak fejleszthetők."
@@ -3947,7 +3952,7 @@ msgctxt "SmartFoundations,Upgrade_Cancelled"
 msgid "Cancelled by user"
 msgstr "Megszakítva a felhasználó által"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(200)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(232)
 msgctxt "SmartFoundations,Upgrade_CancelledProgress"
 msgid "Upgrade cancelled: {0}/{1} completed"
 msgstr "Fejlesztés megszakítva: {0}/{1} kész"
@@ -3957,22 +3962,22 @@ msgctxt "SmartFoundations,Upgrade_ClickToSelect"
 msgid "Click to select {0} for upgrade"
 msgstr "Kattints a(z) {0} kiválasztásához a fejlesztéshez"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(196)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(228)
 msgctxt "SmartFoundations,Upgrade_Complete"
 msgid "Upgrade complete: {0} success, {1} failed, {2} skipped"
 msgstr "Fejlesztés kész: {0} sikeres, {1} sikertelen, {2} kihagyva"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(544)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(576)
 msgctxt "SmartFoundations,Upgrade_CostHeader"
 msgid "{0} × {1} Mk.{2} → Mk.{3}\n"
 msgstr "{0} × {1} Mk.{2} → Mk.{3}\n"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(428)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(460)
 msgctxt "SmartFoundations,Upgrade_CostItems"
 msgid "{0} items → Mk.{1}\n"
 msgstr "{0} elem → Mk.{1}\n"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(539)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(571)
 msgctxt "SmartFoundations,Upgrade_CostUnavailable"
 msgid "{0} × {1} Mk.{2} → Mk.{3}\n(Cost unavailable)"
 msgstr "{0} × {1} Mk.{2} → Mk.{3}\n(Költség nem elérhető)"
@@ -4007,7 +4012,7 @@ msgctxt "SmartFoundations,Upgrade_ErrRCO"
 msgid "Error: server connection unavailable"
 msgstr "Hiba: A szerverkapcsolat nem elérhető"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(934)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(966)
 msgctxt "SmartFoundations,Upgrade_ErrRCOScan"
 msgid "Error: server connection unavailable"
 msgstr "Hiba: A szerverkapcsolat nem elérhető"
@@ -4022,12 +4027,12 @@ msgctxt "SmartFoundations,Upgrade_EstimatedCost"
 msgid "Estimated Cost"
 msgstr "Becsült költség"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1069)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1101)
 msgctxt "SmartFoundations,Upgrade_FoundItems"
 msgid "Found {0} items ({1} upgradeable)"
 msgstr "{0} elem találva ({1} fejleszthető)"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1072)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1104)
 msgctxt "SmartFoundations,Upgrade_FoundItemsLimit"
 msgid "{0} [LIMIT HIT]"
 msgstr "{0} [LIMIT ELÉRVE]"
@@ -4082,12 +4087,12 @@ msgctxt "SmartFoundations,Upgrade_MinerSelectionLost"
 msgid "The native Miner replacement lost its selected extractor during placement."
 msgstr "A natív Bányagép-csere elvesztette a kiválasztott kitermelőt az elhelyezés során."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(95)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(96)
 msgctxt "SmartFoundations,Upgrade_Nearest"
 msgid "Nearest {0}: {1}m {2}"
 msgstr "Legközelebbi {0}: {1}m {2}"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1237)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1269)
 msgctxt "SmartFoundations,Upgrade_NearestTier"
 msgid "Nearest Mk.{0}: {1}m {2}"
 msgstr "Legközelebbi Mk.{0}: {1}m {2}"
@@ -4112,22 +4117,22 @@ msgctxt "SmartFoundations,Upgrade_NoFamily"
 msgid "No family selected - scan first"
 msgstr "Nincs család kiválasztva - szkennelj először"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(68)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(69)
 msgctxt "SmartFoundations,Upgrade_NoInstances"
 msgid "No instances found (entries not stored)"
 msgstr "Nem találhatók példányok (bejegyzések nem tároltak)"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(423)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(455)
 msgctxt "SmartFoundations,Upgrade_NoItems"
 msgid "No items to upgrade"
 msgstr "Nincs fejleszthető elem"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(453)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(485)
 msgctxt "SmartFoundations,Upgrade_NoNetCost"
 msgid "(No net cost)"
 msgstr "(Nincs nettó költség)"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(25)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(26)
 msgctxt "SmartFoundations,Upgrade_NoPlayerLoc"
 msgid "Cannot find player location"
 msgstr "Nem található a játékos helyzete"
@@ -4147,7 +4152,7 @@ msgctxt "SmartFoundations,Upgrade_PickTargetHint"
 msgid "Click one target in the world. Panel controls stay active. Escape cancels selection."
 msgstr "Kattints egy célpontra a világban. A panel vezérlői aktívak maradnak. Az Escape megszakítja a kijelölést."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(175)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(176)
 msgctxt "SmartFoundations,Upgrade_ProgressCount"
 msgid "Upgrading... {0}/{1} ({2}%)"
 msgstr "Fejlesztés... {0}/{1} ({2}%)"
@@ -4162,12 +4167,12 @@ msgctxt "SmartFoundations,Upgrade_Ready"
 msgid "Ready"
 msgstr "Kész"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(218)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(250)
 msgctxt "SmartFoundations,Upgrade_RescanAim"
 msgid "Upgrade complete - aim at the network and Scan again"
 msgstr "Fejlesztés kész - célozz a hálózatra és szkennelj újra"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(860)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(892)
 msgctxt "SmartFoundations,Upgrade_ReselectTarget"
 msgid "Select a valid network target before scanning."
 msgstr "Válassz egy érvényes hálózati célpontot a szkennelés előtt."
@@ -4182,12 +4187,12 @@ msgctxt "SmartFoundations,Upgrade_ScanCosts"
 msgid "Scan network to see costs"
 msgstr "Szkenneld a hálózatot a költségek megtekintéséhez"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1061)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1093)
 msgctxt "SmartFoundations,Upgrade_ScanFailed"
 msgid "Scan failed: {0}"
 msgstr "Szkennelés sikertelen: {0}"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(892)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(924)
 msgctxt "SmartFoundations,Upgrade_Scanning"
 msgid "Scanning network..."
 msgstr "Hálózat szkennelése..."
@@ -4197,7 +4202,7 @@ msgctxt "SmartFoundations,Upgrade_ScopeStep"
 msgid "1. Scope and scan"
 msgstr "1. Hatókör és szkennelés"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(817)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(849)
 msgctxt "SmartFoundations,Upgrade_SelectAndScan"
 msgid "Select a target, then press Scan Network"
 msgstr "Válassz egy célpontot, majd nyomd meg a Hálózat szkennelése gombot"
@@ -4217,12 +4222,12 @@ msgctxt "SmartFoundations,Upgrade_SelectTarget"
 msgid "Select Target"
 msgstr "Célpont kiválasztása"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(861)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(893)
 msgctxt "SmartFoundations,Upgrade_SelectTargetHint"
 msgid "No network target. Use Select Target."
 msgstr "Nincs hálózati célpont. Használd a Célpont kiválasztása lehetőséget."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(390)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(422)
 msgctxt "SmartFoundations,Upgrade_SelectTargetTier"
 msgid "Select target tier"
 msgstr "Válassza ki a célszintet"
@@ -4241,6 +4246,16 @@ msgstr " x "
 msgctxt "SmartFoundations,Upgrade_SetRadiusScan"
 msgid "Set radius and press Scan to find items"
 msgstr "Állítsd be a sugarat, majd nyomd meg a Szkennelést az elemek kereséséhez"
+
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(209)
+msgctxt "SmartFoundations,Upgrade_StoppedBeforeReplacement"
+msgid "Upgrade stopped before replacement."
+msgstr "A fejlesztés a csere előtt leállt."
+
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(210)
+msgctxt "SmartFoundations,Upgrade_StoppedBeforeReplacementWithReason"
+msgid "Upgrade stopped before replacement. {0}"
+msgstr "A fejlesztés a csere előtt leállt. {0}"
 
 #: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel.cpp(627)
 msgctxt "SmartFoundations,Upgrade_SynchronizingWorld"
@@ -4262,7 +4277,7 @@ msgctxt "SmartFoundations,Upgrade_TargetMiss"
 msgid "No supported target at that point. Previous target retained; use Select Target to try again."
 msgstr "Nincs támogatott célpont ezen a ponton. Az előző célpont megmaradt; használd a Célpont kiválasztása lehetőséget az újrapróbálkozáshoz."
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(887)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(919)
 msgctxt "SmartFoundations,Upgrade_TargetName"
 msgid "Target: {0} (Mk.{1})"
 msgstr "Célpont: {0} (Mk.{1})"
@@ -4282,7 +4297,7 @@ msgctxt "SmartFoundations,Upgrade_TargetTier"
 msgid "Target Tier:"
 msgstr "Célszint:"
 
-#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1154)
+#: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/UI/SmartUpgradePanel_Detail.cpp(1186)
 msgctxt "SmartFoundations,Upgrade_TierRowTooltip"
 msgid "Upgrade only Mk.{0} in this network"
 msgstr "Csak a(z) Mk.{0} fejlesztése ebben a hálózatban"
