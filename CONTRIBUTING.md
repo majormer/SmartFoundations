@@ -50,6 +50,12 @@ Use the [GitHub Issues tracker](https://github.com/majormer/SmartFoundations/iss
 - Whether it occurs in a new save or an existing save
 - Log excerpts from `FactoryGame/Saved/Logs/FactoryGame.log` if applicable
 
+### When we need more information
+
+If we cannot reproduce a bug, we post what we tested, ask for the specific evidence needed to continue, and mark the issue `awaiting-repro`. The notice starts a 14-day response window. A reply from the reporter or new information that helps reproduce the bug pauses closure while we review it.
+
+After 14 days without a response or new evidence, we close the issue as unable to reproduce. If the bug recurs, add the requested details to the closed issue and we can reopen it.
+
 ## Security and Crash Reports
 
 For crashes or issues that could affect save integrity, please follow the process in [SECURITY.md](SECURITY.md).
