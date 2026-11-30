@@ -2961,7 +2961,8 @@
     "text": "_最後更新：2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_\n",
     "source_hash": "90cb2f4ec0a877789160414441d87af9660480498e3243f7517711c84cc354bf",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "History-and-Credits:0": {
     "text": "# 歷史與致謝",
@@ -6465,7 +6466,8 @@
     "text": "_最後更新：2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
     "status": "reviewed",
     "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
-    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator.",
+    "obsolete": true
   },
   "Smart-Upgrade:40": {
     "text": "如果升級在替換任何物件前停止，面板會保留選取項目，並在有可用資訊時顯示原因。",
@@ -6478,5 +6480,25 @@
     "status": "reviewed",
     "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
     "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Grid-Scaling:29": {
+    "text": "若要在建造燈排時一併佈線，請參閱[擴建時串接電源](Settings-Reference#power-auto-connect)。",
+    "status": "reviewed",
+    "source_hash": "32b00dada6fee28aca6234a42f09b57675bf4fa68bf6a92e791b6b4b2fd40c47"
+  },
+  "Grid-Scaling:30": {
+    "text": "_最後更新：2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
+  },
+  "Settings-Reference:71": {
+    "text": "啟用此設定後，沿 X 軸擴建即可串接一排**頂燈**、**路燈**或**泛光燈塔**。**牆掛式泛光燈**沿牆面使用 Y 軸擴建。將電源接到燈排的一端即可點亮整排燈。燈具在解鎖**升級版電力連接器**前即可串接。仍需消耗正常數量的電纜，並遵守連接數量上限。",
+    "status": "reviewed",
+    "source_hash": "48a15598aa116d464ad56e3609edf2fb358636843afc00bd29acbbf0d5a7d8d2"
+  },
+  "Settings-Reference:72": {
+    "text": "_最後更新：2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
   }
 }

@@ -2961,7 +2961,8 @@
     "text": "_Última actualización: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_\n",
     "source_hash": "90cb2f4ec0a877789160414441d87af9660480498e3243f7517711c84cc354bf",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "History-and-Credits:0": {
     "text": "# Historia y Créditos",
@@ -6465,7 +6466,8 @@
     "text": "_Última actualización: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
     "status": "reviewed",
     "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
-    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator.",
+    "obsolete": true
   },
   "Smart-Upgrade:40": {
     "text": "Si la mejora se detiene antes de sustituir nada, el panel conserva la selección y muestra el motivo si está disponible.",
@@ -6478,5 +6480,25 @@
     "status": "reviewed",
     "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
     "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Grid-Scaling:29": {
+    "text": "Para cablear una fila de luces mientras la construyes, consulta [Conectar la alimentación en cadena al escalar](Settings-Reference#power-auto-connect).",
+    "status": "reviewed",
+    "source_hash": "32b00dada6fee28aca6234a42f09b57675bf4fa68bf6a92e791b6b4b2fd40c47"
+  },
+  "Grid-Scaling:30": {
+    "text": "_Última actualización: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
+  },
+  "Settings-Reference:71": {
+    "text": "Con este ajuste activo, escala en X para conectar en cadena una fila de luces de tipo **Luz de techo**, **Farola** o **Torre con foco**. Para el tipo **Foco de pared**, escala en Y a lo largo de la pared. Conecta la alimentación a un extremo para encender toda la fila. Las luces admiten esta conexión antes de desbloquear **Conectores de alimentación mejorados**. Se aplican el coste normal de cable y los límites de conexiones.",
+    "status": "reviewed",
+    "source_hash": "48a15598aa116d464ad56e3609edf2fb358636843afc00bd29acbbf0d5a7d8d2"
+  },
+  "Settings-Reference:72": {
+    "text": "_Última actualización: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
   }
 }

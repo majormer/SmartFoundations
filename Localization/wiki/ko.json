@@ -2961,7 +2961,8 @@
     "text": "_마지막 업데이트: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_\n",
     "source_hash": "90cb2f4ec0a877789160414441d87af9660480498e3243f7517711c84cc354bf",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "History-and-Credits:0": {
     "text": "# 역사 및 크레딧",
@@ -6465,7 +6466,8 @@
     "text": "_마지막 업데이트: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
     "status": "reviewed",
     "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
-    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+    "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator.",
+    "obsolete": true
   },
   "Smart-Upgrade:40": {
     "text": "아무것도 교체되기 전에 업그레이드가 중단되면 패널에 선택 항목이 유지되고, 확인할 수 있는 경우 중단 이유가 표시됩니다.",
@@ -6478,5 +6480,25 @@
     "status": "reviewed",
     "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5",
     "review_method": "Assistant language and game-terminology review. Formatting checked by the wiki validator."
+  },
+  "Grid-Scaling:29": {
+    "text": "조명을 한 줄로 지으면서 배선하려면 [스케일링 시 전력 데이지 체인](Settings-Reference#power-auto-connect)을 참조하세요.",
+    "status": "reviewed",
+    "source_hash": "32b00dada6fee28aca6234a42f09b57675bf4fa68bf6a92e791b6b4b2fd40c47"
+  },
+  "Grid-Scaling:30": {
+    "text": "_마지막 업데이트: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
+  },
+  "Settings-Reference:71": {
+    "text": "이 설정을 켜고 X축으로 늘리면 **천장 조명**, **가로등**, **투광 조명 타워**를 한 줄씩 데이지 체인으로 연결할 수 있습니다. **벽 부착형 투광 조명**는 벽을 따라 Y축으로 늘리세요. 줄의 한쪽 끝에 전력을 연결하면 전체가 켜집니다. 조명은 **업그레이드된 전원 연결부** 잠금을 해제하기 전에도 데이지 체인으로 연결할 수 있습니다. 일반 케이블 비용과 연결 수 제한이 적용됩니다.",
+    "status": "reviewed",
+    "source_hash": "48a15598aa116d464ad56e3609edf2fb358636843afc00bd29acbbf0d5a7d8d2"
+  },
+  "Settings-Reference:72": {
+    "text": "_마지막 업데이트: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
   }
 }

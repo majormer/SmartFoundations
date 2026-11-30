@@ -47,6 +47,8 @@ The panel toggle applies to the current placement, including on dedicated server
 - Reserve pole connections so Smart! does not fill every slot.
 - **Daisy-Chain Power When Scaling** — when Upgraded Power Connectors are unlocked, scaling a factory or generator along Smart's X axis wires each copy directly to the next one instead of running a pole to each, matching the common manifold layout without a separate Extend pass. The Smart Panel can override it for the current build, and the HUD reports the effective choice. It respects each connector's available capacity. **On by default.** (Added in 34.2.0.)
 
+With this setting enabled, scale along X to daisy-chain a row of **Ceiling Lights**, **Street Lights**, or **Flood Light Towers**. Scale **Wall-Mounted Flood Lights** along Y to follow the wall. Connect power to one end to light the whole row. Lights support daisy-chaining before you unlock **Upgraded Power Connectors**. Normal Cable costs and connection limits apply.
+
 ## Blueprint Auto-Connect
 
 A separate switch for the seams between scaled copies of your **own** blueprints — independent of Belt and Pipe Auto-Connect above, so blueprint copies can keep wiring together even when regular auto-connect is off.
@@ -127,4 +129,4 @@ In **Mods → Smart! Camera**, views appear automatically under their supplying 
 
 ---
 
-_Last updated: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_
+_Last updated: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_

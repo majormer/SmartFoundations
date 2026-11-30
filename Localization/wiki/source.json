@@ -2909,59 +2909,65 @@
     "source": "Beams retain selected length and mode, ladders retain native segment spacing, and Jump Pads retain their selected launch angle. Sign grids offer **Auto / None** supports; use ordinary nudge to position them. Native mounting and placement permissions still apply.",
     "source_hash": "1e0e8b2d6893b6420db9f647bb4373b90905fd05f53e2adf76839a8d869c3a9c"
   },
-  "Grid-Scaling:20": {
+  "Grid-Scaling:29": {
     "page": "Grid-Scaling",
     "position": 40,
+    "source": "To wire a row of lights as you build it, see [Daisy-Chain Power When Scaling](Settings-Reference#power-auto-connect).",
+    "source_hash": "32b00dada6fee28aca6234a42f09b57675bf4fa68bf6a92e791b6b4b2fd40c47"
+  },
+  "Grid-Scaling:20": {
+    "page": "Grid-Scaling",
+    "position": 42,
     "source": "## Large Grids",
     "source_hash": "3abf68f666eb973c372f1b6e302dfbae8036d145bdd14a48b5e2418107f88a71"
   },
   "Grid-Scaling:21": {
     "page": "Grid-Scaling",
-    "position": 42,
+    "position": 44,
     "source": "Smart! is built to scale far. Large previews use lighter representations where supported, and growing a grid adds the new part — everything you already placed stays put instead of the whole preview redrawing. Jumping straight to a very large grid fills in progressively over a moment or two rather than freezing while everything appears at once. (Extremely large grids are still bounded by how much the game engine can hold at one time; Smart! will warn you as you approach that limit. If a placement is too large for the game to accept in one click, Smart! now refuses it with a \"Placement too large\" message instead of failing silently — your preview stays up, so just scale it down a step or two, place, and continue the grid from there.)",
     "source_hash": "57a2d174a8b5a963c912c04e92fade9acb2d20a6871ad6b2429aad8f5da59329"
   },
   "Grid-Scaling:22": {
     "page": "Grid-Scaling",
-    "position": 44,
+    "position": 46,
     "source": "## Supported Buildables",
     "source_hash": "28b6cca6c1376865d55e62f3b83b6bd8c217f3ee50121441afb123e2f39d9856"
   },
   "Grid-Scaling:23": {
     "page": "Grid-Scaling",
-    "position": 46,
+    "position": 48,
     "source": "Smart! works best with standard buildables that have a known size and normal placement behavior. Some special Satisfactory holograms are more complicated and may need dedicated Smart! support.",
     "source_hash": "4dead99914d2a49a0b9bb5ce825c476afe4c6a3b06859ceefdefccd386fcb497"
   },
   "Grid-Scaling:24": {
     "page": "Grid-Scaling",
-    "position": 48,
+    "position": 50,
     "source": "Pole-style buildables scale too — Conveyor Poles, Pipeline Supports, and Pipeline Wall Supports — and Smart! carries their height (and a pipeline support's top angle) across the whole line. When you scale a line of supports, Smart! can also build the belt or pipe run between them; see [Auto-Connect](Auto-Connect).",
     "source_hash": "14356393a1cb0d4986aec2874913f43af075bf3e81c5d30badd13ba3dd99c167"
   },
   "Grid-Scaling:25": {
     "page": "Grid-Scaling",
-    "position": 50,
+    "position": 52,
     "source": "Single- and double-sided Wall Outlets Mk.1-Mk.3 support grid scaling with a 1 m default interval. Their power previews respect each outlet face's connection capacity.",
     "source_hash": "4186b7edae1992b95614e485fb75137c53b2a482fb2d95efe22bb9533525f229"
   },
   "Grid-Scaling:26": {
     "page": "Grid-Scaling",
-    "position": 52,
+    "position": 54,
     "source": "If a buildable does not scale correctly, try a smaller test first and report the buildable name in an issue.",
     "source_hash": "b9abcf646966df6ee39b31d181a1c490d107361f2fc96b8f07ede53e3d5c7532"
   },
   "Grid-Scaling:27": {
     "page": "Grid-Scaling",
-    "position": 54,
+    "position": 56,
     "source": "---",
     "source_hash": "cb3f91d54eee30e53e35b2b99905f70f169ed549fd78909d3dac2defc9ed8d3b"
   },
-  "Grid-Scaling:28": {
+  "Grid-Scaling:30": {
     "page": "Grid-Scaling",
-    "position": 56,
-    "source": "_Last updated: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_\n",
-    "source_hash": "90cb2f4ec0a877789160414441d87af9660480498e3243f7517711c84cc354bf"
+    "position": 58,
+    "source": "_Last updated: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
   },
   "History-and-Credits:0": {
     "page": "History-and-Credits",
@@ -3617,197 +3623,203 @@
     "source": "- Enable or disable power Auto-Connect.\n- Choose connection mode.\n- Set connection range.\n- Reserve pole connections so Smart! does not fill every slot.\n- **Daisy-Chain Power When Scaling** — when Upgraded Power Connectors are unlocked, scaling a factory or generator along Smart's X axis wires each copy directly to the next one instead of running a pole to each, matching the common manifold layout without a separate Extend pass. The Smart Panel can override it for the current build, and the HUD reports the effective choice. It respects each connector's available capacity. **On by default.** (Added in 34.2.0.)",
     "source_hash": "ec98629a469e74c7be896e64709377532daca45491fe70e1465ce14f99cffdfb"
   },
-  "Settings-Reference:16": {
+  "Settings-Reference:71": {
     "page": "Settings-Reference",
     "position": 34,
+    "source": "With this setting enabled, scale along X to daisy-chain a row of **Ceiling Lights**, **Street Lights**, or **Flood Light Towers**. Scale **Wall-Mounted Flood Lights** along Y to follow the wall. Connect power to one end to light the whole row. Lights support daisy-chaining before you unlock **Upgraded Power Connectors**. Normal Cable costs and connection limits apply.",
+    "source_hash": "48a15598aa116d464ad56e3609edf2fb358636843afc00bd29acbbf0d5a7d8d2"
+  },
+  "Settings-Reference:16": {
+    "page": "Settings-Reference",
+    "position": 36,
     "source": "## Blueprint Auto-Connect",
     "source_hash": "91e5a8684362c895aea4667b2ba96129a933d88a35cc61adcbf7c49ce5cbabee"
   },
   "Settings-Reference:62": {
     "page": "Settings-Reference",
-    "position": 36,
+    "position": 38,
     "source": "A separate switch for the seams between scaled copies of your **own** blueprints — independent of Belt and Pipe Auto-Connect above, so blueprint copies can keep wiring together even when regular auto-connect is off.",
     "source_hash": "777a49715537ba1bf7334d6be913926f712654bb9bcb31b43455ceeff3c86b11"
   },
   "Settings-Reference:63": {
     "page": "Settings-Reference",
-    "position": 38,
+    "position": 40,
     "source": "- **Blueprint Seam Auto-Connect** — enable or disable auto-connecting the belts, pipes, Hypertubes, railway tracks, directed Vehicle Paths, and eligible power connections between scaled blueprint copies. **On by default.** (Added in 34.2.0.)",
     "source_hash": "5daf4a877774b178a7054980007283bb25a2de416f6dad2c908287768adb9db4"
   },
   "Settings-Reference:19": {
     "page": "Settings-Reference",
-    "position": 40,
+    "position": 42,
     "source": "Power seam connections additionally require **Power Auto-Connect**. Each cable uses a matching power-pole socket with available capacity; internal wires and the two faces of a wall outlet count separately.",
     "source_hash": "f8e43f603399fedc12210a9d21a3d2d8108b47b7c676acc29f4f189f050416ed"
   },
   "Settings-Reference:51": {
     "page": "Settings-Reference",
-    "position": 42,
+    "position": 44,
     "source": "## Blueprint Placement Safety Limit",
     "source_hash": "d30a9c4968359ae455bcba1db55829f233cd9689baac7a41ddda2ee677c671a7"
   },
   "Settings-Reference:52": {
     "page": "Settings-Reference",
-    "position": 44,
+    "position": 46,
     "source": "**Blueprint Placement Safety Limit** under Building Behavior is enabled by default. For a remote multiplayer client, it blocks a Blueprint grid estimated above 2,000 buildings, counting the original and all copies. You can disable this setting live to attempt a larger placement, with increased freeze, disconnect and failure risk. Normal material, placement and construction-payload checks still apply. Build in smaller sections if a placement is refused. No world reload is required.",
     "source_hash": "8d8d2f7ca8e8f5f5ffd32286939d718b5621954e9eb433f316520ac4e84d392b"
   },
   "Settings-Reference:20": {
     "page": "Settings-Reference",
-    "position": 46,
+    "position": 48,
     "source": "## Blueprint Spacing Defaults",
     "source_hash": "8eae12455902bac0259253af87b3fcf2e15a0463742e0acbd6421a6acbaae735"
   },
   "Settings-Reference:21": {
     "page": "Settings-Reference",
-    "position": 48,
+    "position": 50,
     "source": "Under **Building Behavior**, **Blueprint Default X/Y/Z Spacing (m)** choose the starting gap for each axis of a new blueprint build session. Each defaults to **1 m** and accepts **0-100 m**. Zero allows flush tiling; very short gaps may leave no room for belt or pipe seams.",
     "source_hash": "d18737c1a8d3827edcde7271b8d85e8839fe5310b00e2ce7b72f6d90f95fd5ee"
   },
   "Settings-Reference:22": {
     "page": "Settings-Reference",
-    "position": 50,
+    "position": 52,
     "source": "Panel spacing overrides last for the current blueprint session, including repeated placements. Selecting a different blueprint or holstering starts a fresh session with your defaults. Eligible unresolved lift tails can align stacked copies using one shared Z spacing and native-valid belt slopes. Without those tails, default Z spacing stays in use. See [Blueprints](Blueprints). Settings are read live; no world reload is needed.",
     "source_hash": "c31a602a68ed2d98c72bb69e11742f9a0094a984f81ffb6e19d10310fa2fa819"
   },
   "Settings-Reference:23": {
     "page": "Settings-Reference",
-    "position": 52,
+    "position": 54,
     "source": "## Auto-Connect Behavior",
     "source_hash": "3b873e2b14b75c99692e5e4a9015fcb2c1d4a96ecbb436441b585e99bc59bd25"
   },
   "Settings-Reference:64": {
     "page": "Settings-Reference",
-    "position": 54,
+    "position": 56,
     "source": "- **Nearby Logistics Range** — how far splitters, mergers, pipe junctions, and pipe floor holes reach toward factory ports when auto-connecting. Lower it to keep Auto-Connect from reaching into neighboring factory groups. **Defaults to 25 m** (the previous fixed behavior). (Added in 34.2.0.)",
     "source_hash": "bb2d0aef5ebb0f05f6e0332aba3b272795cbf3d8bade162603d3521aad41d592"
   },
   "Settings-Reference:25": {
     "page": "Settings-Reference",
-    "position": 56,
+    "position": 58,
     "source": "## Extend",
     "source_hash": "51dce64f44c1a5a8a6b6bfae59396839925f3dce61888279d5c6429ed545a538"
   },
   "Settings-Reference:26": {
     "page": "Settings-Reference",
-    "position": 58,
+    "position": 60,
     "source": "- Enable or disable Extend.\n- Enable or disable power copying during Extend where supported.\n- Daisy-chain power building-to-building along the lane (once Upgraded Power Connectors is unlocked).\n- Daisy-chain power on pole-less sources when starting a fresh manifold.",
     "source_hash": "9e9344bf94962e043c4ce0258adc94944ed85eedc801336fb45a21e79df57352"
   },
   "Settings-Reference:27": {
     "page": "Settings-Reference",
-    "position": 60,
+    "position": 62,
     "source": "## Scaling",
     "source_hash": "8c4c9c9b3a767b75163f71c6af90a1060139e1f676b88f754e5b2a2106965f21"
   },
   "Settings-Reference:65": {
     "page": "Settings-Reference",
-    "position": 62,
+    "position": 64,
     "source": "- Auto-Hold on grid change locks the hologram after you modify the grid, so a large preview doesn't move accidentally. **On by default** (as of 32.1.2) — turn it off here if you'd rather the hologram stay free to reposition, and the vanilla Hold key releases any individual lock.\n- **Player Relative Controls** — makes building follow the direction you're looking instead of fixed compass axes: the mouse wheel grows the build toward wherever you're facing, and the numpad becomes a compass (away/toward, right/left, up/down). Applies to scaling, spacing, steps, stagger, and rotation. **Off by default** — your classic controls are unchanged until you turn it on, and the Smart Panel always stays on fixed X/Y/Z. See [Controls](Controls) for the full breakdown. (Added in 34.1.0.)\n- **Tap to Toggle Transform Modes** — tap a transform key (Spacing, Steps, Stagger, Rotation, or Recipe on a factory) to switch that mode on; tap it again to switch it off; tap a different one to change modes. Made for controllers, the Steam Deck, and accessibility setups — Steam Input radial/touch menus send quick taps and cannot hold a key. Holstering, changing buildings, or opening a panel always releases the mode. **Off by default** — the classic hold-to-use behavior is untouched until you turn it on, and turning it back off restores it instantly. See [Controller & Steam Deck](Controller-and-Steam-Deck) for radial-menu setups. (Added in 34.2.0.)",
     "source_hash": "5062fcd97160abfb325d9843686928ec4e50ca66911455b5f84cd6515d2b0179"
   },
   "Settings-Reference:29": {
     "page": "Settings-Reference",
-    "position": 64,
+    "position": 66,
     "source": "## Scroll Increments",
     "source_hash": "219b48a24b9c08e24b508f03d6e8d42ba5b38747b6e99132b0eec56f9d02a981"
   },
   "Settings-Reference:30": {
     "page": "Settings-Reference",
-    "position": 66,
+    "position": 68,
     "source": "Found under **Building Behavior** in the mod settings. How much each mouse-wheel notch changes a grid transform. These four increments are shared by Grid scaling, Extend, Restore, and Smart Walking, so tuning them here changes the feel everywhere you scroll to build. (Added in 33.5.3.)",
     "source_hash": "b3148f3d4316bda16c2ebd61071310f46ebe1a98ca51b4432a053d569bc82f93"
   },
   "Settings-Reference:66": {
     "page": "Settings-Reference",
-    "position": 68,
+    "position": 70,
     "source": "- **Spacing Increment** (m) — meters of spacing added per scroll notch (also Extend spacing and a Walk segment's advance).\n- **Steps Increment** (m) — meters of stepping per notch (also a Walk segment's rise).\n- **Stagger Increment** (m) — meters of stagger per notch (also a Walk segment's shift).\n- **Rotation Increment** (deg) — degrees of rotation per notch (also a Walk segment's turn).",
     "source_hash": "89d132f31272346911aed3355f02885dd096f7bf810ca50e85be98947993996e"
   },
   "Settings-Reference:67": {
     "page": "Settings-Reference",
-    "position": 70,
+    "position": 72,
     "source": "Defaults are 0.5 m and 5°. The distance increments accept 0.1–8 m; rotation accepts 0.5–90°.",
     "source_hash": "b595cc1429fd298b95947cec85d6569724d96fed5b22b0b9424ca76f88c295da"
   },
   "Settings-Reference:33": {
     "page": "Settings-Reference",
-    "position": 72,
+    "position": 74,
     "source": "## Smart Panel",
     "source_hash": "260f330cbd0bccd99c92f8e39efea85c15f5afee0f1d2dcf8a174a9b41d8cacd"
   },
   "Settings-Reference:34": {
     "page": "Settings-Reference",
-    "position": 74,
+    "position": 76,
     "source": "- **Apply placement immediately** controls grid/transform geometry. When off, Apply updates the preview; closing discards unapplied placement edits.\n- **Apply segment edits immediately** is the corresponding Walking geometry control.\n- Connection preferences, recipes and applicable native building controls remain live and are labeled separately.\n- A manually moved Panel remembers its position across saves; use the position reset to restore it.",
     "source_hash": "cf903cd90b53d8cc70739606f674c9e49c76e4cbab616400e33d400c6264a692"
   },
   "Settings-Reference:35": {
     "page": "Settings-Reference",
-    "position": 76,
+    "position": 78,
     "source": "## Smart Upgrade",
     "source_hash": "f8eefecac4b07a165701ea69309cd11cd29d9ed72a438e8e99e52f0160ff83de"
   },
   "Settings-Reference:36": {
     "page": "Settings-Reference",
-    "position": 78,
+    "position": 80,
     "source": "- **Preserve dismantle groups** defaults to On. Supported replacements keep their original group; turning it off skips Smart's transfer without stripping native membership.",
     "source_hash": "ae626569870982d1f8b37718ffeba0e6aab60fc69a8fa281c923afcd9baa33b1"
   },
   "Settings-Reference:37": {
     "page": "Settings-Reference",
-    "position": 80,
+    "position": 82,
     "source": "## HUD",
     "source_hash": "4c0f055c5e5395dbaeb51136bea099fdd522f5ece12c07367c3dedf7825458e2"
   },
   "Settings-Reference:38": {
     "page": "Settings-Reference",
-    "position": 82,
+    "position": 84,
     "source": "- Show or hide the HUD.\n- Change HUD scale.\n- Change HUD position.\n- Choose one of the six HUD themes.\n- Enter **Edit HUD layout after Resume**, then move/resize, preview, save or cancel.\n- **Reset HUD Appearance** restores defaults. HUD appearance and Panel positions apply to all saves locally; Camera scope does not change them.",
     "source_hash": "343114d4fcf3e3192869be73571a1a2ba1d94c1b217e8670073a75646ac83cba"
   },
   "Settings-Reference:39": {
     "page": "Settings-Reference",
-    "position": 84,
+    "position": 86,
     "source": "## Smart Camera 2.0 scopes",
     "source_hash": "3db6fbb277a8d471a577004e1ccb5c579aa66cb569081c248f4d2dda906fc83a"
   },
   "Settings-Reference:68": {
     "page": "Settings-Reference",
-    "position": 86,
+    "position": 88,
     "source": "In **Mods → Smart! Camera**, views appear automatically under their supplying mod and camera names, including inactive views. The built-in build-gun view has an independent enable control. Per-view position is normalized 0–1, resolution is 64–2048 pixels per axis, scale is 0.1–2, capture rate is 5–60/sec and brightness is −3 to +3 EV. Applicable building-camera distances are 5–50 m. Camera settings apply immediately; views hidden by menus update when you Resume. **All saves** patches only the edited field across global and existing saved profiles for that camera, including the current world. **This save** changes only the current native save profile. Unrelated fields and other cameras remain intact.",
     "source_hash": "c472d20351cba658f26ae667c4cd445f95ae5a5ca37a10e8763878b476181f29"
   },
   "Settings-Reference:41": {
     "page": "Settings-Reference",
-    "position": 88,
+    "position": 90,
     "source": "**Use mod suggestions** in All saves resets that camera across saves. **Use global settings** in This save removes only the current override. Framing/distance reset changes only those two fields. Layout edits preview until the shared **Done / Lock**; Cancel discards pending layout/HUD changes. See [Smart Camera](Smart-Camera).",
     "source_hash": "ba783eab65f670a0597d953664afdcf47580b1df3e4378a8afc7c9f8ab4666c2"
   },
   "Settings-Reference:42": {
     "page": "Settings-Reference",
-    "position": 90,
+    "position": 92,
     "source": "## Arrows",
     "source_hash": "c0bd4fc590d480f9111cb13a57cb22630a953ce2cb44ac521f05c80289ea4935"
   },
   "Settings-Reference:43": {
     "page": "Settings-Reference",
-    "position": 92,
+    "position": 94,
     "source": "- Show or hide direction arrows.\n- Enable orbit animation.\n- Show or hide X/Y/Z labels.",
     "source_hash": "da46a4c039dd4af9c95b84750c7d983919bc0723f699fcfb3c5f86435f7d6c2d"
   },
   "Settings-Reference:44": {
     "page": "Settings-Reference",
-    "position": 94,
+    "position": 96,
     "source": "---",
     "source_hash": "cb3f91d54eee30e53e35b2b99905f70f169ed549fd78909d3dac2defc9ed8d3b"
   },
-  "Settings-Reference:70": {
+  "Settings-Reference:72": {
     "page": "Settings-Reference",
-    "position": 96,
-    "source": "_Last updated: 2026-11-27 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
-    "source_hash": "5335b4f4551527e64137c668de1d00cf7414e8a1527a7a834f080c9b65773ac5"
+    "position": 98,
+    "source": "_Last updated: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
   },
   "Smart-Assistance:0": {
     "page": "Smart-Assistance",
