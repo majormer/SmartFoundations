@@ -3202,7 +3202,8 @@
     "text": "_마지막 업데이트: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_\n",
     "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Lift-Assisted-Auto-Connect:0": {
     "text": "# 리프트 지원 자동 연결",
@@ -6497,6 +6498,16 @@
     "source_hash": "48a15598aa116d464ad56e3609edf2fb358636843afc00bd29acbbf0d5a7d8d2"
   },
   "Settings-Reference:72": {
+    "text": "_마지막 업데이트: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
+  },
+  "Home:22": {
+    "text": "![XSEIDET가 제작한 Smart! 로고](https://raw.githubusercontent.com/majormer/SmartFoundations/main/Resources/Icon128.png)",
+    "status": "reviewed",
+    "source_hash": "ea4935427fb885830dfb9c948c4c755005a131d88f616e8a1fc3f7f0bd066a51"
+  },
+  "Home:23": {
     "text": "_마지막 업데이트: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
     "status": "reviewed",
     "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"

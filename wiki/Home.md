@@ -1,5 +1,7 @@
 # Smart! Wiki
 
+![Smart! logo by XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/main/Resources/Icon128.png)
+
 Smart! helps you build bigger, cleaner factories in Satisfactory with fewer repeated clicks.
 
 Use it when you want to place a grid of foundations, line up machines, copy a working production block, auto-connect logistics, or upgrade a lot of belts and pipes after unlocking a better tier.
@@ -56,4 +58,4 @@ Start with the shared [Panel and HUD](Smart-Panel-and-HUD), [Walking resume](Sma
 
 ---
 
-_Last updated: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_
+_Last updated: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_

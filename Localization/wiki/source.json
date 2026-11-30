@@ -3095,119 +3095,125 @@
     "source": "# Smart! Wiki",
     "source_hash": "038ca62eb6578049f81c8f3e2efe29a19cbb2fdbc169afef592b81744c2e0e20"
   },
-  "Home:1": {
+  "Home:22": {
     "page": "Home",
     "position": 2,
+    "source": "![Smart! logo by XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/main/Resources/Icon128.png)",
+    "source_hash": "ea4935427fb885830dfb9c948c4c755005a131d88f616e8a1fc3f7f0bd066a51"
+  },
+  "Home:1": {
+    "page": "Home",
+    "position": 4,
     "source": "Smart! helps you build bigger, cleaner factories in Satisfactory with fewer repeated clicks.",
     "source_hash": "238224c883eea2cb26dba6f3e647186540d7ba0d4ad594ac584a65c1250050b1"
   },
   "Home:2": {
     "page": "Home",
-    "position": 4,
+    "position": 6,
     "source": "Use it when you want to place a grid of foundations, line up machines, copy a working production block, auto-connect logistics, or upgrade a lot of belts and pipes after unlocking a better tier.",
     "source_hash": "1b6362d4ef7ff59dd46228a57cdc4c59ea6d2668522d3c3b4f0224d2a7822d08"
   },
   "Home:3": {
     "page": "Home",
-    "position": 6,
+    "position": 8,
     "source": "Smart! still uses normal Satisfactory buildings and normal material costs. It is a building helper, not a creative-mode or free-build mod.",
     "source_hash": "0b6978c414104de077402b956e58b567eb9f0ee779f5bc622f89e4710006b6ea"
   },
   "Home:4": {
     "page": "Home",
-    "position": 8,
+    "position": 10,
     "source": "![Smart Scaling Panel beside a three by three foundation preview](https://raw.githubusercontent.com/wiki/majormer/SmartFoundations/images/v35/scaling.png)",
     "source_hash": "a0e8e5d251df9ce446f5b5e9bbead8229e98f203d73ff1e53f60e59902a2f83c"
   },
   "Home:5": {
     "page": "Home",
-    "position": 10,
+    "position": 12,
     "source": "## New To Smart!?",
     "source_hash": "9b1f90cf031dba8f3c7caa4d47664346c690309d4dff8b5ce32761ddf1a2fd95"
   },
   "Home:6": {
     "page": "Home",
-    "position": 12,
+    "position": 14,
     "source": "Start here:",
     "source_hash": "013e11a23ec9833f907b2ead492b0949015e25d10ba92461669609aee559335d"
   },
   "Home:7": {
     "page": "Home",
-    "position": 14,
+    "position": 16,
     "source": "- [Quick Start](Quick-Start)\n- [Videos and Tutorials](Videos-and-Tutorials)\n- [Controls](Controls)\n- [Smart Panel and HUD](Smart-Panel-and-HUD)\n- [Frequently Asked Questions](FAQ)\n- [Troubleshooting](Troubleshooting)",
     "source_hash": "1b855eb3f3f58fab886f2daa56f23e3aa004372b4b15adc249f599f6313d41b3"
   },
   "Home:8": {
     "page": "Home",
-    "position": 16,
+    "position": 18,
     "source": "Browse the [Feature Gallery](Feature-Gallery) and [Buildable Gallery](Buildable-Gallery) for in-game examples.",
     "source_hash": "fdcd5bd573945a6c75303104b263fade72c5415d7f642d01f58ad6ffbb817d11"
   },
   "Home:9": {
     "page": "Home",
-    "position": 18,
+    "position": 20,
     "source": "## Main Features",
     "source_hash": "4400e5ca908fd4d0d514aeff2fcfc6fcaa05cbe4bdeea9ee0e5f3e00e9e80db6"
   },
   "Home:10": {
     "page": "Home",
-    "position": 20,
+    "position": 22,
     "source": "- [Smart Assistance](Smart-Assistance): temporarily turn Smart building tools off for your session.\n- [Grid Scaling](Grid-Scaling): place many copies of the same buildable at once.\n- [Transforms](Transforms): add spacing, steps, stagger, or curved layouts.\n- [Auto-Connect](Auto-Connect): preview belts, pipes, Hypertubes, and power lines automatically.\n- [Smart Blueprints](Smart-Blueprints): scale your own blueprints into a grid, wired together.\n- [Extend](Extend): copy an existing working factory module.\n- [Smart Walking](Smart-Walking): lay or resume a connected belt, pipe, Hypertube, railway or Vehicle Path route.\n- [Smart Restore](Smart-Restore): save, share, and replay Smart! setups and whole module layouts.\n- [Smart Upgrade](Smart-Upgrade): upgrade or downgrade belts, lifts, and pipes, or upgrade power poles, in batches.\n- [Smart Dismantle](Smart-Dismantle): dismantle Smart-built groups through vanilla Blueprint Dismantle.\n- [Smart Camera](Smart-Camera): companion picture-in-picture views with live layout editing and save scopes.",
     "source_hash": "a219d710b1a653244a5921d4b8788a1f9e24f3d6af1fde226a4e5380c37482fe"
   },
   "Home:11": {
     "page": "Home",
-    "position": 22,
+    "position": 24,
     "source": "## Useful References",
     "source_hash": "5e040d9f4ee4f97d36583207c045b29039b4491142b05f04c193c7dcd77e38c5"
   },
   "Home:12": {
     "page": "Home",
-    "position": 24,
+    "position": 26,
     "source": "- [Settings Reference](Settings-Reference)\n- [Compatibility and Multiplayer](Compatibility-and-Multiplayer)\n- [Frequently Asked Questions](FAQ)\n- [History and Credits](History-and-Credits)\n- [Support Development](Support-Development)\n- [Screenshot Checklist](Screenshot-Checklist)",
     "source_hash": "62d68fe9418eb86143d7246aeb98526ed40be283f1144a65eb4b53e16b14327e"
   },
   "Home:18": {
     "page": "Home",
-    "position": 26,
+    "position": 28,
     "source": "## Smart! 35.1.0",
     "source_hash": "c51b192a3da9407b55bb694e43e758aef296d6f982f8ea1d3c9544572184a93f"
   },
   "Home:19": {
     "page": "Home",
-    "position": 28,
+    "position": 30,
     "source": "This release improves conveyor and lift handling in Extend, Restore and Upgrade, corrects native route limits, and makes Auto-Connect choose suitable distributor branches. Large Blueprint grids gain an optional client safety limit. See [Auto-Connect](Auto-Connect), [Blueprints](Blueprints) and [Smart Upgrade](Smart-Upgrade) for the behavior and limits.",
     "source_hash": "1bd5656d0819ad3a7d1a6861c038f59661e423c6f03bddc8b203ef1a7ffb5c8b"
   },
   "Home:13": {
     "page": "Home",
-    "position": 30,
+    "position": 32,
     "source": "## Version covered",
     "source_hash": "96ddfc08279c6ae35f38d5139ad21a94f1ac99c7d031fa618cb40edbe35d39a5"
   },
   "Home:20": {
     "page": "Home",
-    "position": 32,
+    "position": 34,
     "source": "**Smart! 35.1.0** supports **Smart Camera 2.0.0**. Update both mods when using them together.",
     "source_hash": "332a69d5007a0b672628c30eca7cb0b652928cddad228f06e6d4186a52c9b3f8"
   },
   "Home:15": {
     "page": "Home",
-    "position": 34,
+    "position": 36,
     "source": "Start with the shared [Panel and HUD](Smart-Panel-and-HUD), [Walking resume](Smart-Walking), [lift-assisted Auto-Connect](Auto-Connect) and [Blueprint seam connections](Blueprints).",
     "source_hash": "9726cc7f09a5f2bb1a28ee664c552b3febe7267a23862bd2eef6ff215811e73d"
   },
   "Home:16": {
     "page": "Home",
-    "position": 36,
+    "position": 38,
     "source": "---",
     "source_hash": "cb3f91d54eee30e53e35b2b99905f70f169ed549fd78909d3dac2defc9ed8d3b"
   },
-  "Home:21": {
+  "Home:23": {
     "page": "Home",
-    "position": 38,
-    "source": "_Last updated: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_\n",
-    "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb"
+    "position": 40,
+    "source": "_Last updated: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
   },
   "Lift-Assisted-Auto-Connect:0": {
     "page": "Lift-Assisted-Auto-Connect",
