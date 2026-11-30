@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [35.1.6] - 2026-11-29
 
+### Changed
+
+- **Updated Smart! branding** - The mod icon, in-game panels, and project pages feature new artwork commissioned from Satisfactory community member XSEIDET. (Issue #644)
+
 ### Added
 
 - **Daisy-chain lights when scaling** - Smart can wire a row of Ceiling Lights, Street Lights, Wall-Mounted Flood Lights, or Flood Light Towers as you build it. Connect power to one end to light the whole row. (Issue #642, reported by Nikolai and weezernuts)

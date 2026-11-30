@@ -1,4 +1,4 @@
-# <img src="https://github.com/majormer/SmartFoundations/blob/main/images/Smart-Logo.png?raw=true" width="150" alt="Smart! Logo"> Smart! Mod
+# <img src="https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/images/Smart-Logo.png" width="150" alt="Smart! logo by XSEIDET"> Smart! Mod
 
 ![Status](https://img.shields.io/badge/Status-Released-brightgreen) ![Version](https://img.shields.io/badge/Version-35.1.6-blue) ![Satisfactory](https://img.shields.io/badge/Satisfactory-1.2.5.1%2B-blue) ![Engine](https://img.shields.io/badge/Engine-UE%205.6-blue) ![SML](https://img.shields.io/badge/SML-3.12.1-blue) ![Multiplayer](https://img.shields.io/badge/Multiplayer-Supported-brightgreen) ![AI Assisted Development Used](https://img.shields.io/badge/AI%20Assisted%20Development%20Used-Disclosure%20Below-blue)
 
@@ -8,7 +8,7 @@
 
 ---
 
-Release notes: [Smart! 35.1.6](https://github.com/majormer/SmartFoundations/blob/v35.1.6/CHANGELOG.md).
+Release notes: [Smart! 35.1.6](https://github.com/majormer/SmartFoundations/blob/fc4adb506c919eff8a07c008c7e6d3012069f3e2/CHANGELOG.md).
 
 ## 🚀 What is Smart!?
 
@@ -216,6 +216,10 @@ Yes. Smart! supports multiplayer, including Windows and Linux dedicated servers.
 ## 👥 Credits
 
 Smart! exists thanks to **Alex** (original concept and project advisor), **Finalomega** (lead developer and documentation for the current rebuild), and **Raudoc2K1** and **Shaded** (support, testing, and moderation) — along with the original contributors, testers, translators, and content creators who shaped it.
+
+The updated Smart! artwork was commissioned from Satisfactory community member **XSEIDET**.
+
+![Smart! banner by XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/images/Smart-Branding-Banner.png)
 
 See the full credits, including original contributors and the tester roll, on the [History & Credits wiki page](https://github.com/majormer/SmartFoundations/wiki/History-and-Credits).
 

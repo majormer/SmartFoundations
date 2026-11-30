@@ -3202,7 +3202,8 @@
     "text": "_Sist oppdatert: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_\n",
     "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Lift-Assisted-Auto-Connect:0": {
     "text": "# Auto-tilkobling med transportbåndheiser",
@@ -6500,5 +6501,21 @@
     "text": "_Sist oppdatert: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
     "status": "reviewed",
     "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
+  },
+  "Home:22": {
+    "text": "![Smart!-logo laget av XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/main/Resources/Icon128.png)",
+    "status": "reviewed",
+    "source_hash": "ea4935427fb885830dfb9c948c4c755005a131d88f616e8a1fc3f7f0bd066a51",
+    "obsolete": true
+  },
+  "Home:23": {
+    "text": "_Sist oppdatert: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
+  },
+  "Home:24": {
+    "text": "![Smart!-logo laget av XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/Resources/Icon128.png)",
+    "status": "reviewed",
+    "source_hash": "fbb544a9ca5dfe3e3bff7e7a61c93b960c100c6196264bd2e638df7e215c8a34"
   }
 }

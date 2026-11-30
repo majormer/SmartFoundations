@@ -1,5 +1,7 @@
 # Smart!
 
+![Smart! banner by XSEIDET](images/Smart-Branding-Banner.png)
+
 **Smart!** is a building-assist mod for [Satisfactory](https://www.satisfactorygame.com/) that adds grid scaling, spacing, steps, stagger, auto-connect, extend (chain placement), levitation, nudge, camera modes, directional arrows, and more.
 
 [Install on ficsit.app](https://ficsit.app/mod/SmartFoundations) • [Wiki](https://github.com/majormer/SmartFoundations/wiki) • [Discord](https://discord.gg/SgXY4CwXYw) • [Report Issues](https://github.com/majormer/SmartFoundations/issues) • [Changelog](CHANGELOG.md) • [AI Disclosure](AI_DISCLOSURE.md)
@@ -118,6 +120,8 @@ Developer references, native conveyor research, and implementation plans are ind
 Smart! is maintained by **Finalomega**. The maintainer has final authority over roadmap, design, and release decisions. See [GOVERNANCE.md](GOVERNANCE.md).
 
 ## Branding
+
+The updated Smart! artwork was commissioned from Satisfactory community member **XSEIDET**.
 
 The Smart! name, logo, and mod identity are not licensed for reuse in other projects. See [TRADEMARKS.md](TRADEMARKS.md).
 
