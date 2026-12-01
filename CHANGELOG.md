@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Nudging locked conveyor lift grids** - A valid lift grid on rotated foundations stays placeable after a nudge and builds at the previewed positions. (Issue #614, reported by Beans42)
 - **Scaling spaced lifts near belts** - A nearby belt no longer prevents a spaced lift row from finding its foundation when the game allows the placement. (Issue #646, reported by Beans42)
 - **Fine nudges for conveyor lift floor holes** - Dedicated servers now accept small sideways nudges for lift floor holes on the same level, including 20 cm offsets on rotated foundations. (Issue #647, reported by Shuvi-lab-admin)
+- **Sampling Water Extractors** - A sampled Water Extractor keeps its swatch and clock setting when you leave Extend and place it normally. (Issue #641, reported by Marra)
 
 ## [35.1.6] - 2026-11-29
 

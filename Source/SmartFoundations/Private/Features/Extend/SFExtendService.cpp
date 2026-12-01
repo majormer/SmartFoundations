@@ -103,6 +103,7 @@
 #include "Hologram/FGConveyorLiftHologram.h"
 #include "Equipment/FGBuildGun.h"
 #include "Equipment/FGBuildGunBuild.h"
+#include "Module/SFGameInstanceModule.h"
 #include "FGCharacterPlayer.h"
 #include "FGPlayerController.h"  // AFGPlayerController (was transitively included via the size-registry files removed in T3)
 #include "FGConstructDisqualifier.h"
@@ -2564,8 +2565,7 @@ void USFExtendService::RestoreOriginalHologram()
             {
                 if (Previous.IsValid() && BuildState.IsValid() && BuildState->GetHologram() == Previous.Get())
                 {
-                    BuildState->SetActiveRecipe(nullptr);
-                    BuildState->SetActiveRecipe(Recipe);
+                    USFGameInstanceModule::RecreateSampledBuildHologram(*BuildState.Get(), Recipe);
                 }
             });
         }
