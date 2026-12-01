@@ -20,7 +20,8 @@ namespace
     constexpr double LiftHoleTraceSurfaceSlack = 1.0;
 }
 
-bool FSFNativeFloorHolePlacement::ReplayLiftHoleNudge(AFGPassthroughHologram* Native, const FTransform& Pose, FString& Detail)
+bool FSFNativeFloorHolePlacement::ReplayLiftHoleNudge(AFGPassthroughHologram* Native, const FTransform& Pose,
+    bool bAllowFineLateralNudge, FString& Detail)
 {
     auto Fail = [&Detail](const TCHAR* Why) { Detail = Why; return false; };
     const FQuat Frame = Native->GetActorQuat();
@@ -32,23 +33,29 @@ bool FSFNativeFloorHolePlacement::ReplayLiftHoleNudge(AFGPassthroughHologram* Na
         return Fail(TEXT("outside_replay_range"));
 
     // The temporary cell has no player lock marker. Set the local native
-    // lock context and let native nudge operations accept or reject each step.
+    // lock context and let native nudge operations accept or reject each move.
     Native->mHologramLockLocation = Native->GetActorLocation();
     Native->mHologramIsLocked = true;
     if (!Native->CanNudgeHologram()) return Fail(TEXT("cannot_nudge"));
     // Use the ordinary full upward steps first, then the native half-step
     // control for the lateral correction. Each axis still uses native bounds.
+    FVector FineOffset = FVector::ZeroVector;
     for (const int32 Axis : {2, 0, 1})
     {
         Native->SetSnapToGuideLines(Axis != 2);
         const double Step = Native->GetNudgeDistance();
         if (!FMath::IsFinite(Step) || Step <= 0 || FMath::Abs(Offset[Axis] / Step) > 16.0)
             return Fail(TEXT("invalid_step_distance"));
-        const int32 Count = FMath::RoundToInt(Offset[Axis] / Step);
+        int32 Count = FMath::RoundToInt(Offset[Axis] / Step);
         if (!FMath::IsNearlyEqual(Count * Step, Offset[Axis], LiftHolePoseTolerance))
         {
-            Detail = FString::Printf(TEXT("axis=%d offset=%.3f step=%.3f"), Axis, Offset[Axis], Step);
-            return false;
+            if (!bAllowFineLateralNudge || Axis == 2)
+            {
+                Detail = FString::Printf(TEXT("axis=%d offset=%.3f step=%.3f"), Axis, Offset[Axis], Step);
+                return false;
+            }
+            Count = FMath::TruncToInt(Offset[Axis] / Step);
+            FineOffset[Axis] = Offset[Axis] - Count * Step;
         }
         FVector Direction = FVector::ZeroVector;
         Direction[Axis] = FMath::Sign(Count);
@@ -62,6 +69,18 @@ bool FSFNativeFloorHolePlacement::ReplayLiftHoleNudge(AFGPassthroughHologram* Na
             }
             Native->SetHologramNudgeLocation();
         }
+    }
+    if (!FineOffset.IsNearlyZero(LiftHolePoseTolerance))
+    {
+        const FVector FineDelta = Frame.RotateVector(FineOffset);
+        const FVector Expected = Native->GetNudgeOffset() + FineDelta;
+        if (Native->AddNudgeOffset(FineDelta) != ENudgeFailReason::NFR_Success)
+            return Fail(TEXT("fine_lateral_nudge_rejected"));
+        // Native addition can accept the move and quantize its stored offset.
+        // Preserve the requested precision through the native setter used for
+        // locked placement. The caller still checks the exact pose and clearance.
+        Native->SetNudgeOffset(Expected);
+        Native->SetHologramNudgeLocation();
     }
     return Native->GetActorTransform().Equals(Pose, LiftHolePoseTolerance) || Fail(TEXT("final_pose_mismatch"));
 }
@@ -227,7 +246,7 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
                 Hit.ImpactPoint.Z, Native->GetActorLocation().Z);
             continue;
         }
-        if (bNudged && !ReplayLiftHoleNudge(Native, Pose, NudgeFailure))
+        if (bNudged && !ReplayLiftHoleNudge(Native, Pose, bFindSameLevelLiftMount, NudgeFailure))
         {
             LastFailure = FString::Printf(TEXT("native_floor_hole_nudge_not_reproducible: %s expected={%s} actual={%s} hit=%s"),
                 *NudgeFailure, *Pose.ToHumanReadableString(), *Native->GetActorTransform().ToHumanReadableString(),

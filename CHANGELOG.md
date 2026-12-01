@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Resizing Blueprints with vehicle paths** - Fixed a crash when using X and the mouse wheel to resize a spaced row of Blueprints with vehicle paths and Blueprint Auto-Connect enabled. (Issue #635, reported by ChaserOne)
 - **Nudging locked conveyor lift grids** - A valid lift grid on rotated foundations stays placeable after a nudge and builds at the previewed positions. (Issue #614, reported by Beans42)
 - **Scaling spaced lifts near belts** - A nearby belt no longer prevents a spaced lift row from finding its foundation when the game allows the placement. (Issue #646, reported by Beans42)
+- **Fine nudges for conveyor lift floor holes** - Dedicated servers now accept small sideways nudges for lift floor holes on the same level, including 20 cm offsets on rotated foundations. (Issue #647, reported by Shuvi-lab-admin)
 
 ## [35.1.6] - 2026-11-29
 
