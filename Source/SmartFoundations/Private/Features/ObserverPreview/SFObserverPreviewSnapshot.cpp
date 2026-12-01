@@ -3,6 +3,32 @@
 #include "Features/ObserverPreview/SFObserverPreviewSnapshot.h"
 #include "Misc/PackageName.h"
 
+bool FSFObserverSplineShape::IsValid() const
+{
+    const auto Within = [](const auto& Value, float Limit)
+    {
+        return !Value.ContainsNaN() && Value.GetAbsMax() <= Limit;
+    };
+    return ForwardAxis < 3 && !Up.ContainsNaN() && FMath::IsNearlyEqual(Up.SizeSquared(), 1.0f, 0.02f)
+        && Within(Start, 8000.0f) && Within(End, 8000.0f)
+        && Within(StartTangent, 16000.0f) && Within(EndTangent, 16000.0f)
+        && Within(StartScale, 100.0f) && Within(EndScale, 100.0f)
+        && Within(StartOffset, 8000.0f) && Within(EndOffset, 8000.0f)
+        && FMath::Abs(StartRoll) <= 360.0f && FMath::Abs(EndRoll) <= 360.0f
+        && FMath::Abs(BoundaryMin) <= 8000.0f && FMath::Abs(BoundaryMax) <= 8000.0f;
+}
+
+void FSFObserverSplineShape::Serialize(FArchive& Ar)
+{
+    Ar << Start << StartTangent << End << EndTangent << Up;
+    Ar << StartScale << EndScale << StartOffset << EndOffset;
+    Ar << StartRoll << EndRoll << BoundaryMin << BoundaryMax;
+    Ar.SerializeBits(&ForwardAxis, 2);
+    uint8 Smooth = bSmoothInterpolation ? 1 : 0;
+    Ar.SerializeBits(&Smooth, 1);
+    bSmoothInterpolation = Smooth != 0;
+}
+
 bool FSFObserverPreviewSnapshot::IsApprovedMeshPath(const FString& Path)
 {
     if (Path.Len() > MaxMeshPathLength || !Path.StartsWith(TEXT("/Game/FactoryGame/Buildable/"), ESearchCase::CaseSensitive)
@@ -39,12 +65,18 @@ bool FSFObserverPreviewSnapshot::HasValidLayout() const
     }
     if (PathBytes > MaxTotalMeshPathBytes) return false;
 
-    return !Parts.ContainsByPredicate([this](const FSFObserverMeshPose& Part)
+    int32 SplineCount = 0;
+    for (const FSFObserverMeshPose& Part : Parts)
     {
-        return !MeshPaths.IsValidIndex(Part.MeshIndex) || Part.MaterialState >= 3
+        if (!MeshPaths.IsValidIndex(Part.MeshIndex) || Part.MaterialState >= 3
             || Part.Location.ContainsNaN() || Part.Rotation.ContainsNaN()
-            || Part.ScaleHundredths.ContainsNaN() || Part.ScaleHundredths.GetAbsMax() > 10000.0;
-    });
+            || Part.ScaleHundredths.ContainsNaN() || Part.ScaleHundredths.GetAbsMax() > 10000.0)
+        {
+            return false;
+        }
+        if (Part.Spline.IsSet() && (++SplineCount > MaxSplineParts || !Part.Spline->IsValid())) return false;
+    }
+    return true;
 }
 
 bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess)
@@ -97,6 +129,7 @@ bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bo
     }
 
     bool bVectorsValid = true;
+    int32 SplineCount = 0;
     for (FSFObserverMeshPose& Part : Parts)
     {
         bool bPositionValid = false;
@@ -112,6 +145,22 @@ bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bo
         {
             Part.MeshIndex = static_cast<uint8>(MeshIndex);
             Part.MaterialState = static_cast<uint8>(State);
+        }
+        uint8 HasSpline = Part.Spline.IsSet() ? 1 : 0;
+        Ar.SerializeBits(&HasSpline, 1);
+        if (Ar.IsLoading())
+        {
+            Part.Spline.Reset();
+            if (HasSpline) Part.Spline.Emplace();
+        }
+        if (HasSpline)
+        {
+            if (++SplineCount > MaxSplineParts || Ar.IsError())
+            {
+                Ar.SetError();
+                return true;
+            }
+            Part.Spline->Serialize(Ar);
         }
         bVectorsValid &= bPositionValid && bScaleValid;
     }

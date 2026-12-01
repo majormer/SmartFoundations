@@ -43,8 +43,60 @@ namespace
     bool IsVisibleMesh(const UStaticMeshComponent* Mesh)
     {
         return IsValid(Mesh) && Mesh->GetStaticMesh() && Mesh->IsVisible() && !Mesh->bHiddenInGame
-            && !Mesh->IsA<USplineMeshComponent>()
             && FSFObserverPreviewSnapshot::IsApprovedMeshPath(Mesh->GetStaticMesh()->GetPathName());
+    }
+
+    FSFObserverSplineShape CaptureSpline(const USplineMeshComponent& Mesh)
+    {
+        FSFObserverSplineShape Shape;
+        Shape.Start = FVector3f(Mesh.GetStartPosition());
+        Shape.StartTangent = FVector3f(Mesh.GetStartTangent());
+        Shape.End = FVector3f(Mesh.GetEndPosition());
+        Shape.EndTangent = FVector3f(Mesh.GetEndTangent());
+        Shape.Up = FVector3f(Mesh.GetSplineUpDir());
+        Shape.StartScale = FVector2f(Mesh.GetStartScale());
+        Shape.EndScale = FVector2f(Mesh.GetEndScale());
+        Shape.StartOffset = FVector2f(Mesh.GetStartOffset());
+        Shape.EndOffset = FVector2f(Mesh.GetEndOffset());
+        Shape.StartRoll = Mesh.GetStartRoll();
+        Shape.EndRoll = Mesh.GetEndRoll();
+        Shape.BoundaryMin = Mesh.GetBoundaryMin();
+        Shape.BoundaryMax = Mesh.GetBoundaryMax();
+        Shape.ForwardAxis = static_cast<uint8>(Mesh.GetForwardAxis());
+        Shape.bSmoothInterpolation = Mesh.bSmoothInterpRollScale;
+        return Shape;
+    }
+
+    void ConfigureDisplayMesh(AActor& Visual, UStaticMeshComponent& Mesh)
+    {
+        Mesh.SetMobility(EComponentMobility::Movable);
+        Mesh.SetCollisionEnabled(ECollisionEnabled::NoCollision);
+        Mesh.SetGenerateOverlapEvents(false);
+        Mesh.SetCanEverAffectNavigation(false);
+        Mesh.SetRenderInMainPass(false);
+        Mesh.SetRenderInDepthPass(false);
+        Mesh.SetCastShadow(false);
+        Mesh.SetRenderCustomDepth(true);
+        Mesh.SetupAttachment(Visual.GetRootComponent());
+        Visual.AddInstanceComponent(&Mesh);
+    }
+
+    void UpdateSpline(USplineMeshComponent& Mesh, const FSFObserverSplineShape& Shape)
+    {
+        Mesh.SetForwardAxis(static_cast<ESplineMeshAxis::Type>(Shape.ForwardAxis), false);
+        Mesh.SetSplineUpDir(FVector(Shape.Up), false);
+        Mesh.SetStartAndEnd(FVector(Shape.Start), FVector(Shape.StartTangent),
+            FVector(Shape.End), FVector(Shape.EndTangent), false);
+        Mesh.SetStartScale(FVector2D(Shape.StartScale), false);
+        Mesh.SetEndScale(FVector2D(Shape.EndScale), false);
+        Mesh.SetStartOffset(FVector2D(Shape.StartOffset), false);
+        Mesh.SetEndOffset(FVector2D(Shape.EndOffset), false);
+        Mesh.SetStartRoll(Shape.StartRoll, false);
+        Mesh.SetEndRoll(Shape.EndRoll, false);
+        Mesh.SetBoundaryMin(Shape.BoundaryMin, false);
+        Mesh.SetBoundaryMax(Shape.BoundaryMax, false);
+        Mesh.bSmoothInterpRollScale = Shape.bSmoothInterpolation;
+        Mesh.UpdateMesh();
     }
 
     bool AppendPose(FSFObserverPreviewSnapshot& Snapshot, const FString& Path,
@@ -111,6 +163,10 @@ namespace
                 {
                     Snapshot = {};
                     return;
+                }
+                else if (const auto* Spline = Cast<USplineMeshComponent>(Mesh))
+                {
+                    Snapshot.Parts.Last().Spline = CaptureSpline(*Spline);
                 }
             }
 
@@ -289,11 +345,12 @@ void USFObserverPreviewSubsystem::Receive(int32 BuilderPreviewId, const FSFObser
                 if (!IsVisibleMesh(Mesh)) continue;
                 const int32 Index = Visible.MeshPaths.Find(Mesh->GetStaticMesh()->GetPathName());
                 if (Index == INDEX_NONE) continue;
-                auto RemovePose = [&Visible, Index](const FTransform& Transform)
+                auto RemovePose = [&Visible, Index](const FTransform& Transform,
+                    const TOptional<FSFObserverSplineShape>& Spline = {})
                 {
-                    Visible.Parts.RemoveAll([Index, &Transform](const FSFObserverMeshPose& Part)
+                    Visible.Parts.RemoveAll([Index, &Transform, &Spline](const FSFObserverMeshPose& Part)
                     {
-                        return Part.MeshIndex == Index && IsPoseRepresented(Part, Transform);
+                        return Part.MeshIndex == Index && Part.Spline == Spline && IsPoseRepresented(Part, Transform);
                     });
                 };
                 if (const auto* Instances = Cast<UInstancedStaticMeshComponent>(Mesh))
@@ -303,6 +360,10 @@ void USFObserverPreviewSubsystem::Receive(int32 BuilderPreviewId, const FSFObser
                         FTransform Transform;
                         if (Instances->GetInstanceTransform(Instance, Transform, true)) RemovePose(Transform);
                     }
+                }
+                else if (const auto* Spline = Cast<USplineMeshComponent>(Mesh))
+                {
+                    RemovePose(Mesh->GetComponentTransform(), TOptional<FSFObserverSplineShape>(CaptureSpline(*Spline)));
                 }
                 else
                 {
@@ -357,6 +418,7 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
         Preview.Visible = {};
         Preview.bAllMeshesResolved = false;
         Preview.Batches.Reset();
+        Preview.SplineMeshes.Reset();
         return;
     }
 
@@ -388,10 +450,32 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
     for (const auto& Path : Snapshot.MeshPaths) Meshes.Add(ResolveMesh(Path));
     Preview.bAllMeshesResolved = !Meshes.Contains(nullptr);
     TSet<FString> ActiveBatches;
+    int32 SplineCount = 0;
     for (const auto& Part : Snapshot.Parts)
     {
         UStaticMesh* Mesh = Meshes[Part.MeshIndex];
         if (!Mesh) continue;
+        const int32 Stencil = ASFFactoryHologram::GetPreviewStencil(static_cast<EHologramMaterialState>(Part.MaterialState));
+        const FTransform Transform(Part.Rotation, Part.Location, Part.ScaleHundredths * 0.01);
+        if (Part.Spline.IsSet())
+        {
+            if (SplineCount == Preview.SplineMeshes.Num()) Preview.SplineMeshes.AddDefaulted();
+            auto& Slot = Preview.SplineMeshes[SplineCount++];
+            USplineMeshComponent* Spline = Slot.Get();
+            if (!Spline)
+            {
+                Spline = NewObject<USplineMeshComponent>(Visual);
+                ConfigureDisplayMesh(*Visual, *Spline);
+                Spline->SetbNeverNeedsCookedCollisionData(true);
+                Slot = Spline;
+            }
+            Spline->SetStaticMesh(Mesh);
+            Spline->SetWorldTransform(Transform);
+            Spline->SetCustomDepthStencilValue(Stencil);
+            UpdateSpline(*Spline, Part.Spline.GetValue());
+            if (!Spline->IsRegistered()) Spline->RegisterComponent();
+            continue;
+        }
         const FString Key = Snapshot.MeshPaths[Part.MeshIndex] + FString::Printf(TEXT(":%d"), Part.MaterialState);
         ActiveBatches.Add(Key);
         auto& Batch = Preview.Batches.FindOrAdd(Key);
@@ -399,22 +483,13 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
         if (!Instances)
         {
             Instances = NewObject<UInstancedStaticMeshComponent>(Visual);
+            ConfigureDisplayMesh(*Visual, *Instances);
             Instances->SetStaticMesh(Mesh);
-            Instances->SetMobility(EComponentMobility::Movable);
-            Instances->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-            Instances->SetGenerateOverlapEvents(false);
-            Instances->SetCanEverAffectNavigation(false);
-            Instances->SetRenderInMainPass(false);
-            Instances->SetRenderInDepthPass(false);
-            Instances->SetCastShadow(false);
-            Instances->SetRenderCustomDepth(true);
-            Instances->SetCustomDepthStencilValue(ASFFactoryHologram::GetPreviewStencil(static_cast<EHologramMaterialState>(Part.MaterialState)));
-            Instances->SetupAttachment(Visual->GetRootComponent());
-            Visual->AddInstanceComponent(Instances);
+            Instances->SetCustomDepthStencilValue(Stencil);
             Instances->RegisterComponent();
             Batch = Instances;
         }
-        Instances->AddInstance(FTransform(Part.Rotation, Part.Location, Part.ScaleHundredths * 0.01), true);
+        Instances->AddInstance(Transform, true);
     }
     for (auto It = Preview.Batches.CreateIterator(); It; ++It)
     {
@@ -424,5 +499,10 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
             It.RemoveCurrent();
         }
     }
+    for (int32 Index = SplineCount; Index < Preview.SplineMeshes.Num(); ++Index)
+    {
+        if (auto* Spline = Preview.SplineMeshes[Index].Get()) Spline->DestroyComponent();
+    }
+    Preview.SplineMeshes.SetNum(SplineCount);
     Preview.Visible = Snapshot;
 }

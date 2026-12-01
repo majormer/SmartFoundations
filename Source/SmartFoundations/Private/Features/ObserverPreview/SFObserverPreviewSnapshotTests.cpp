@@ -26,6 +26,21 @@ bool FSFObserverPreviewSnapshotTest::RunTest(const FString& Parameters)
         Part.MeshIndex = Index % Source.MeshPaths.Num();
         Part.ScaleHundredths = FVector(100.0, 150.0, 75.0);
     }
+    for (int32 Index = 0; Index < FSFObserverPreviewSnapshot::MaxSplineParts; ++Index)
+    {
+        auto& Shape = Source.Parts[Index].Spline.Emplace();
+        Shape.Start = FVector3f(25.0f, 0.0f, 20.0f);
+        Shape.End = FVector3f(225.0f, 75.0f, 20.0f);
+        Shape.StartTangent = FVector3f(180.0f, 0.0f, 0.0f);
+        Shape.EndTangent = FVector3f(50.0f, 120.0f, 0.0f);
+        Shape.EndRoll = 0.5f;
+        Shape.EndScale = FVector2f(0.75f, 1.0f);
+        Shape.StartOffset = FVector2f(5.0f, 20.0f);
+        Shape.BoundaryMin = -25.0f;
+        Shape.BoundaryMax = 50.0f;
+        Shape.ForwardAxis = 1;
+        Shape.bSmoothInterpolation = true;
+    }
     bool bSuccess = false;
     FBitWriter Writer(32768, false);
     Source.NetSerialize(Writer, nullptr, bSuccess);
@@ -47,7 +62,14 @@ bool FSFObserverPreviewSnapshotTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Placement state is preserved"), Copy.Parts[Index].MaterialState, Source.Parts[Index].MaterialState);
         TestEqual(TEXT("Mesh index survives"), Copy.Parts[Index].MeshIndex, Source.Parts[Index].MeshIndex);
         TestTrue(TEXT("Nonuniform scale survives"), Copy.Parts[Index].ScaleHundredths.Equals(Source.Parts[Index].ScaleHundredths, 0.1));
+        TestTrue(TEXT("Curve presence and deformation survive"), Copy.Parts[Index].Spline == Source.Parts[Index].Spline);
     }
+    Source.Parts[FSFObserverPreviewSnapshot::MaxSplineParts].Spline.Emplace();
+    TestFalse(TEXT("An extra spline is rejected before serialization"), Source.HasValidLayout());
+    Source.Parts[FSFObserverPreviewSnapshot::MaxSplineParts].Spline.Reset();
+    Source.Parts[0].Spline->ForwardAxis = 3;
+    TestFalse(TEXT("An invalid spline axis is rejected"), Source.HasValidLayout());
+    Source.Parts[0].Spline->ForwardAxis = 1;
     const uint8 FirstMesh = Source.Parts[0].MeshIndex;
     Source.Parts[0].MeshIndex = FSFObserverPreviewSnapshot::MaxMeshes;
     TestFalse(TEXT("An unknown mesh index is rejected"), Source.HasValidLayout());

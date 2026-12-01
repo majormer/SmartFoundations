@@ -6,6 +6,29 @@
 #include "Engine/NetSerialization.h"
 #include "SFObserverPreviewSnapshot.generated.h"
 
+struct FSFObserverSplineShape
+{
+    FVector3f Start = FVector3f::ZeroVector;
+    FVector3f StartTangent = FVector3f::ZeroVector;
+    FVector3f End = FVector3f::ZeroVector;
+    FVector3f EndTangent = FVector3f::ZeroVector;
+    FVector3f Up = FVector3f::UpVector;
+    FVector2f StartScale = FVector2f(1.0f, 1.0f);
+    FVector2f EndScale = FVector2f(1.0f, 1.0f);
+    FVector2f StartOffset = FVector2f::ZeroVector;
+    FVector2f EndOffset = FVector2f::ZeroVector;
+    float StartRoll = 0.0f;
+    float EndRoll = 0.0f;
+    float BoundaryMin = 0.0f;
+    float BoundaryMax = 0.0f;
+    uint8 ForwardAxis = 0;
+    bool bSmoothInterpolation = false;
+
+    bool IsValid() const;
+    void Serialize(FArchive& Ar);
+    bool operator==(const FSFObserverSplineShape& Other) const = default;
+};
+
 struct FSFObserverMeshPose
 {
     FVector_NetQuantize10 Location;
@@ -13,12 +36,13 @@ struct FSFObserverMeshPose
     FVector_NetQuantize10 ScaleHundredths = FVector(100.0);
     uint8 MeshIndex = 0;
     uint8 MaterialState = 0;
+    TOptional<FSFObserverSplineShape> Spline;
 
     bool operator==(const FSFObserverMeshPose& Other) const
     {
         return Location == Other.Location && Rotation == Other.Rotation
             && ScaleHundredths == Other.ScaleHundredths && MeshIndex == Other.MeshIndex
-            && MaterialState == Other.MaterialState;
+            && MaterialState == Other.MaterialState && Spline == Other.Spline;
     }
 };
 
@@ -28,6 +52,7 @@ struct FSFObserverPreviewSnapshot
     GENERATED_BODY()
 
     static constexpr int32 MaxParts = 64;
+    static constexpr int32 MaxSplineParts = 8;
     static constexpr int32 MaxMeshes = 16;
     static constexpr int32 MaxMeshPathLength = 160;
     static constexpr int32 MaxTotalMeshPathBytes = 1536;

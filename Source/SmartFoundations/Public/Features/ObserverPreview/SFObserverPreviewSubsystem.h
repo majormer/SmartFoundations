@@ -9,6 +9,7 @@
 
 class AFGPlayerController;
 class UInstancedStaticMeshComponent;
+class USplineMeshComponent;
 class UStaticMesh;
 struct FStreamableHandle;
 
@@ -41,6 +42,7 @@ private:
         bool bAllMeshesResolved = false;
         TWeakObjectPtr<AActor> Visual;
         TMap<FString, TWeakObjectPtr<UInstancedStaticMeshComponent>> Batches;
+        TArray<TWeakObjectPtr<USplineMeshComponent>> SplineMeshes;
     };
 
     void Publish();
