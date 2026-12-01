@@ -19,6 +19,12 @@ Thank you for your interest in contributing to Smart! Contributions are welcome 
 4. **Test your changes** locally using Alpakit before submitting.
 5. **Keep pull requests focused.** One change per PR makes review faster and merge conflicts smaller.
 
+### World-grid alignment checks
+
+For changes to placement, guides, previews, connections, or copies of building settings, repeat the same layout at world yaws of 0°, 90°, 180°, and 270°. Add two separate comparisons. Translate the layout by a measured offset that the native snap grid cannot absorb, then rotate the layout by a supported non-cardinal angle. Use the same surface, settings, and relative positions for each comparison.
+
+Record the actual position and yaw after snapping. If the game snaps a test back onto the world grid, record that outcome and use a supported offset fixture for the off-grid check. Start with a known-good control and change one input at a time. For multiplayer previews, capture the builder and observer at the same stage, including cancellation and placement. For placed objects, verify positions, connections or copied settings as applicable, and the material charge.
+
 ## Contribution License Agreement
 
 By submitting a contribution to this repository (pull request, patch, documentation update, translation, or any other material), you agree that:
