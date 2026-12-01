@@ -234,14 +234,19 @@ namespace
         if (!Cell->CanNudgeHologram()) return false;
         const float Distance = Cell->GetNudgeDistance();
         if (!FMath::IsFinite(Distance) || Distance <= 0) return false;
+        // The captured delta is in world space. Native nudge steps follow the
+        // lift frame, which can be rotated with the supporting foundation.
+        const FQuat Frame = Cell->GetActorQuat();
+        const FVector LocalOffset = Frame.UnrotateVector(Offset);
+        if (LocalOffset.ContainsNaN()) return false;
         for (int32 Axis = 0; Axis < 3; ++Axis)
         {
-            const int32 Count = FMath::RoundToInt(Offset[Axis] / Distance);
-            if (FMath::Abs(Count) > 128 || !FMath::IsNearlyEqual(Count * Distance, Offset[Axis], 0.1)) return false;
+            const int32 Count = FMath::RoundToInt(LocalOffset[Axis] / Distance);
+            if (FMath::Abs(Count) > 128 || !FMath::IsNearlyEqual(Count * Distance, LocalOffset[Axis], 0.1)) return false;
             FVector Direction = FVector::ZeroVector;
             Direction[Axis] = FMath::Sign(Count);
             for (int32 Step = 0; Step < FMath::Abs(Count); ++Step)
-                if (Cell->NudgeTowardsWorldDirection(Direction) != ENudgeFailReason::NFR_Success) return false;
+                if (Cell->NudgeTowardsWorldDirection(Frame.RotateVector(Direction)) != ENudgeFailReason::NFR_Success) return false;
         }
         Cell->SetHologramNudgeLocation();
         return Cell->GetHologramNudgeOffset().Equals(Offset, 0.1);
@@ -373,8 +378,30 @@ namespace
             // nudge operations below still enforce step size, range and legality.
             const double OriginZ = Root->GetActorLocation().Z - Nudge.Z;
             const double Drop = 500.0 + FMath::Max(0.0, BasePose.GetLocation().Z - OriginZ);
-            Root->GetWorld()->LineTraceMultiByChannel(Hits, BasePose.GetLocation() + FVector(0,0,150),
-                BasePose.GetLocation() - FVector(0,0,Drop), ECC_Visibility, Query);
+            const FVector Start = BasePose.GetLocation() + FVector(0, 0, 150);
+            const FVector End = BasePose.GetLocation() - FVector(0, 0, Drop);
+            Root->GetWorld()->LineTraceMultiByChannel(Hits, Start, End, ECC_Visibility, Query);
+            if (bRequireExactSpacing && !Hits.IsEmpty())
+            {
+                const FHitResult& Front = Hits.Last();
+                const UPrimitiveComponent* Blocker = Front.GetComponent();
+                if (Front.bBlockingHit && Blocker && Front.ImpactPoint.Z > BasePose.GetLocation().Z
+                    && !SFConveyorLiftHologramState::CanReplayFloorOwner(
+                        SFNativeHit::ResolveActor(Front), Root->GetBlueprintDesigner(), Front.ImpactNormal))
+                {
+                    // The downwards probe may meet a belt before a foundation that
+                    // native placement can reach from the side. Reveal the floor to
+                    // snapping only. Native clearance still tests the obstruction.
+                    Query.AddIgnoredComponent(Blocker);
+                    FHitResult Floor;
+                    if (Root->GetWorld()->LineTraceSingleByChannel(Floor, Start, End, ECC_Visibility, Query))
+                    {
+                        SFNativeHit::ResolveForPlacement(Floor);
+                        if (SFConveyorLiftHologramState::CanReplayFloorPlacement(Root, Floor))
+                            Hits.Insert(MoveTemp(Floor), 0);
+                    }
+                }
+            }
         }
         for (FHitResult Hit : Hits)
         {
