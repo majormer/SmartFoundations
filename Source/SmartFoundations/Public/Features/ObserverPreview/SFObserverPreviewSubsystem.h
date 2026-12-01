@@ -1,0 +1,57 @@
+// Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Features/ObserverPreview/SFObserverPreviewSnapshot.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "SFObserverPreviewSubsystem.generated.h"
+
+class AFGPlayerController;
+class UInstancedStaticMeshComponent;
+class UStaticMesh;
+struct FStreamableHandle;
+
+UCLASS()
+class USFObserverPreviewSubsystem : public UTickableWorldSubsystem
+{
+    GENERATED_BODY()
+
+public:
+    bool DoesSupportWorldType(EWorldType::Type WorldType) const override;
+    void Tick(float DeltaTime) override;
+    TStatId GetStatId() const override;
+    void Deinitialize() override;
+
+    void Relay(AFGPlayerController* Builder, const FSFObserverPreviewSnapshot& Snapshot);
+    void Receive(int32 BuilderPreviewId, const FSFObserverPreviewSnapshot& Snapshot);
+
+private:
+    struct FRelayState
+    {
+        int32 PreviewId = 0;
+        uint32 Revision = 0;
+        double NextUpdate = 0;
+    };
+    struct FObservedPreview
+    {
+        uint32 Revision = 0;
+        double ExpiresAt = 0;
+        FSFObserverPreviewSnapshot Visible;
+        bool bAllMeshesResolved = false;
+        TWeakObjectPtr<AActor> Visual;
+        TMap<FString, TWeakObjectPtr<UInstancedStaticMeshComponent>> Batches;
+    };
+
+    void Publish();
+    void UpdateVisual(FObservedPreview& Preview, const FSFObserverPreviewSnapshot& Snapshot);
+    UStaticMesh* ResolveMesh(const FString& Path);
+    TMap<FString, TSharedPtr<FStreamableHandle>> PendingMeshes;
+
+    TMap<TWeakObjectPtr<AFGPlayerController>, FRelayState> RelayStates;
+    TMap<int32, FObservedPreview> Observed;
+    int32 NextBuilderPreviewId = 0;
+    uint32 PublishRevision = 0;
+    double NextPublish = 0;
+    int32 ClearUpdates = 0;
+};

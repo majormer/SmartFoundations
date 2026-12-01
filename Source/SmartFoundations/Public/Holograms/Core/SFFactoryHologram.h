@@ -19,6 +19,11 @@ class SMARTFOUNDATIONS_API ASFFactoryHologram : public AFGFactoryHologram
 public:
     ASFFactoryHologram();
 
+    static uint8 GetPreviewStencil(EHologramMaterialState State)
+    {
+        return GetDefault<ASFFactoryHologram>()->GetStencilForHologramMaterialState(State);
+    }
+
     // Factory-specific functionality
     virtual void BeginPlay() override;
     virtual AActor* Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID) override;
