@@ -105,6 +105,11 @@
 #include "FGRainOcclusionActor.h"               // #514: box/mesh rain-removal lifecycle guards
 #include "Components/InstancedStaticMeshComponent.h" // #514: authoritative owner instance count
 
+namespace SFJunctionGridGuides
+{
+    void Refresh(AFGHologram* Root);
+}
+
 // [MP-SPEC] The blueprint proxy for the spec-construct currently executing on the server.
 // Set by the Construct hook around scope() (construction is synchronous + single-threaded);
 // the ConfigureActor hook assigns it to every buildable configured inside that window. The
@@ -396,6 +401,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 			SFSignSupportMode::BeforeNativePlacement(self);
 			scope(self, Hit);
 			SFSignSupportMode::AfterNativePlacement(self);
+			SFJunctionGridGuides::Refresh(self);
 		});
 
 	// Resolve the staged spec for a constructing/costing hologram (server side).

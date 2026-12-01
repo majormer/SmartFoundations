@@ -7,6 +7,7 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "FGRecipe.h"
+#include "Hologram/FGPipelineJunctionHologram.h"
 #include "Data/SFHologramDataRegistry.h"
 #include "Subsystem/SFHologramDataService.h"
 #include "Features/Scaling/SFNativeAttachmentGridState.h"
@@ -94,6 +95,16 @@ void ASFBuildableChildHologram::SetHologramLocationAndRotation(const FHitResult&
 {
 	// Block parent from repositioning this child — Smart! handles positioning via SetActorLocation.
 	// Without this, the parent's tick would reset children to the hit result position.
+}
+
+bool ASFBuildableChildHologram::ShouldActorBeConsideredForGuidelines(AActor* Actor) const
+{
+	if (const auto* ParentJunction = Cast<AFGPipelineJunctionHologram>(GetParentHologram()))
+	{
+		const AFGBuildableHologram* NativeParent = ParentJunction;
+		return NativeParent->ShouldActorBeConsideredForGuidelines(Actor);
+	}
+	return Super::ShouldActorBeConsideredForGuidelines(Actor);
 }
 
 AActor* ASFBuildableChildHologram::Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID)
