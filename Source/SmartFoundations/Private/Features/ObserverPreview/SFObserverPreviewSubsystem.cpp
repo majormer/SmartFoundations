@@ -212,6 +212,7 @@ void USFObserverPreviewSubsystem::Tick(float DeltaTime)
     }
     for (auto It = Observed.CreateIterator(); It; ++It)
     {
+        It.Value().Assembly.Expire(Now);
         if (Now >= It.Value().ExpiresAt)
         {
             UpdateVisual(It.Value(), {});
@@ -220,7 +221,10 @@ void USFObserverPreviewSubsystem::Tick(float DeltaTime)
         }
     }
     for (auto It = RelayStates.CreateIterator(); It; ++It)
+    {
         if (!It.Key().IsValid()) It.RemoveCurrent();
+        else It.Value().Assembly.Expire(Now);
+    }
 
     if (GetWorld()->GetNetMode() != NM_DedicatedServer) Publish();
 }
@@ -265,13 +269,16 @@ void USFObserverPreviewSubsystem::Publish()
     }
     if (++PublishRevision == 0) ++PublishRevision;
     Snapshot.Revision = PublishRevision;
-    RCO->Server_SubmitObserverPreview(Snapshot);
+    for (const auto& Fragment : Snapshot.Split())
+    {
+        RCO->Server_SubmitObserverPreview(Fragment);
+    }
 }
 
-void USFObserverPreviewSubsystem::Relay(AFGPlayerController* Builder, const FSFObserverPreviewSnapshot& Snapshot)
+void USFObserverPreviewSubsystem::Relay(AFGPlayerController* Builder, const FSFObserverPreviewSnapshot& Fragment)
 {
     if (!IsValid(Builder) || !Builder->HasAuthority() || Builder->GetWorld() != GetWorld()
-        || GetWorld()->GetNetMode() == NM_Standalone || !Snapshot.HasValidLayout())
+        || GetWorld()->GetNetMode() == NM_Standalone || !Fragment.HasValidFragment())
     {
         return;
     }
@@ -280,9 +287,16 @@ void USFObserverPreviewSubsystem::Relay(AFGPlayerController* Builder, const FSFO
 
     FRelayState& RelayState = RelayStates.FindOrAdd(Builder);
     const double Now = FPlatformTime::Seconds();
-    if (Now < RelayState.NextUpdate || !FSFObserverPreviewSnapshot::IsNewer(Snapshot.Revision, RelayState.Revision)) return;
-    RelayState.NextUpdate = Now + MinimumRelayInterval;
-
+    if (!FSFObserverPreviewSnapshot::IsNewer(Fragment.Revision, RelayState.Revision)) return;
+    RelayState.Assembly.Expire(Now);
+    const uint32 Pending = RelayState.Assembly.GetPendingRevision();
+    if (Fragment.Revision != Pending)
+    {
+        if (Now < RelayState.NextUpdate || !FSFObserverPreviewSnapshot::IsNewer(Fragment.Revision, Pending)) return;
+        RelayState.NextUpdate = Now + MinimumRelayInterval;
+    }
+    FSFObserverPreviewSnapshot Snapshot;
+    if (!RelayState.Assembly.Add(Fragment, RelayState.Revision, Now, Snapshot)) return;
     const FVector Origin = Pawn->GetActorLocation();
     if (!Snapshot.Parts.IsEmpty())
     {
@@ -304,6 +318,7 @@ void USFObserverPreviewSubsystem::Relay(AFGPlayerController* Builder, const FSFO
         RelayState.PreviewId = ++NextBuilderPreviewId;
     }
     RelayState.Revision = Snapshot.Revision;
+    const auto Messages = Snapshot.Split();
     int32 Sent = 0;
     for (auto It = GetWorld()->GetPlayerControllerIterator(); It && Sent < MaxActivePreviews; ++It)
     {
@@ -315,24 +330,30 @@ void USFObserverPreviewSubsystem::Relay(AFGPlayerController* Builder, const FSFO
         }
         if (auto* RCO = Observer->GetRemoteCallObjectOfClass<USFRCO>())
         {
-            RCO->Client_ReceiveObserverPreview(RelayState.PreviewId, Snapshot);
+            for (const auto& Message : Messages)
+            {
+                RCO->Client_ReceiveObserverPreview(RelayState.PreviewId, Message);
+            }
             ++Sent;
         }
     }
 }
 
-void USFObserverPreviewSubsystem::Receive(int32 BuilderPreviewId, const FSFObserverPreviewSnapshot& Snapshot)
+void USFObserverPreviewSubsystem::Receive(int32 BuilderPreviewId, const FSFObserverPreviewSnapshot& Fragment)
 {
     if (BuilderPreviewId <= 0 || GetWorld()->GetNetMode() == NM_DedicatedServer
-        || !Snapshot.HasValidLayout())
+        || !Fragment.HasValidFragment())
     {
         return;
     }
+    const double Now = FPlatformTime::Seconds();
     FObservedPreview& Preview = Observed.FindOrAdd(BuilderPreviewId);
-    if (!FSFObserverPreviewSnapshot::IsNewer(Snapshot.Revision, Preview.Revision)) return;
-    Preview.Revision = Snapshot.Revision;
-    Preview.ExpiresAt = FPlatformTime::Seconds() + PreviewLifetime;
+    if (Preview.ExpiresAt == 0) Preview.ExpiresAt = Now;
 
+    FSFObserverPreviewSnapshot Snapshot;
+    if (!Preview.Assembly.Add(Fragment, Preview.Revision, Now, Snapshot)) return;
+    Preview.Revision = Snapshot.Revision;
+    Preview.ExpiresAt = Now + PreviewLifetime;
     FSFObserverPreviewSnapshot Visible = Snapshot;
     if (!Visible.Parts.IsEmpty())
     {

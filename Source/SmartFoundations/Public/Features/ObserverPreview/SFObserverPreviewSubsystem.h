@@ -24,8 +24,8 @@ public:
     TStatId GetStatId() const override;
     void Deinitialize() override;
 
-    void Relay(AFGPlayerController* Builder, const FSFObserverPreviewSnapshot& Snapshot);
-    void Receive(int32 BuilderPreviewId, const FSFObserverPreviewSnapshot& Snapshot);
+    void Relay(AFGPlayerController* Builder, const FSFObserverPreviewSnapshot& Fragment);
+    void Receive(int32 BuilderPreviewId, const FSFObserverPreviewSnapshot& Fragment);
 
 private:
     struct FRelayState
@@ -33,11 +33,13 @@ private:
         int32 PreviewId = 0;
         uint32 Revision = 0;
         double NextUpdate = 0;
+        FSFObserverPreviewAssembly Assembly;
     };
     struct FObservedPreview
     {
         uint32 Revision = 0;
         double ExpiresAt = 0;
+        FSFObserverPreviewAssembly Assembly;
         FSFObserverPreviewSnapshot Visible;
         bool bAllMeshesResolved = false;
         TWeakObjectPtr<AActor> Visual;

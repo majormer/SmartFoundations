@@ -65,35 +65,85 @@ bool FSFObserverPreviewSnapshot::HasValidLayout() const
     }
     if (PathBytes > MaxTotalMeshPathBytes) return false;
 
-    int32 SplineCount = 0;
     for (const FSFObserverMeshPose& Part : Parts)
     {
         if (!MeshPaths.IsValidIndex(Part.MeshIndex) || Part.MaterialState >= 3
             || Part.Location.ContainsNaN() || Part.Rotation.ContainsNaN()
-            || Part.ScaleHundredths.ContainsNaN() || Part.ScaleHundredths.GetAbsMax() > 10000.0)
+            || Part.ScaleHundredths.ContainsNaN() || Part.ScaleHundredths.GetAbsMax() > 10000.0
+            || (Part.Spline.IsSet() && !Part.Spline->IsValid()))
         {
             return false;
         }
-        if (Part.Spline.IsSet() && (++SplineCount > MaxSplineParts || !Part.Spline->IsValid())) return false;
     }
     return true;
+}
+
+bool FSFObserverPreviewSnapshot::HasValidFragment() const
+{
+    if (Revision == 0 || FragmentCount == 0 || FragmentCount > MaxFragments || FragmentIndex >= FragmentCount
+        || (Parts.IsEmpty() && FragmentCount != 1) || Parts.Num() > MaxPartsPerFragment || !HasValidLayout())
+    {
+        return false;
+    }
+    int32 Splines = 0;
+    for (const auto& Part : Parts)
+    {
+        if (Part.Spline.IsSet() && ++Splines > MaxSplinePartsPerFragment) return false;
+    }
+    return true;
+}
+
+TArray<FSFObserverPreviewSnapshot> FSFObserverPreviewSnapshot::Split() const
+{
+    if (Revision == 0 || !HasValidLayout()) return {};
+    TArray<FSFObserverPreviewSnapshot> Messages;
+    Messages.AddDefaulted();
+    int32 Splines = 0;
+    for (const auto& Part : Parts)
+    {
+        const bool bCurve = Part.Spline.IsSet();
+        if (Messages.Last().Parts.Num() == MaxPartsPerFragment || (bCurve && Splines == MaxSplinePartsPerFragment))
+        {
+            Messages.AddDefaulted();
+            Splines = 0;
+        }
+
+        auto& Fragment = Messages.Last();
+        auto& LocalPart = Fragment.Parts.Add_GetRef(Part);
+        LocalPart.MeshIndex = static_cast<uint8>(Fragment.MeshPaths.AddUnique(MeshPaths[Part.MeshIndex]));
+        if (bCurve) ++Splines;
+    }
+    if (Messages.Num() > MaxFragments) return {};
+    for (int32 Index = 0; Index < Messages.Num(); ++Index)
+    {
+        auto& Message = Messages[Index];
+        Message.Revision = Revision;
+        Message.FragmentIndex = static_cast<uint8>(Index);
+        Message.FragmentCount = static_cast<uint8>(Messages.Num());
+    }
+    return Messages;
 }
 
 bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess)
 {
     bOutSuccess = false;
-    if (Ar.IsSaving() && !HasValidLayout())
+    if (Ar.IsSaving() && !HasValidFragment())
     {
         Ar.SetError();
         return true;
     }
 
+    uint32 Index = FragmentIndex;
+    uint32 Count = FragmentCount;
     uint32 MeshCount = Ar.IsSaving() ? static_cast<uint32>(MeshPaths.Num()) : 0;
     uint32 PartCount = Ar.IsSaving() ? static_cast<uint32>(Parts.Num()) : 0;
     Ar.SerializeIntPacked(Revision);
+    Ar.SerializeInt(Index, MaxFragments);
+    Ar.SerializeInt(Count, MaxFragments + 1);
     Ar.SerializeInt(MeshCount, MaxMeshes + 1);
-    Ar.SerializeInt(PartCount, MaxParts + 1);
-    if (Ar.IsError() || MeshCount > MaxMeshes || PartCount > MaxParts)
+    Ar.SerializeInt(PartCount, MaxPartsPerFragment + 1);
+    if (Ar.IsError() || Revision == 0 || Count == 0 || Count > MaxFragments || Index >= Count
+        || MeshCount > MaxMeshes || PartCount > MaxPartsPerFragment || (PartCount == 0 && Count != 1))
     {
         Ar.SetError();
         return true;
@@ -101,6 +151,8 @@ bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bo
 
     if (Ar.IsLoading())
     {
+        FragmentIndex = static_cast<uint8>(Index);
+        FragmentCount = static_cast<uint8>(Count);
         MeshPaths.SetNum(MeshCount);
         Parts.SetNum(PartCount);
     }
@@ -120,9 +172,9 @@ bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bo
             Path.Reset();
             Path.Reserve(Length);
         }
-        for (uint32 Index = 0; Index < Length; ++Index)
+        for (uint32 CharacterIndex = 0; CharacterIndex < Length; ++CharacterIndex)
         {
-            uint8 Character = Ar.IsSaving() ? static_cast<uint8>(Path[Index]) : 0;
+            uint8 Character = Ar.IsSaving() ? static_cast<uint8>(Path[CharacterIndex]) : 0;
             Ar.SerializeBits(&Character, 8);
             if (Ar.IsLoading()) Path.AppendChar(static_cast<TCHAR>(Character));
         }
@@ -155,7 +207,7 @@ bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bo
         }
         if (HasSpline)
         {
-            if (++SplineCount > MaxSplineParts || Ar.IsError())
+            if (++SplineCount > MaxSplinePartsPerFragment || Ar.IsError())
             {
                 Ar.SetError();
                 return true;
@@ -164,7 +216,58 @@ bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bo
         }
         bVectorsValid &= bPositionValid && bScaleValid;
     }
-    bOutSuccess = bVectorsValid && !Ar.IsError() && HasValidLayout();
+    bOutSuccess = bVectorsValid && !Ar.IsError() && HasValidFragment();
     if (!bOutSuccess) Ar.SetError();
     return true;
+}
+
+bool FSFObserverPreviewAssembly::Add(const FSFObserverPreviewSnapshot& Fragment, uint32 AppliedRevision, double Now,
+    FSFObserverPreviewSnapshot& Complete)
+{
+    using FSnapshot = FSFObserverPreviewSnapshot;
+    Expire(Now);
+    if (!Fragment.HasValidFragment() || !FSnapshot::IsNewer(Fragment.Revision, AppliedRevision)) return false;
+    if (Fragment.Revision != GetPendingRevision())
+    {
+        if (!FSnapshot::IsNewer(Fragment.Revision, NewestRevision)) return false;
+        Reset();
+        NewestRevision = Fragment.Revision;
+        Deadline = Now + 0.5;
+        Fragments.SetNum(Fragment.FragmentCount);
+    }
+    if (Fragment.FragmentCount != Fragments.Num() || Fragments[Fragment.FragmentIndex].IsSet()) return false;
+    PartsReceived += Fragment.Parts.Num();
+    if (PartsReceived > FSnapshot::MaxParts)
+    {
+        Reset();
+        return false;
+    }
+    Fragments[Fragment.FragmentIndex] = Fragment;
+    if (++Received != Fragments.Num()) return false;
+
+    Complete = {};
+    Complete.Revision = NewestRevision;
+    for (const auto& Entry : Fragments)
+    {
+        for (const auto& Part : Entry->Parts)
+        {
+            auto& Out = Complete.Parts.Add_GetRef(Part);
+            Out.MeshIndex = static_cast<uint8>(Complete.MeshPaths.AddUnique(Entry->MeshPaths[Part.MeshIndex]));
+        }
+    }
+    Reset();
+    return Complete.HasValidLayout();
+}
+
+void FSFObserverPreviewAssembly::Expire(double Now)
+{
+    if (!Fragments.IsEmpty() && Now >= Deadline) Reset();
+}
+
+void FSFObserverPreviewAssembly::Reset()
+{
+    Deadline = 0;
+    Received = 0;
+    PartsReceived = 0;
+    Fragments.Reset();
 }

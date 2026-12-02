@@ -52,17 +52,23 @@ struct FSFObserverPreviewSnapshot
     GENERATED_BODY()
 
     static constexpr int32 MaxParts = 64;
-    static constexpr int32 MaxSplineParts = 8;
+    static constexpr int32 MaxPartsPerFragment = 32;
+    static constexpr int32 MaxSplinePartsPerFragment = 8;
+    static constexpr int32 MaxFragments = MaxParts / MaxSplinePartsPerFragment;
     static constexpr int32 MaxMeshes = 16;
     static constexpr int32 MaxMeshPathLength = 160;
     static constexpr int32 MaxTotalMeshPathBytes = 1536;
 
     uint32 Revision = 0;
+    uint8 FragmentIndex = 0;
+    uint8 FragmentCount = 1;
     TArray<FString> MeshPaths;
     TArray<FSFObserverMeshPose> Parts;
 
     bool NetSerialize(FArchive& Ar, UPackageMap* Map, bool& bOutSuccess);
     bool HasValidLayout() const;
+    bool HasValidFragment() const;
+    TArray<FSFObserverPreviewSnapshot> Split() const;
     static bool IsApprovedMeshPath(const FString& Path);
 
     static bool IsNewer(uint32 Incoming, uint32 Previous)
@@ -75,4 +81,22 @@ template<>
 struct TStructOpsTypeTraits<FSFObserverPreviewSnapshot> : TStructOpsTypeTraitsBase2<FSFObserverPreviewSnapshot>
 {
     enum { WithNetSerializer = true };
+};
+
+// A preview is published and rendered only after its entire revision arrives.
+struct FSFObserverPreviewAssembly
+{
+    bool Add(const FSFObserverPreviewSnapshot& Fragment, uint32 AppliedRevision, double Now,
+        FSFObserverPreviewSnapshot& Complete);
+    void Expire(double Now);
+
+    uint32 GetPendingRevision() const { return Fragments.IsEmpty() ? 0 : NewestRevision; }
+
+private:
+    void Reset();
+    uint32 NewestRevision = 0;
+    double Deadline = 0;
+    int32 Received = 0;
+    int32 PartsReceived = 0;
+    TArray<TOptional<FSFObserverPreviewSnapshot>, TInlineAllocator<FSFObserverPreviewSnapshot::MaxFragments>> Fragments;
 };
