@@ -16,6 +16,7 @@
 #include "FGCharacterPlayer.h"
 #include "FGPlayerController.h"
 #include "Hologram/FGHologram.h"
+#include "Hologram/FGPipelineHologram.h"
 #include "Hologram/FGRailroadTrackHologram.h"
 #include "Constants/SFAssetPaths.h"
 #include "Core/Net/SFRCO.h"
@@ -229,17 +230,19 @@ namespace
         return false;
     }
 
+    bool MatchesNativeTransform(const FSFObserverMeshPose& Part, const FTransform& Transform)
+    {
+        // The native preview and Smart snapshot use independently quantized poses.
+        constexpr double AngleTolerance = 1.5;
+        return Part.Location.Equals(Transform.GetLocation(), NativePositionTolerance)
+            && Part.Rotation.Equals(Transform.Rotator(), AngleTolerance)
+            && (Part.ScaleHundredths * 0.01).Equals(Transform.GetScale3D(), 0.01);
+    }
+
     bool MatchesNativePose(const FSFObserverMeshPose& Part, const FTransform& Transform,
         const TOptional<FSFObserverSplineShape>& Spline, bool bNativeRail)
     {
-        // Native Blueprint and track ghosts can use independently quantized
-        // anchors and rotations. Compare within that small error on this builder's
-        // own holograms, then render the exact Smart pose in their place.
-        constexpr double AngleTolerance = 1.5;
-        if (Part.Spline.IsSet() != Spline.IsSet()
-            || !Part.Location.Equals(Transform.GetLocation(), NativePositionTolerance)
-            || !Part.Rotation.Equals(Transform.Rotator(), AngleTolerance)
-            || !(Part.ScaleHundredths * 0.01).Equals(Transform.GetScale3D(), 0.01))
+        if (Part.Spline.IsSet() != Spline.IsSet() || !MatchesNativeTransform(Part, Transform))
         {
             return false;
         }
@@ -264,6 +267,56 @@ namespace
             && FVector::DotProduct(
                 SmartTransform.TransformVector(FVector(SmartShape.StartTangent)).GetSafeNormal(),
                 Transform.TransformVector(FVector(NativeShape.StartTangent)).GetSafeNormal()) > 0.99;
+    }
+
+    FVector SampleSplinePosition(const FSFObserverSplineShape& Shape, const FTransform& Transform, float Alpha)
+    {
+        const FVector3f Position = FMath::CubicInterp(Shape.Start, Shape.StartTangent,
+            Shape.End, Shape.EndTangent, Alpha);
+        return Transform.TransformPosition(FVector(Position));
+    }
+
+    bool IsPipelineSplineCovered(const FSFObserverPreviewSnapshot& Snapshot, int32 MeshIndex,
+        const FTransform& Transform, const FSFObserverSplineShape& Native)
+    {
+        // Blueprint pipes and Hypertubes can cut the same route into different
+        // mesh lengths. Compare points along the span to the shared route.
+        constexpr int32 NativeSubdivisions = 4;
+        constexpr int32 SmartSubdivisions = 8;
+        constexpr double ToleranceSquared = NativePositionTolerance * NativePositionTolerance;
+        FVector NativePoints[NativeSubdivisions + 1];
+        bool Covered[NativeSubdivisions + 1] = {};
+        int32 Remaining = NativeSubdivisions + 1;
+        for (int32 I = 0; I <= NativeSubdivisions; ++I)
+        {
+            NativePoints[I] = SampleSplinePosition(Native, Transform, static_cast<float>(I) / NativeSubdivisions);
+        }
+
+        for (const FSFObserverMeshPose& Part : Snapshot.Parts)
+        {
+            if (Part.MeshIndex != MeshIndex || !Part.Spline.IsSet()
+                || Part.Spline->ForwardAxis != Native.ForwardAxis || !MatchesNativeTransform(Part, Transform))
+            {
+                continue;
+            }
+            const auto& Shape = Part.Spline.GetValue();
+            const FTransform PartTransform(Part.Rotation, Part.Location, Part.ScaleHundredths * 0.01);
+            FVector Start = SampleSplinePosition(Shape, PartTransform, 0.0f);
+            for (int32 Step = 1; Step <= SmartSubdivisions; ++Step)
+            {
+                const FVector End = SampleSplinePosition(Shape, PartTransform, static_cast<float>(Step) / SmartSubdivisions);
+                for (int32 I = 0; I <= NativeSubdivisions; ++I)
+                {
+                    if (!Covered[I] && FMath::PointDistToSegmentSquared(NativePoints[I], Start, End) <= ToleranceSquared)
+                    {
+                        Covered[I] = true;
+                        if (--Remaining == 0) return true;
+                    }
+                }
+                Start = End;
+            }
+        }
+        return false;
     }
 
     bool ReplacesNativeMesh(const FSFObserverPreviewSnapshot& Snapshot, const UStaticMeshComponent& Mesh)
@@ -310,7 +363,9 @@ namespace
             }
             return true;
         }
-        return Matches(Mesh.GetComponentTransform());
+        const FTransform& Transform = Mesh.GetComponentTransform();
+        return Matches(Transform) || (Spline.IsSet() && Mesh.GetOwner() && Mesh.GetOwner()->IsA<AFGPipelineHologram>()
+            && IsPipelineSplineCovered(Snapshot, Index, Transform, Spline.GetValue()));
     }
 
     void QueueFragments(const FSFObserverPreviewSnapshot& Snapshot, TArray<FSFObserverPreviewSnapshot>& Outgoing)
