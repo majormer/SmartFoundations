@@ -473,6 +473,7 @@ public:
     void WireBuiltChildConnections(AFGBuildableFactory* NewFactory);
 
     bool HasPendingPostBuildWiring() const;
+    bool IsPostBuildWiringInProgress() const;
 
     /**
      * Generate wiring manifest from stored clone topology and execute all connections.
