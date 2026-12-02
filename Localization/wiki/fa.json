@@ -27,7 +27,8 @@
     "text": "- [دستیار Smart](Smart-Assistance)\n- [تکرار شبکه‌ای](Grid-Scaling)\n- [تبدیل‌ها](Transforms)\n- [اتصال خودکار](Auto-Connect)\n- [اتصال خودکار با بالابر نقاله](Lift-Assisted-Auto-Connect)\n- [شبکه‌های بالابر نقاله](Conveyor-Lift-Grids)\n- [استخراجگرهای آب](Water-Extractors)\n- [نقشه‌ها](Blueprints)\n- [گسترش](Extend)\n- [راه رفتن Smart](Smart-Walking)\n- [بازیابی Smart](Smart-Restore)\n- [ارتقای Smart](Smart-Upgrade)\n- [برچیدن Smart](Smart-Dismantle)\n- [Smart Camera](Smart-Camera)\n- [یکپارچه‌سازی دوربین برای سازندگان مود](Smart-Camera-Integration)",
     "source_hash": "c854d86b67714e71e162529a40d4b6d37cf5cd52ac2ecf8dc4b7ee9cd0fb8cce",
     "status": "reviewed",
-    "review_method": "Direct assistant contextual translation and review; structural validation; no native-speaker certification"
+    "review_method": "Direct assistant contextual translation and review; structural validation; no native-speaker certification",
+    "obsolete": true
   },
   "_Sidebar:5": {
     "text": "## مرجع",
@@ -51,7 +52,8 @@
     "text": "_آخرین به‌روزرسانی: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_\n",
     "source_hash": "90cb2f4ec0a877789160414441d87af9660480498e3243f7517711c84cc354bf",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Auto-Connect:0": {
     "text": "# اتصال خودکار",
@@ -1011,7 +1013,8 @@
     "text": "Smart! نسخه ۳۵.۱.۰ برای **Satisfactory 1.2.4 / CL 502094 یا جدیدتر** و **SML 3.12.x** هدف‌گذاری شده است. قبل از نصب، بازی و بارگذار ماد (Mod Loader) را به‌روزرسانی کنید. نسخه‌های قدیمی‌تر بازی پشتیبانی نمی‌شوند.",
     "source_hash": "ddb7f6d3428242b7eb2a16d6468bc1c961f041f29251922f6c6a6922bfa78751",
     "status": "reviewed",
-    "review_method": "Local-model contextual translation and separate semantic review; structural validation. No human native-speaker certification."
+    "review_method": "Local-model contextual translation and separate semantic review; structural validation. No human native-speaker certification.",
+    "obsolete": true
   },
   "Compatibility-and-Multiplayer:24": {
     "text": "Smart Camera نسخه ۲.۰ و Smart! نسخه ۳۵.۱ باید به‌عنوان یک جفت سازگار به‌روزرسانی شوند اگر هر دو نصب شده باشند. دوربین (Camera) به‌تنهایی نیز کار می‌کند؛ ابزارهای ساخت‌وساز Smart به دوربین نیازی ندارند. تنظیمات ترجیحی دوربین و ظاهر HUD متعلق به هر بازیکن محلی است، نه همه کاربران سرور.",
@@ -1125,7 +1128,8 @@
     "text": "_آخرین به‌روزرسانی: ۲۰۲۶-۱۱-۰۲ · Smart! نسخه ۳۵.۱.۰ / Smart Camera نسخه ۲.۰.۰_\n",
     "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Controller-and-Steam-Deck:0": {
     "text": "# دسته و Steam Deck (آزمایشی)",
@@ -6517,5 +6521,55 @@
     "text": "![نشان Smart! با طراحی XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/Resources/Icon128.png)",
     "status": "reviewed",
     "source_hash": "fbb544a9ca5dfe3e3bff7e7a61c93b960c100c6196264bd2e638df7e215c8a34"
+  },
+  "_Sidebar:9": {
+    "text": "- [دستیار Smart](Smart-Assistance)\n- [تکرار شبکه‌ای](Grid-Scaling)\n- [تبدیل‌ها](Transforms)\n- [اتصال خودکار](Auto-Connect)\n- [اتصال خودکار با بالابر نقاله](Lift-Assisted-Auto-Connect)\n- [شبکه‌های بالابر نقاله](Conveyor-Lift-Grids)\n- [استخراجگرهای آب](Water-Extractors)\n- [نقشه‌ها](Blueprints)\n- [گسترش](Extend)\n- [راه رفتن Smart](Smart-Walking)\n- [پیش‌نمایش ساخت‌وساز بازیکنان نزدیک](Nearby-Construction-Previews)\n- [بازیابی Smart](Smart-Restore)\n- [ارتقای Smart](Smart-Upgrade)\n- [برچیدن Smart](Smart-Dismantle)\n- [Smart Camera](Smart-Camera)\n- [یکپارچه‌سازی دوربین برای سازندگان مود](Smart-Camera-Integration)",
+    "status": "reviewed",
+    "source_hash": "b039861992e935c31f8d81a0723bfb6d49d38e39dfc674f2e7bf941c1650bee8"
+  },
+  "_Sidebar:10": {
+    "text": "_آخرین به‌روزرسانی: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "00b52469ebd00e247553673f97d591142395c3bc359afdef7d2fa66234b1512f"
+  },
+  "Compatibility-and-Multiplayer:32": {
+    "text": "Smart! نسخه ۳۵.۱.۷ برای **Satisfactory 1.2.5.1 / CL 520140 یا جدیدتر** و **SML 3.12.1** هدف‌گذاری شده است. قبل از نصب، بازی و بارگذار ماد (Mod Loader) را به‌روزرسانی کنید. نسخه‌های قدیمی‌تر بازی پشتیبانی نمی‌شوند.",
+    "status": "reviewed",
+    "source_hash": "6550a30c5db48299cb075262e090d8c8a3d4d0389f5f0f14e1d59a31ab3d765a"
+  },
+  "Compatibility-and-Multiplayer:33": {
+    "text": "با [پیش‌نمایش ساخت‌وساز بازیکنان نزدیک](Nearby-Construction-Previews) می‌توانید چیدمان Smart! هم‌تیمی‌تان را پیش از ساخت ببینید.",
+    "status": "reviewed",
+    "source_hash": "4fe0bac06681e6952f68c488e7a290465220090e99108aaddfebe448af197d41"
+  },
+  "Compatibility-and-Multiplayer:34": {
+    "text": "_آخرین به‌روزرسانی: ۲۰۲۶-۱۲-۰۲ · Smart! نسخه ۳۵.۱.۷ / Smart Camera نسخه ۲.۰.۰_\n",
+    "status": "reviewed",
+    "source_hash": "00b52469ebd00e247553673f97d591142395c3bc359afdef7d2fa66234b1512f"
+  },
+  "Nearby-Construction-Previews:0": {
+    "text": "# پیش‌نمایش ساخت‌وساز بازیکنان نزدیک",
+    "status": "reviewed",
+    "source_hash": "cf12f8055f4e6848f142357482c57cf695b6e7e174c64fac86d22f4011a32ee7"
+  },
+  "Nearby-Construction-Previews:1": {
+    "text": "در حالت چندنفره به بازیکنی دیگر نزدیک شوید تا چیدمانی را که با Smart! آماده می‌کند ببینید. هنگام کار او، تغییرات شبکه‌های گسترش‌یافته، کپی‌های Extend، مسیرهای ساخت در حال حرکت، ماژول‌های بازیابی‌شده و اتصال‌های پشتیبانی‌شدهٔ نقشه‌ها و اتصال خودکار را می‌بینید.",
+    "status": "reviewed",
+    "source_hash": "407d4c6a522708ec2119b8f2e58e662139f87521555bae2a954a22e20a1780f6"
+  },
+  "Nearby-Construction-Previews:2": {
+    "text": "وقتی بازیکن ساخت را لغو یا تمام کند یا شما از محدوده دور شوید، پیش‌نمایش ناپدید می‌شود. دوباره نزدیک شوید تا چیدمان فعلی را ببینید. برای چیدمان‌های بسیار بزرگ ممکن است فقط پیش‌نمایش پایهٔ بازی نشان داده شود.",
+    "status": "reviewed",
+    "source_hash": "dce88b2ee4f0e1aa5268da5aeccdb2161a4d61a02da34e0dece1436f821c099d"
+  },
+  "Nearby-Construction-Previews:3": {
+    "text": "---",
+    "status": "reviewed",
+    "source_hash": "cb3f91d54eee30e53e35b2b99905f70f169ed549fd78909d3dac2defc9ed8d3b"
+  },
+  "Nearby-Construction-Previews:4": {
+    "text": "_آخرین به‌روزرسانی: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "00b52469ebd00e247553673f97d591142395c3bc359afdef7d2fa66234b1512f"
   }
 }

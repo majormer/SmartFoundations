@@ -1,6 +1,6 @@
 # <img src="https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/images/Smart-Logo.png" width="150" alt="Smart! logo by XSEIDET"> Smart! Mod
 
-![Status](https://img.shields.io/badge/Status-Released-brightgreen) ![Version](https://img.shields.io/badge/Version-35.1.6-blue) ![Satisfactory](https://img.shields.io/badge/Satisfactory-1.2.5.1%2B-blue) ![Engine](https://img.shields.io/badge/Engine-UE%205.6-blue) ![SML](https://img.shields.io/badge/SML-3.12.1-blue) ![Multiplayer](https://img.shields.io/badge/Multiplayer-Supported-brightgreen) ![AI Assisted Development Used](https://img.shields.io/badge/AI%20Assisted%20Development%20Used-Disclosure%20Below-blue)
+![Status](https://img.shields.io/badge/Status-Released-brightgreen) ![Version](https://img.shields.io/badge/Version-35.1.7-blue) ![Satisfactory](https://img.shields.io/badge/Satisfactory-1.2.5.1%2B-blue) ![Engine](https://img.shields.io/badge/Engine-UE%205.6-blue) ![SML](https://img.shields.io/badge/SML-3.12.1-blue) ![Multiplayer](https://img.shields.io/badge/Multiplayer-Supported-brightgreen) ![AI Assisted Development Used](https://img.shields.io/badge/AI%20Assisted%20Development%20Used-Disclosure%20Below-blue)
 
 > **Multiplayer note:** As of v32.0.0, every Smart! feature works in multiplayer on dedicated servers (Windows and Linux) — including **Smart Walking** and the new-in-v33.1.0 **hypertube** support. If you hit something odd in a multiplayer session, please report it on [GitHub](https://github.com/majormer/SmartFoundations/issues) or [Discord](https://discord.gg/SgXY4CwXYw).
 
@@ -8,7 +8,7 @@
 
 ---
 
-Release notes: [Smart! 35.1.6](https://github.com/majormer/SmartFoundations/blob/fc4adb506c919eff8a07c008c7e6d3012069f3e2/CHANGELOG.md).
+Release notes: [Smart! 35.1.7](https://github.com/majormer/SmartFoundations/blob/v35.1.7/CHANGELOG.md).
 
 ## 🚀 What is Smart!?
 
@@ -63,6 +63,7 @@ What each feature does at a glance — follow a **Guide** link for the full how-
 | **Smart Upgrade** | Upgrade or downgrade belts, lifts, and pipes in batches; upgrade power poles and wall outlets. | [Smart Upgrade](https://github.com/majormer/SmartFoundations/wiki/Smart-Upgrade) |
 | **Smart Restore** | Save, share, and replay panel setups and whole factory modules. | [Smart Restore](https://github.com/majormer/SmartFoundations/wiki/Smart-Restore) |
 | **Smart Walking** | Lay a single connected run that turns, climbs, and routes to a destination. | [Smart Walking](https://github.com/majormer/SmartFoundations/wiki/Smart-Walking) |
+| **Nearby Construction Previews** | See a teammate's Smart! layout while they prepare it in multiplayer. | [Nearby Construction Previews](https://github.com/majormer/SmartFoundations/wiki/Nearby-Construction-Previews) |
 | **Smart Dismantle** | Remove Smart-built groups in one action with the game's Blueprint Dismantle. | [Smart Dismantle](https://github.com/majormer/SmartFoundations/wiki/Smart-Dismantle) |
 | **Smart Panel & HUD** | A form for every control (`K`), plus an on-screen overlay while you build. | [Smart Panel & HUD](https://github.com/majormer/SmartFoundations/wiki/Smart-Panel-and-HUD) |
 | **Controls** | Keybinds and mouse, optional Player Relative building, and controller / Steam Deck support. | [Controls](https://github.com/majormer/SmartFoundations/wiki/Controls) |

@@ -23,6 +23,7 @@
 - [Blueprints](Blueprints)
 - [Extend](Extend)
 - [Smart Walking](Smart-Walking)
+- [Nearby Construction Previews](Nearby-Construction-Previews)
 - [Smart Restore](Smart-Restore)
 - [Smart Upgrade](Smart-Upgrade)
 - [Smart Dismantle](Smart-Dismantle)
@@ -43,4 +44,4 @@
 
 ---
 
-_Last updated: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_
+_Last updated: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_

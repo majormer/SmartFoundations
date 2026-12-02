@@ -27,7 +27,8 @@
     "text": "- [Smart 보조](Smart-Assistance)\n- [그리드 스케일링](Grid-Scaling)\n- [변형](Transforms)\n- [자동 연결](Auto-Connect)\n- [리프트 보조 자동 연결](Lift-Assisted-Auto-Connect)\n- [컨베이어 리프트 그리드](Conveyor-Lift-Grids)\n- [물 추출기](Water-Extractors)\n- [청사진](Blueprints)\n- [확장](Extend)\n- [Smart 걷기](Smart-Walking)\n- [Smart 복원](Smart-Restore)\n- [Smart 업그레이드](Smart-Upgrade)\n- [Smart 해체](Smart-Dismantle)\n- [Smart Camera](Smart-Camera)\n- [모드 제작자를 위한 카메라 통합](Smart-Camera-Integration)",
     "source_hash": "c854d86b67714e71e162529a40d4b6d37cf5cd52ac2ecf8dc4b7ee9cd0fb8cce",
     "status": "reviewed",
-    "review_method": "local-model independent semantic pass + structural checks; no native-speaker certification"
+    "review_method": "local-model independent semantic pass + structural checks; no native-speaker certification",
+    "obsolete": true
   },
   "_Sidebar:5": {
     "text": "## 참고",
@@ -51,7 +52,8 @@
     "text": "_마지막 업데이트: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_\n",
     "source_hash": "90cb2f4ec0a877789160414441d87af9660480498e3243f7517711c84cc354bf",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Auto-Connect:0": {
     "text": "# 자동 연결",
@@ -1011,7 +1013,8 @@
     "text": "Smart! 35.1.0은 **Satisfactory 1.2.4 / CL 502094 이상** 및 **SML 3.12.x**를 대상으로 합니다. 설치 전에 게임과 모드 로더를 업데이트하십시오. 이전 버전의 게임 빌드는 지원되지 않습니다.",
     "source_hash": "ddb7f6d3428242b7eb2a16d6468bc1c961f041f29251922f6c6a6922bfa78751",
     "status": "reviewed",
-    "review_method": "Local-model contextual translation and separate semantic review; structural validation. No human native-speaker certification."
+    "review_method": "Local-model contextual translation and separate semantic review; structural validation. No human native-speaker certification.",
+    "obsolete": true
   },
   "Compatibility-and-Multiplayer:24": {
     "text": "Smart Camera 2.0과 Smart! 35.1은 둘 다 설치된 경우 호환되는 쌍으로 함께 업데이트해야 합니다. Camera는 단독으로도 작동하며, Smart의 빌딩 도구는 Camera를 요구하지 않습니다. Camera 설정 및 HUD 외관은 서버의 모든 사용자가 아닌 각 로컬 플레이어에게 귀속됩니다.",
@@ -1125,7 +1128,8 @@
     "text": "_마지막 업데이트: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_\n",
     "source_hash": "738986e1276ad98403f2e483d1e397f7061c2af5e93202af6d82ce474d5d7eeb",
     "status": "reviewed",
-    "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
+    "review_method": "Direct release-status wording review; date/version retained, draft notice removed.",
+    "obsolete": true
   },
   "Controller-and-Steam-Deck:0": {
     "text": "# 컨트롤러 & Steam Deck (실험적)",
@@ -6517,5 +6521,55 @@
     "text": "![XSEIDET가 제작한 Smart! 로고](https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/Resources/Icon128.png)",
     "status": "reviewed",
     "source_hash": "fbb544a9ca5dfe3e3bff7e7a61c93b960c100c6196264bd2e638df7e215c8a34"
+  },
+  "_Sidebar:9": {
+    "text": "- [Smart 보조](Smart-Assistance)\n- [그리드 스케일링](Grid-Scaling)\n- [변형](Transforms)\n- [자동 연결](Auto-Connect)\n- [리프트 보조 자동 연결](Lift-Assisted-Auto-Connect)\n- [컨베이어 리프트 그리드](Conveyor-Lift-Grids)\n- [물 추출기](Water-Extractors)\n- [청사진](Blueprints)\n- [확장](Extend)\n- [Smart 걷기](Smart-Walking)\n- [근처 플레이어의 건설 미리보기](Nearby-Construction-Previews)\n- [Smart 복원](Smart-Restore)\n- [Smart 업그레이드](Smart-Upgrade)\n- [Smart 해체](Smart-Dismantle)\n- [Smart Camera](Smart-Camera)\n- [모드 제작자를 위한 카메라 통합](Smart-Camera-Integration)",
+    "status": "reviewed",
+    "source_hash": "b039861992e935c31f8d81a0723bfb6d49d38e39dfc674f2e7bf941c1650bee8"
+  },
+  "_Sidebar:10": {
+    "text": "_마지막 업데이트: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "00b52469ebd00e247553673f97d591142395c3bc359afdef7d2fa66234b1512f"
+  },
+  "Compatibility-and-Multiplayer:32": {
+    "text": "Smart! 35.1.7은 **Satisfactory 1.2.5.1 / CL 520140 이상** 및 **SML 3.12.1**를 대상으로 합니다. 설치 전에 게임과 모드 로더를 업데이트하십시오. 이전 버전의 게임 빌드는 지원되지 않습니다.",
+    "status": "reviewed",
+    "source_hash": "6550a30c5db48299cb075262e090d8c8a3d4d0389f5f0f14e1d59a31ab3d765a"
+  },
+  "Compatibility-and-Multiplayer:33": {
+    "text": "[근처 플레이어의 건설 미리보기](Nearby-Construction-Previews)로 팀원이 Smart!에서 준비 중인 배치를 건설 전에 볼 수 있습니다.",
+    "status": "reviewed",
+    "source_hash": "4fe0bac06681e6952f68c488e7a290465220090e99108aaddfebe448af197d41"
+  },
+  "Compatibility-and-Multiplayer:34": {
+    "text": "_마지막 업데이트: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "00b52469ebd00e247553673f97d591142395c3bc359afdef7d2fa66234b1512f"
+  },
+  "Nearby-Construction-Previews:0": {
+    "text": "# 근처 플레이어의 건설 미리보기",
+    "status": "reviewed",
+    "source_hash": "cf12f8055f4e6848f142357482c57cf695b6e7e174c64fac86d22f4011a32ee7"
+  },
+  "Nearby-Construction-Previews:1": {
+    "text": "멀티플레이에서 다른 플레이어에게 가까이 가면 그 플레이어가 Smart!로 준비 중인 배치를 볼 수 있습니다. 작업하는 동안 확장된 격자, Extend 복사본, 걸으면서 만드는 경로, 복원한 모듈, 그리고 설계도와 자동 연결에서 지원되는 연결이 어떻게 바뀌는지 볼 수 있습니다.",
+    "status": "reviewed",
+    "source_hash": "407d4c6a522708ec2119b8f2e58e662139f87521555bae2a954a22e20a1780f6"
+  },
+  "Nearby-Construction-Previews:2": {
+    "text": "다른 플레이어가 취소하거나 건설을 끝내거나 내가 범위를 벗어나면 미리보기가 사라집니다. 다시 가까이 가면 현재 배치를 볼 수 있습니다. 배치가 아주 크면 게임의 기본 미리보기만 표시될 수 있습니다.",
+    "status": "reviewed",
+    "source_hash": "dce88b2ee4f0e1aa5268da5aeccdb2161a4d61a02da34e0dece1436f821c099d"
+  },
+  "Nearby-Construction-Previews:3": {
+    "text": "---",
+    "status": "reviewed",
+    "source_hash": "cb3f91d54eee30e53e35b2b99905f70f169ed549fd78909d3dac2defc9ed8d3b"
+  },
+  "Nearby-Construction-Previews:4": {
+    "text": "_마지막 업데이트: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_\n",
+    "status": "reviewed",
+    "source_hash": "00b52469ebd00e247553673f97d591142395c3bc359afdef7d2fa66234b1512f"
   }
 }
