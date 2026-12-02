@@ -17,6 +17,7 @@
 #include "FGPlayerController.h"
 #include "Hologram/FGHologram.h"
 #include "Core/Net/SFRCO.h"
+#include "Data/SFHologramDataRegistry.h"
 #include "Features/Walk/SFWalkService.h"
 #include "Holograms/Core/SFFactoryHologram.h"
 #include "Subsystem/SFSubsystem.h"
@@ -47,6 +48,22 @@ namespace
     {
         return IsValid(Mesh) && Mesh->GetStaticMesh() && Mesh->IsVisible() && !Mesh->bHiddenInGame
             && FSFObserverPreviewSnapshot::IsApprovedMeshPath(Mesh->GetStaticMesh()->GetPathName());
+    }
+
+    bool HasAutoConnectPreview(const AFGHologram& Root)
+    {
+        static const FName BeltTag(TEXT("SF_BeltAutoConnectChild"));
+        static const FName PipeTag(TEXT("SF_PipeAutoConnectChild"));
+        static const FName PowerTag(TEXT("SF_PowerAutoConnectChild"));
+        static const FName StackableTag(TEXT("SF_StackableChild"));
+        return Root.GetHologramChildren().ContainsByPredicate([](const AFGHologram* Child)
+        {
+            if (!IsValid(Child) || Child->IsHidden() || Child->IsDisabled()) return false;
+            const FSFHologramData* Data = USFHologramDataRegistry::GetData(Child);
+            return (Data && Data->ChildType == ESFChildHologramType::AutoConnect)
+                || Child->ActorHasTag(BeltTag) || Child->ActorHasTag(PipeTag)
+                || Child->ActorHasTag(PowerTag) || Child->ActorHasTag(StackableTag);
+        });
     }
 
     FSFObserverSplineShape CaptureSpline(const USplineMeshComponent& Mesh)
@@ -284,7 +301,8 @@ void USFObserverPreviewSubsystem::Publish()
     if (IsValid(Root)
         && Smart->IsSmartEnabledForPlayer(Controller)
         && (Smart->IsExtendModeActive() || Smart->IsRestoredExtendModeActive()
-            || Smart->IsWalkModeActive() || Smart->GetGridCounters() != FIntVector(1, 1, 1)))
+            || Smart->IsWalkModeActive() || Smart->GetGridCounters() != FIntVector(1, 1, 1)
+            || HasAutoConnectPreview(*Root)))
     {
         CaptureMeshes(Root, Smart->GetWalkService(), Snapshot);
     }
