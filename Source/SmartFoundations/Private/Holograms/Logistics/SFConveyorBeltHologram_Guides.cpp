@@ -20,13 +20,34 @@ void ASFConveyorBeltHologram::RefreshAlignmentGuides(const AFGBuildableHologram&
         return;
     }
 
+    constexpr auto World = ESplineCoordinateSpace::World;
     const int32 Last = PointCount - 1;
-    const FTransform Start(
-        (-mSplineComponent->GetDirectionAtSplinePoint(0, ESplineCoordinateSpace::World)).Rotation(),
-        mSplineComponent->GetLocationAtSplinePoint(0, ESplineCoordinateSpace::World));
-    const FTransform End(
-        mSplineComponent->GetDirectionAtSplinePoint(Last, ESplineCoordinateSpace::World).Rotation(),
-        mSplineComponent->GetLocationAtSplinePoint(Last, ESplineCoordinateSpace::World));
+    const FVector StartPosition = mSplineComponent->GetLocationAtSplinePoint(0, World);
+    const FVector EndPosition = mSplineComponent->GetLocationAtSplinePoint(Last, World);
+    FVector StartTangent = mSplineComponent->GetLeaveTangentAtSplinePoint(0, World);
+    FVector EndTangent = mSplineComponent->GetArriveTangentAtSplinePoint(Last, World);
+    // Linear cloned spans can store zero tangents. In that case the adjacent
+    // authored positions still define the direction at the end of the belt.
+    if (StartTangent.IsNearlyZero())
+    {
+        StartTangent = mSplineComponent->GetLocationAtSplinePoint(1, World) - StartPosition;
+    }
+    if (EndTangent.IsNearlyZero())
+    {
+        EndTangent = EndPosition - mSplineComponent->GetLocationAtSplinePoint(Last - 1, World);
+    }
+    if (StartTangent.IsNearlyZero() || EndTangent.IsNearlyZero())
+    {
+        if (bAlignmentGuidesActive)
+        {
+            ClearGuidelineVisuals();
+            AlignmentGuides.Reset();
+            bAlignmentGuidesActive = false;
+        }
+        return;
+    }
+    const FTransform Start((-StartTangent).Rotation(), StartPosition);
+    const FTransform End(EndTangent.Rotation(), EndPosition);
 
     constexpr float AlignmentToleranceCm = 1.0f;
     constexpr double RefreshInterval = 0.125;
