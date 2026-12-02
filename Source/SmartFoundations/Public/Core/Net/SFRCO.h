@@ -15,6 +15,8 @@
 #include "Features/Upgrade/SFUpgradeTraversalService.h" // [UPGRADE-MP] FSFTraversalConfig/Result
 #include "SFRCO.generated.h"
 
+class APawn;
+
 /**
  * Smart! Remote Call Object
  * 
@@ -39,7 +41,7 @@ public:
     UFUNCTION(Server, Unreliable)
     void Server_SubmitObserverPreview(const FSFObserverPreviewSnapshot& Snapshot);
     UFUNCTION(Client, Reliable)
-    void Client_ReceiveObserverPreview(int32 BuilderPreviewId, const FSFObserverPreviewSnapshot& Snapshot);
+    void Client_ReceiveObserverPreview(int32 BuilderPreviewId, APawn* BuilderPawn, const FSFObserverPreviewSnapshot& Snapshot);
 
 	//~ Begin UFGRemoteCallObject Interface
 	virtual bool ShouldRegisterRemoteCallObject(const class AFGGameMode* GameMode) const override;

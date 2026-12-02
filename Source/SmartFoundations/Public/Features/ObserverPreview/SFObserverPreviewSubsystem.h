@@ -8,6 +8,7 @@
 #include "SFObserverPreviewSubsystem.generated.h"
 
 class AFGPlayerController;
+class APawn;
 class UInstancedStaticMeshComponent;
 class USplineMeshComponent;
 class UStaticMesh;
@@ -26,7 +27,7 @@ public:
     void Deinitialize() override;
 
     void Relay(AFGPlayerController* Builder, const FSFObserverPreviewSnapshot& Fragment);
-    void Receive(int32 BuilderPreviewId, const FSFObserverPreviewSnapshot& Fragment);
+    void Receive(int32 BuilderPreviewId, APawn* BuilderPawn, const FSFObserverPreviewSnapshot& Fragment);
 
 private:
     struct FRelayState
@@ -37,6 +38,12 @@ private:
         FSFObserverPreviewAssembly Assembly;
         TArray<FSFObserverPreviewSnapshot> Outgoing;
     };
+    struct FNativeRenderFlags
+    {
+        bool bMainPass;
+        bool bDepthPass;
+        bool bCustomDepth;
+    };
     struct FObservedPreview
     {
         uint32 Revision = 0;
@@ -45,6 +52,7 @@ private:
         FSFObserverPreviewSnapshot Visible;
         bool bAllMeshesResolved = false;
         TWeakObjectPtr<AActor> Visual;
+        TMap<TWeakObjectPtr<UStaticMeshComponent>, FNativeRenderFlags> ReplacedNativeMeshes;
         TMap<FString, TWeakObjectPtr<UInstancedStaticMeshComponent>> Batches;
         TArray<TWeakObjectPtr<USplineMeshComponent>> SplineMeshes;
         TArray<TWeakObjectPtr<UStaticMeshComponent>> WireMeshes;
@@ -53,6 +61,8 @@ private:
     void Publish();
     void SendPendingFragments(double Now);
     void UpdateVisual(FObservedPreview& Preview, const FSFObserverPreviewSnapshot& Snapshot);
+    void UpdateNativeRendering(FObservedPreview& Preview, const APawn* BuilderPawn,
+        const FSFObserverPreviewSnapshot& Snapshot);
     UStaticMesh* ResolveMesh(const FString& Path);
     TMap<FString, TSharedPtr<FStreamableHandle>> PendingMeshes;
 

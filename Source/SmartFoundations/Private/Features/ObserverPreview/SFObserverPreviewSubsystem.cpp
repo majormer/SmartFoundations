@@ -216,11 +216,69 @@ namespace
         if (!Snapshot.HasValidLayout()) Snapshot = {};
     }
 
-    bool IsPoseRepresented(const FSFObserverMeshPose& Part, const FTransform& Transform)
+    bool BelongsToBuilder(const AFGHologram* Hologram, const APawn* BuilderPawn)
     {
-        return Part.Location.Equals(Transform.GetLocation(), 2.0)
-            && Part.Rotation.Equals(Transform.Rotator(), 0.5)
-            && (Part.ScaleHundredths * 0.01).Equals(Transform.GetScale3D(), 0.005);
+        for (int32 Depth = 0; IsValid(Hologram) && Depth < MaxScannedHolograms; ++Depth)
+        {
+            if (const auto* Instigator = Hologram->GetConstructionInstigator())
+                return Instigator == BuilderPawn;
+            Hologram = Hologram->GetParentHologram();
+        }
+        return false;
+    }
+
+    bool MatchesNativePose(const FSFObserverMeshPose& Part, const FTransform& Transform,
+        const TOptional<FSFObserverSplineShape>& Spline)
+    {
+        // Native Blueprint and track ghosts can use independently quantized
+        // anchors and rotations. Compare within that small error on this builder's
+        // own holograms, then render the exact Smart pose in their place.
+        constexpr double PositionTolerance = 10.0;
+        constexpr double AngleTolerance = 1.5;
+        if (Part.Spline.IsSet() != Spline.IsSet()
+            || !Part.Location.Equals(Transform.GetLocation(), PositionTolerance)
+            || !Part.Rotation.Equals(Transform.Rotator(), AngleTolerance)
+            || !(Part.ScaleHundredths * 0.01).Equals(Transform.GetScale3D(), 0.01))
+        {
+            return false;
+        }
+        if (!Spline.IsSet()) return true;
+        const auto& NativeShape = Spline.GetValue();
+        const auto& SmartShape = Part.Spline.GetValue();
+        const FTransform SmartTransform(Part.Rotation, Part.Location, Part.ScaleHundredths * 0.01);
+        return NativeShape.ForwardAxis == SmartShape.ForwardAxis
+            && SmartTransform.TransformPosition(FVector(SmartShape.Start))
+                .Equals(Transform.TransformPosition(FVector(NativeShape.Start)), PositionTolerance)
+            && SmartTransform.TransformPosition(FVector(SmartShape.End))
+                .Equals(Transform.TransformPosition(FVector(NativeShape.End)), PositionTolerance);
+    }
+
+    bool ReplacesNativeMesh(const FSFObserverPreviewSnapshot& Snapshot, const UStaticMeshComponent& Mesh)
+    {
+        const int32 Index = Snapshot.MeshPaths.Find(Mesh.GetStaticMesh()->GetPathName());
+        if (Index == INDEX_NONE) return false;
+        TOptional<FSFObserverSplineShape> Spline;
+        if (const auto* NativeSpline = Cast<USplineMeshComponent>(&Mesh))
+            Spline = CaptureSpline(*NativeSpline);
+        const auto Matches = [&](const FTransform& Transform)
+        {
+            return Snapshot.Parts.ContainsByPredicate([&](const FSFObserverMeshPose& Part)
+            {
+                return Part.MeshIndex == Index && MatchesNativePose(Part, Transform, Spline);
+            });
+        };
+        if (const auto* Instances = Cast<UInstancedStaticMeshComponent>(&Mesh))
+        {
+            const int32 Count = Instances->GetInstanceCount();
+            if (Count <= 0 || Count > FSFObserverPreviewSnapshot::MaxParts) return false;
+            for (int32 Instance = 0; Instance < Count; ++Instance)
+            {
+                FTransform Transform;
+                if (!Instances->GetInstanceTransform(Instance, Transform, true) || !Matches(Transform)) return false;
+            }
+            return true;
+        }
+        return Matches(Mesh.GetComponentTransform());
     }
 
     void QueueFragments(const FSFObserverPreviewSnapshot& Snapshot, TArray<FSFObserverPreviewSnapshot>& Outgoing)
@@ -395,7 +453,7 @@ void USFObserverPreviewSubsystem::SendPendingFragments(double Now)
         auto& State = Entry.Value;
         if (State.Outgoing.IsEmpty()) continue;
         auto* Builder = Entry.Key.Get();
-        const APawn* Pawn = Builder ? Builder->GetPawn() : nullptr;
+        APawn* Pawn = Builder ? Builder->GetPawn() : nullptr;
         if (!Pawn)
         {
             State.Outgoing.Reset();
@@ -420,14 +478,14 @@ void USFObserverPreviewSubsystem::SendPendingFragments(double Now)
             }
             if (auto* RCO = Observer->GetRemoteCallObjectOfClass<USFRCO>())
             {
-                RCO->Client_ReceiveObserverPreview(State.PreviewId, Fragment);
+                RCO->Client_ReceiveObserverPreview(State.PreviewId, Pawn, Fragment);
                 ++Sent;
             }
         }
     }
 }
 
-void USFObserverPreviewSubsystem::Receive(int32 BuilderPreviewId, const FSFObserverPreviewSnapshot& Fragment)
+void USFObserverPreviewSubsystem::Receive(int32 BuilderPreviewId, APawn* BuilderPawn, const FSFObserverPreviewSnapshot& Fragment)
 {
     if (BuilderPreviewId <= 0 || GetWorld()->GetNetMode() == NM_DedicatedServer
         || !Fragment.HasValidFragment())
@@ -442,55 +500,53 @@ void USFObserverPreviewSubsystem::Receive(int32 BuilderPreviewId, const FSFObser
     if (!Preview.Assembly.Add(Fragment, Preview.Revision, Now, Snapshot)) return;
     Preview.Revision = Snapshot.Revision;
     Preview.ExpiresAt = Now + PreviewLifetime;
-    FSFObserverPreviewSnapshot Visible = Snapshot;
-    if (!Visible.Parts.IsEmpty())
-    {
-        for (TActorIterator<AFGHologram> It(GetWorld()); It && !Visible.Parts.IsEmpty(); ++It)
-        {
-            if (It->IsHidden() || It->IsDisabled()) continue;
-            const TInlineComponentArray<UStaticMeshComponent*> Meshes(*It);
-            for (const UStaticMeshComponent* Mesh : Meshes)
-            {
-                if (!IsVisibleMesh(Mesh)) continue;
-                const int32 Index = Visible.MeshPaths.Find(Mesh->GetStaticMesh()->GetPathName());
-                if (Index == INDEX_NONE) continue;
-                const auto& WirePrimitiveData = GetWirePrimitiveData(*Mesh, Visible.MeshPaths[Index]);
-                auto RemovePose = [&Visible, Index, &WirePrimitiveData](const FTransform& Transform,
-                    const TOptional<FSFObserverSplineShape>& Spline = {})
-                {
-                    Visible.Parts.RemoveAll([Index, &Transform, &Spline, &WirePrimitiveData](const FSFObserverMeshPose& Part)
-                    {
-                        return Part.MeshIndex == Index && Part.Spline == Spline
-                            && Part.WirePrimitiveData == WirePrimitiveData && IsPoseRepresented(Part, Transform);
-                    });
-                };
-                if (const auto* Instances = Cast<UInstancedStaticMeshComponent>(Mesh))
-                {
-                    for (int32 Instance = 0; Instance < Instances->GetInstanceCount() && !Visible.Parts.IsEmpty(); ++Instance)
-                    {
-                        FTransform Transform;
-                        if (Instances->GetInstanceTransform(Instance, Transform, true)) RemovePose(Transform);
-                    }
-                }
-                else if (const auto* Spline = Cast<USplineMeshComponent>(Mesh))
-                {
-                    RemovePose(Mesh->GetComponentTransform(), TOptional<FSFObserverSplineShape>(CaptureSpline(*Spline)));
-                }
-                else
-                {
-                    RemovePose(Mesh->GetComponentTransform());
-                }
-            }
-        }
-    }
-
-    if (!Visible.Parts.IsEmpty() && !Preview.Visual.IsValid())
+    if (!Snapshot.Parts.IsEmpty() && !Preview.Visual.IsValid())
     {
         int32 Active = 0;
         for (const auto& Entry : Observed) Active += Entry.Value.Visual.IsValid();
         if (Active >= MaxActivePreviews) return;
     }
-    UpdateVisual(Preview, Visible);
+    UpdateVisual(Preview, Snapshot);
+    if (!Snapshot.Parts.IsEmpty()) UpdateNativeRendering(Preview, BuilderPawn, Snapshot);
+}
+
+void USFObserverPreviewSubsystem::UpdateNativeRendering(FObservedPreview& Preview, const APawn* BuilderPawn,
+    const FSFObserverPreviewSnapshot& Snapshot)
+{
+    TSet<TWeakObjectPtr<UStaticMeshComponent>> Replaced;
+    if (IsValid(BuilderPawn) && Preview.Visual.IsValid() && Preview.bAllMeshesResolved
+        && !Snapshot.Parts.IsEmpty())
+    {
+        for (TActorIterator<AFGHologram> It(GetWorld()); It; ++It)
+        {
+            if (It->IsHidden() || It->IsDisabled() || !BelongsToBuilder(*It, BuilderPawn)) continue;
+            const TInlineComponentArray<UStaticMeshComponent*> Meshes(*It);
+            for (UStaticMeshComponent* Mesh : Meshes)
+            {
+                if (!IsVisibleMesh(Mesh) || !Mesh->IsRegistered() || !ReplacesNativeMesh(Snapshot, *Mesh)) continue;
+                Replaced.Add(Mesh);
+                if (!Preview.ReplacedNativeMeshes.Contains(Mesh))
+                    Preview.ReplacedNativeMeshes.Add(Mesh,
+                        {Mesh->bRenderInMainPass != 0, Mesh->bRenderInDepthPass != 0, Mesh->bRenderCustomDepth != 0});
+                // These flags affect only rendering. Actor visibility, collision,
+                // native state and replication remain owned by the build gun.
+                Mesh->SetRenderInMainPass(false);
+                Mesh->SetRenderInDepthPass(false);
+                Mesh->SetRenderCustomDepth(false);
+            }
+        }
+    }
+    for (auto It = Preview.ReplacedNativeMeshes.CreateIterator(); It; ++It)
+    {
+        if (Replaced.Contains(It.Key())) continue;
+        if (auto* Mesh = It.Key().Get())
+        {
+            Mesh->SetRenderInMainPass(It.Value().bMainPass);
+            Mesh->SetRenderInDepthPass(It.Value().bDepthPass);
+            Mesh->SetRenderCustomDepth(It.Value().bCustomDepth);
+        }
+        It.RemoveCurrent();
+    }
 }
 
 UStaticMesh* USFObserverPreviewSubsystem::ResolveMesh(const FString& Path)
@@ -524,6 +580,7 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
     }
     if (Snapshot.Parts.IsEmpty())
     {
+        UpdateNativeRendering(Preview, nullptr, Snapshot);
         if (AActor* Visual = Preview.Visual.Get()) Visual->Destroy();
         Preview.Visual.Reset();
         Preview.Visible = {};
