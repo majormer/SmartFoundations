@@ -41,12 +41,14 @@ bool FSFObserverPreviewSnapshotTest::RunTest(const FString& Parameters)
         Shape.ForwardAxis = 1;
         Shape.bSmoothInterpolation = true;
     }
-    const auto Fragments = Source.Split();
-    if (!TestTrue(TEXT("A three-Refinery span count requires multiple bounded messages"), Fragments.Num() > 1))
+    auto RefineryFrame = Source;
+    RefineryFrame.Parts.SetNum(3 * 26);
+    if (!TestTrue(TEXT("Three Refinery copies fit into bounded fragments"), RefineryFrame.Split().Num() > 1))
     {
         return false;
     }
 
+    const auto Fragments = Source.Split();
     TArray<FSFObserverPreviewSnapshot> Decoded;
     for (auto Fragment : Fragments)
     {

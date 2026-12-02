@@ -51,10 +51,12 @@ struct FSFObserverPreviewSnapshot
 {
     GENERATED_BODY()
 
-    static constexpr int32 MaxParts = 64;
+    // One Refinery Extend copy can use 26 parts. Fit three complete copies and
+    // keep the existing limits on parts and curves per message.
+    static constexpr int32 MaxParts = 96;
     static constexpr int32 MaxPartsPerFragment = 32;
     static constexpr int32 MaxSplinePartsPerFragment = 8;
-    static constexpr int32 MaxFragments = MaxParts / MaxSplinePartsPerFragment;
+    static constexpr int32 MaxFragments = (MaxParts + MaxSplinePartsPerFragment - 1) / MaxSplinePartsPerFragment;
     static constexpr int32 MaxMeshes = 16;
     static constexpr int32 MaxMeshPathLength = 160;
     static constexpr int32 MaxTotalMeshPathBytes = 1536;
