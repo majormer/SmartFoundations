@@ -10,9 +10,12 @@
 #include "Features/Extend/SFExtendTypes.h"      // FSFExtendTopology ([EXTEND-MP] topology RCO)
 #include "Features/Extend/SFExtendCommitSpec.h" // FSFExtendCommitSpec ([EXTEND-MP] commit staging)
 #include "Features/Walk/SFWalkCommitSpec.h"      // FSFWalkCommitSpec (Smart Walking #356 Slice 3 commit staging)
+#include "Features/ObserverPreview/SFObserverPreviewSnapshot.h"
 #include "Features/Upgrade/SFUpgradeExecutionService.h"
 #include "Features/Upgrade/SFUpgradeTraversalService.h" // [UPGRADE-MP] FSFTraversalConfig/Result
 #include "SFRCO.generated.h"
+
+class APawn;
 
 /**
  * Smart! Remote Call Object
@@ -34,6 +37,11 @@ public:
     void Server_ConstructExtendNative(FNetConstructionID Id, FConstructHologramMessage Data, FSFExtendCommitSpec Intent);
     UFUNCTION(Client, Reliable)
     void Client_RejectExtendNative(FNetConstructionID Id, FGuid RequestId);
+
+    UFUNCTION(Server, Unreliable)
+    void Server_SubmitObserverPreview(const FSFObserverPreviewSnapshot& Snapshot);
+    UFUNCTION(Client, Reliable)
+    void Client_ReceiveObserverPreview(int32 BuilderPreviewId, APawn* BuilderPawn, const FSFObserverPreviewSnapshot& Snapshot);
 
 	//~ Begin UFGRemoteCallObject Interface
 	virtual bool ShouldRegisterRemoteCallObject(const class AFGGameMode* GameMode) const override;

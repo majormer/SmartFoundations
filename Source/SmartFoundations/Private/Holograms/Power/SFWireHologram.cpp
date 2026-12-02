@@ -328,7 +328,7 @@ void ASFWireHologram::ConfigureActor(AFGBuildable* inBuildable) const
 void ASFWireHologram::CreateWireMeshWithCatenary(const FVector& StartPos, const FVector& EndPos)
 {
 	// Load the power line static mesh
-	UStaticMesh* WireMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/PowerLine/Mesh/PowerLine_static.PowerLine_static"));
+	UStaticMesh* WireMesh = LoadObject<UStaticMesh>(nullptr, SFAssetPaths::PowerLinePreviewMesh);
 	if (!WireMesh)
 	{
 		UE_LOG(LogSmartHologram, Verbose, TEXT("⚡ Failed to load SM_PowerLine mesh"));

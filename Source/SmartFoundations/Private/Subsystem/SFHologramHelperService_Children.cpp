@@ -74,17 +74,15 @@ void FSFHologramHelperService::QueueChildForDestroy(AFGHologram* Child)
 	SpawnedChildren.Remove(Child);
 	ScalingChildIntendedTransforms.Remove(Child);
 
-	// CRITICAL: Remove from parent's mChildren array IMMEDIATELY (not deferred)
-	// This prevents desync between HologramHelper and parent's array
-	// Build Gun iterates parent's array → must stay in sync with our tracking
+	// Detach from both native child registries before another preview can reuse the name.
 	if (AFGHologram* Parent = Child->GetParentHologram())
 	{
-		if (FArrayProperty* ChildrenProp = FindFProperty<FArrayProperty>(AFGHologram::StaticClass(), TEXT("mChildren")))
+		Parent->mChildren.Remove(Child);
+		for (auto It = Parent->mChildrenNameLookupMap.CreateIterator(); It; ++It)
 		{
-			TArray<AFGHologram*>* ChildrenArray = ChildrenProp->ContainerPtrToValuePtr<TArray<AFGHologram*>>(Parent);
-			if (ChildrenArray)
+			if (It.Value() == Child)
 			{
-				ChildrenArray->Remove(Child);
+				It.RemoveCurrent();
 			}
 		}
 	}

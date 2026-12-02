@@ -15,6 +15,7 @@
 #include "SFSpecConstructionOwnership.h"
 #include "Core/Construction/SFReplacementGroupTransfer.h"
 #include "Features/Upgrade/SFUpgradeExecutionService.h"
+#include "Features/Extend/SFExtendHologramService.h"
 #include "Features/Dismantle/Net/SFBlueprintGroupReplication.h"
 #include "Hologram/FGHologram.h"
 #include "Hologram/FGConveyorBeltHologram.h"
@@ -104,6 +105,11 @@
 #include "EngineUtils.h"                              // [#365-MP] TActorIterator over designers
 #include "FGRainOcclusionActor.h"               // #514: box/mesh rain-removal lifecycle guards
 #include "Components/InstancedStaticMeshComponent.h" // #514: authoritative owner instance count
+
+namespace SFJunctionGridGuides
+{
+    void Refresh(AFGHologram* Root);
+}
 
 // [MP-SPEC] The blueprint proxy for the spec-construct currently executing on the server.
 // Set by the Construct hook around scope() (construction is synchronous + single-threaded);
@@ -396,6 +402,18 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 			SFSignSupportMode::BeforeNativePlacement(self);
 			scope(self, Hit);
 			SFSignSupportMode::AfterNativePlacement(self);
+			SFJunctionGridGuides::Refresh(self);
+			if (!self->GetParentHologram() && self->GetNetMode() != NM_DedicatedServer)
+			{
+				if (const USFSubsystem* Smart = USFSubsystem::Get(self))
+				{
+					const USFExtendService* Extend = Smart->GetExtendService();
+					if (Extend && Extend->IsCurrentExtendHologram(self))
+					{
+						if (auto* Holograms = Extend->GetHologramService()) Holograms->RefreshChildAlignmentGuides(self);
+					}
+				}
+			}
 		});
 
 	// Resolve the staged spec for a constructing/costing hologram (server side).

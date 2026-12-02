@@ -19,6 +19,12 @@ Thank you for your interest in contributing to Smart! Contributions are welcome 
 4. **Test your changes** locally using Alpakit before submitting.
 5. **Keep pull requests focused.** One change per PR makes review faster and merge conflicts smaller.
 
+### World-grid alignment checks
+
+For changes to placement, guides, previews, connections, or copies of building settings, repeat the same layout at world yaws of 0°, 90°, 180°, and 270°. Add two separate comparisons. Translate the layout by a measured offset that the native snap grid cannot absorb, then rotate the layout by a supported non-cardinal angle. Use the same surface, settings, and relative positions for each comparison.
+
+Record the actual position and yaw after snapping. If the game snaps a test back onto the world grid, record that outcome and use a supported offset fixture for the off-grid check. Start with a known-good control and change one input at a time. For multiplayer previews, capture the builder and observer at the same stage, including cancellation and placement. For placed objects, verify positions, connections or copied settings as applicable, and the material charge.
+
 ## Contribution License Agreement
 
 By submitting a contribution to this repository (pull request, patch, documentation update, translation, or any other material), you agree that:
@@ -49,6 +55,12 @@ Use the [GitHub Issues tracker](https://github.com/majormer/SmartFoundations/iss
 - Steps to reproduce
 - Whether it occurs in a new save or an existing save
 - Log excerpts from `FactoryGame/Saved/Logs/FactoryGame.log` if applicable
+
+### When we need more information
+
+If we cannot reproduce a bug, we post what we tested, ask for the specific evidence needed to continue, and mark the issue `awaiting-repro`. The notice starts a 14-day response window. A reply from the reporter or new information that helps reproduce the bug pauses closure while we review it.
+
+After 14 days without a response or new evidence, we close the issue as unable to reproduce. If the bug recurs, add the requested details to the closed issue and we can reopen it.
 
 ## Security and Crash Reports
 

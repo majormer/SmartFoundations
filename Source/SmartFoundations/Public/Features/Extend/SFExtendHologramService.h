@@ -77,6 +77,7 @@ public:
     /** Refresh child hologram positions (called every frame during EXTEND) */
     UFUNCTION(BlueprintCallable, Category = "Smart|Extend|Hologram")
     void RefreshChildPositions();
+    void RefreshChildAlignmentGuides(AFGHologram* Parent);
 
     // ==================== Hologram Swapping ====================
 

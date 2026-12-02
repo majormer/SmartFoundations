@@ -19,6 +19,9 @@ namespace SFAssetPaths
 	inline constexpr const TCHAR* PowerLineBuildClass =
 		TEXT("/Game/FactoryGame/Buildable/Factory/PowerLine/Build_PowerLine.Build_PowerLine_C");
 
+	inline constexpr const TCHAR* PowerLinePreviewMesh =
+		TEXT("/Game/FactoryGame/Buildable/Factory/PowerLine/Mesh/PowerLine_static.PowerLine_static");
+
 	/**
 	 * Building recipe classes indexed by tier (Mk.N at index N-1). Used by Smart Upgrade to
 	 * compute net upgrade cost (target recipe ingredients minus source recipe refund). These

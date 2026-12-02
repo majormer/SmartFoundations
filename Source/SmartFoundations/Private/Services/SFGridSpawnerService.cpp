@@ -7,7 +7,9 @@
 #include "Subsystem/SFPositionCalculator.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Features/AutoConnect/SFAutoConnectOrchestrator.h"
+#include "Features/PipeAutoConnect/SFPipeConnectorFinder.h"
 #include "Holograms/Adapters/ISFHologramAdapter.h"
+#include "Buildables/FGBuildable.h"
 #include "Hologram/FGWaterPumpHologram.h"
 #include "Hologram/FGBuildableHologram.h"
 #include "Hologram/FGBlueprintHologram.h"  // [#168] blueprint clone content-convention correction
@@ -27,10 +29,46 @@
 #include "FGPlayerController.h"
 #include "FGCharacterPlayer.h"
 #include "FGInventoryComponent.h"
+#include "FGPipeConnectionComponent.h"
 #include "Features/Arrows/SFArrowModule_StaticMesh.h"
 
 namespace
 {
+    void GatherJunctionGridGuidelines(AFGBuildableHologram& Junction, TArray<FFGHologramGuidelineData>& OutGuides)
+    {
+        constexpr float AlignmentToleranceCm = 1.0f;
+        constexpr float SearchRadiusCm = 1200.0f;
+        const FVector CellLocation = Junction.GetActorLocation();
+        const auto CellPorts = Junction.GetRelevantPipeConnectionsForGuidelines();
+        TArray<AFGBuildable*> Nearby;
+        FSFPipeConnectorFinder::FindNearbyPipeBuildings(&Junction, SearchRadiusCm, Nearby);
+        for (AFGBuildable* Anchor : Nearby)
+        {
+            if (!Junction.ShouldActorBeConsideredForGuidelines(Anchor))
+            {
+                continue;
+            }
+
+            TArray<UFGPipeConnectionComponent*> AnchorPorts;
+            FSFPipeConnectorFinder::GetPipeConnectors(Anchor, AnchorPorts);
+            const TArray<AActor*> Excluded = {&Junction, Anchor};
+            for (UFGPipeConnectionComponent* AnchorPort : AnchorPorts)
+            {
+                for (UFGPipeConnectionComponent* CellPort : CellPorts)
+                {
+                    if (CellPort && Junction.AreConnectionsAlignedForGuidelines(CellPort, AnchorPort,
+                            FVector::ZeroVector, AlignmentToleranceCm, 10.0f)
+                        && Junction.IsClearPathForGuidelines(CellPort->GetComponentLocation(),
+                            AnchorPort->GetComponentLocation(), Excluded))
+                    {
+                        OutGuides.Emplace(AnchorPort, CellPort, AnchorPort->GetComponentTransform(),
+                            CellPort->GetComponentLocation() - CellLocation, EGuideLineType::GLT_Pipe);
+                    }
+                }
+            }
+        }
+    }
+
     bool SuppressExtendOwnedGridOperation(USFSubsystem* Subsystem, const TCHAR* Context, bool bWarnOnSuppressedRegen)
     {
         if (!Subsystem || !Subsystem->ShouldSuppressNormalGridChildren())
@@ -64,6 +102,52 @@ namespace
 void USFGridSpawnerService::Initialize(USFSubsystem* InSubsystem)
 {
     Subsystem = InSubsystem;
+}
+
+namespace SFJunctionGridGuides
+{
+void Refresh(AFGHologram* Root)
+{
+    if (!IsValid(Root) || Root->GetParentHologram() || Root->GetNetMode() == NM_DedicatedServer
+        || !USFAutoConnectService::IsPipelineJunctionHologram(Root))
+    {
+        return;
+    }
+
+    const USFSubsystem* Smart = USFSubsystem::Get(Root->GetWorld());
+    const FSFHologramHelperService* Helper = Smart && Smart->GetActiveHologram() == Root
+        ? Smart->GetHologramHelper() : nullptr;
+    const auto* ParentBuildable = Cast<AFGBuildableHologram>(Root);
+    if (!Helper || !ParentBuildable)
+    {
+        return;
+    }
+
+    for (const TWeakObjectPtr<AFGHologram>& Entry : Helper->GetSpawnedChildren())
+    {
+        auto* Junction = Cast<AFGBuildableHologram>(Entry.Get());
+        if (!Junction || Junction->GetParentHologram() != Root || Junction->GetBuildClass() != Root->GetBuildClass())
+        {
+            continue;
+        }
+
+        TArray<FFGHologramGuidelineData> Guides;
+        if (!Root->IsHidden() && !ParentBuildable->GetHideGuidelineVisuals()
+            && !Junction->GetHideGuidelineVisuals() && !Junction->IsHidden())
+        {
+            constexpr float AlignedConnectionToleranceCm = 1.0f;
+            Junction->GatherNearbyGuidelines(Junction->GetActorLocation(), Guides, AlignedConnectionToleranceCm);
+            if (Guides.IsEmpty() && !Junction->GetActorEnableCollision())
+            {
+                GatherJunctionGridGuidelines(*Junction, Guides);
+            }
+        }
+
+        // Native placement refreshes the child previews and may clear their guide meshes.
+        // Update our positioned cells after that refresh, without snapping them away from the grid.
+        Junction->UpdateGuidelineVisuals(Guides);
+    }
+}
 }
 
 void USFGridSpawnerService::RegenerateChildHologramGrid()

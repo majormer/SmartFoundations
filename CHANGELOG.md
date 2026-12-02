@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **Audience note:** This changelog is read by players, not developers. Entries should describe what players experience — what was broken, what it felt like, and what's better now. Class names, internal APIs, and implementation details belong in code comments or design docs, not here. Unless an entry says otherwise, changes apply to both single-player and multiplayer.
 
+## [35.1.7] - 2026-12-02
+
+### Added
+
+- **Nearby construction previews in multiplayer** - Stand near another player to see the Smart! layout they are preparing, including scaled grids, Extend copies, Walking routes, restored modules, and supported Blueprint and Auto-Connect connections. The shared preview clears when they cancel or build. (Issue #634, reported by Saint)
+
+### Fixed
+
+- **Resizing Blueprints with vehicle paths** - Fixed a crash when using X and the mouse wheel to resize a spaced row of Blueprints with vehicle paths and Blueprint Auto-Connect enabled. (Issue #635, reported by @ChaserOne)
+- **Nudging locked conveyor lift grids** - A valid lift grid on rotated foundations stays placeable after a nudge and builds at the previewed positions. (Issue #614, reported by @Beans42)
+- **Scaling spaced lifts near belts** - A nearby belt no longer prevents a spaced lift row from finding its foundation when the game allows the placement. (Issue #646, reported by @Beans42)
+- **Fine nudges for conveyor lift floor holes** - Dedicated servers now accept small sideways nudges for lift floor holes on the same level, including 20 cm offsets on rotated foundations. (Issue #647, reported by @Shuvi-lab-admin)
+- **Sampling Water Extractors** - A sampled Water Extractor keeps its swatch and clock setting when you leave Extend and place it normally. (Issue #641, reported by Marra)
+- **Alignment guides for pipes and conveyors** - Scaled pipeline junctions show guides to nearby aligned pipe connections, even when the junctions are widely spaced. Extending mergers and belts also shows guides when they line up with nearby conveyor connections. (Issue #638, reported by Marra)
+- **Restoring a module after canceling Extend** - A saved module loads with its attachments after you cancel an Extend preview. (Issue #634)
+
 ## [35.1.6] - 2026-11-29
 
 ### Changed

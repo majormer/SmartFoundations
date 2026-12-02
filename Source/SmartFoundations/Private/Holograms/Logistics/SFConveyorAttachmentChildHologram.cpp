@@ -6,6 +6,8 @@
 #include "Data/SFHologramData.h"
 #include "Features/Extend/SFExtendService.h"
 #include "Subsystem/SFSubsystem.h"
+#include "Features/Extend/SFExtendConveyorGuides.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "FGConstructDisqualifier.h"
 #include "Logging/LogMacros.h"
 #include "FGFactoryConnectionComponent.h"
@@ -37,6 +39,51 @@ void ASFConveyorAttachmentChildHologram::SetHologramLocationAndRotation(const FH
     // #497 drift-proof no-op: the clone topology owns the transform. Vanilla parent propagation calls
     // this on every mChildren entry per frame and would reposition the distributor toward the parent
     // hit result — the reason the extend service historically re-applied positions every frame.
+}
+
+void ASFConveyorAttachmentChildHologram::RefreshAlignmentGuides(const AFGBuildableHologram& Parent)
+{
+    const bool bShowGuides = !IsHidden() && !Parent.IsHidden()
+        && !GetHideGuidelineVisuals() && !Parent.GetHideGuidelineVisuals();
+    if (!bShowGuides)
+    {
+        if (bAlignmentGuideRefreshActive)
+        {
+            ClearGuidelineVisuals();
+            AlignmentGuides.Reset();
+            bAlignmentGuideRefreshActive = false;
+        }
+        return;
+    }
+
+    constexpr double GuideRefreshIntervalSeconds = 0.125;
+    const double Now = FPlatformTime::Seconds();
+    const FTransform Transform = GetActorTransform();
+    if (!bAlignmentGuideRefreshActive || Now >= NextAlignmentGuideRefresh
+        || !AlignmentGuideTransform.Equals(Transform, 0.01))
+    {
+        // Extend owns the transform. Draw at that position without snapping the clone.
+        constexpr float AlignmentToleranceCm = 1.0f;
+        AlignmentGuides.Reset();
+        GatherNearbyGuidelines(Transform.GetLocation(), AlignmentGuides, AlignmentToleranceCm);
+        if (AlignmentGuides.IsEmpty() && !GetActorEnableCollision())
+        {
+            const auto Ports = GetRelevantFactoryConnectionsForGuidelines();
+            SFExtendConveyorGuides::GatherAt(*this, Transform.GetLocation(), Ports, AlignmentToleranceCm, AlignmentGuides);
+        }
+        UpdateGuidelineVisuals(AlignmentGuides);
+        AlignmentGuideTransform = Transform;
+        NextAlignmentGuideRefresh = Now + GuideRefreshIntervalSeconds;
+        bAlignmentGuideRefreshActive = true;
+        return;
+    }
+
+    // Native placement can clear a child's guide meshes between nearby-port queries.
+    if (!AlignmentGuides.IsEmpty() && (!mInstancedGuidelineMeshComponent
+        || mInstancedGuidelineMeshComponent->GetInstanceCount() == 0 || !mInstancedGuidelineMeshComponent->IsVisible()))
+    {
+        UpdateGuidelineVisuals(AlignmentGuides);
+    }
 }
 
 void ASFConveyorAttachmentChildHologram::CheckValidPlacement()

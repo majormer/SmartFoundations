@@ -229,6 +229,27 @@ void USFWalkService::ExitWalk(bool bCommit)
     UE_LOG(LogSmartWalk, Verbose, TEXT("<<< ExitWalk EXIT: preview torn down"));
 }
 
+bool USFWalkService::VisitPreviewHolograms(TFunctionRef<bool(AFGHologram*)> Visit) const
+{
+    if (!bActive) return true;
+
+    const auto VisitHolograms = [&Visit](const TArray<TWeakObjectPtr<AFGHologram>>& Holograms)
+    {
+        for (const auto& Weak : Holograms)
+        {
+            if (AFGHologram* Hologram = Weak.Get(); Hologram && !Visit(Hologram)) return false;
+        }
+        return true;
+    };
+
+    if (!VisitHolograms(OriginHolograms)) return false;
+    for (const FSFWalkSegment& Segment : Segments)
+    {
+        if (!VisitHolograms(Segment.Holograms) || !VisitHolograms(Segment.Spans)) return false;
+    }
+    return true;
+}
+
 FSFWalkCommitSpec USFWalkService::BuildCommitSpec() const
 {
     FSFWalkCommitSpec Spec;

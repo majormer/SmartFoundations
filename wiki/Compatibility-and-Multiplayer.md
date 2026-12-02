@@ -4,7 +4,7 @@ Smart! is designed to be save-friendly. It places normal Satisfactory buildings 
 
 ## Supported Game Version
 
-Smart! 35.1.0 targets **Satisfactory 1.2.4 / CL 502094 or newer** and **SML 3.12.x**. Update the game and mod loader before installing. Older game builds are unsupported.
+Smart! 35.1.7 targets **Satisfactory 1.2.5.1 / CL 520140 or newer** and **SML 3.12.1**. Update the game and mod loader before installing. Older game builds are unsupported.
 
 Smart Camera 2.0 and Smart! 35.1 must be updated as a compatible pair when both are installed. Camera also works alone; Smart's building tools do not require Camera. Camera preferences and HUD appearance belong to each local player, not everyone on the server.
 
@@ -35,6 +35,8 @@ Multiplayer is newer than single-player, so if something behaves differently in 
 
 Each player's session assistance toggle affects only their own building tools. Remote Extend/Restore keeps the listen-server host's preview and settings separate from the client's operation.
 
+[Nearby Construction Previews](Nearby-Construction-Previews) let you see a teammate's Smart! layout before they build it.
+
 ## Known Reports Still Under Investigation
 
 - Intermittent rain/dismantle crashes ([#514](https://github.com/majormer/SmartFoundations/issues/514)); protection is improved, but the underlying cause is unresolved.
@@ -48,4 +50,4 @@ Supported native placements retain Designer ownership so they are captured when 
 
 ---
 
-_Last updated: 2026-11-02 · Smart! v35.1.0 / Smart Camera v2.0.0_
+_Last updated: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_

@@ -215,6 +215,15 @@ bool USFExtendService::RunNativePostBuildWiring(const TSharedPtr<FSFExtendWiring
     return true; // invoked, not verified or settled
 }
 
+bool USFExtendService::IsPostBuildWiringInProgress() const
+{
+    return bNativeWiringCaptureActive || ExecutingNativeWiringInvocation.IsValid()
+        || bRestoredScaledWiringDeferred || bRestoredScaledWiringRetryScheduled
+        || !JsonBuiltActors.IsEmpty() || !BuiltChainElements.IsEmpty()
+        || !BuiltConveyorsByChain.IsEmpty() || !BuiltDistributorsByChain.IsEmpty()
+        || !BuiltJunctionsByChain.IsEmpty() || !BuiltPipesByChain.IsEmpty();
+}
+
 bool USFExtendService::IsExecutingCapturedWiring() const
 {
     return ExecutingNativeWiringInvocation && ExecutingNativeWiringInvocation->Plan;

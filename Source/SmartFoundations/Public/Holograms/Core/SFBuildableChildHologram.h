@@ -45,6 +45,7 @@ public:
 
 	/** Block parent from repositioning this child — Smart! handles positioning via SetActorLocation */
 	virtual void SetHologramLocationAndRotation(const FHitResult& hitResult) override;
+	virtual bool ShouldActorBeConsideredForGuidelines(AActor* Actor) const override;
 
 	/** Delegate to vanilla buildable construction using mBuildClass */
 	virtual AActor* Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID) override;

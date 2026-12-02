@@ -10,5 +10,6 @@ public:
     static bool Validate(AFGHologram* Root, AFGHologram* Child,
         const FTransform& Pose, float ExpectedThickness, FString& Reason);
 private:
-    static bool ReplayLiftHoleNudge(AFGPassthroughHologram* Native, const FTransform& Pose, FString& Detail);
+    static bool ReplayLiftHoleNudge(AFGPassthroughHologram* Native, const FTransform& Pose,
+        bool bAllowFineLateralNudge, FString& Detail);
 };

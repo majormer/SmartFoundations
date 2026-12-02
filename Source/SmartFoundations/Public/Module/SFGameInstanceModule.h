@@ -160,4 +160,6 @@ public:
 	 * USFGameInstanceModule friend access to UFGBuildGunStateBuild::mSampledClipboardSettings.
 	 */
 	static void SetBuildStateClipboardRecipe(class AFGCharacterPlayer* Player, TSubclassOf<class UFGRecipe> Recipe);
+	/** Recreate a preview for the same recipe without dropping the current native sample. */
+	static void RecreateSampledBuildHologram(class UFGBuildGunStateBuild& BuildState, TSubclassOf<class UFGRecipe> Recipe);
 };

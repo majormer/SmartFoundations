@@ -37,7 +37,9 @@
 #include "FGCharacterPlayer.h"                // [#368] AFGCharacterPlayer::GetBuildGun
 #include "Buildables/FGBuildableManufacturer.h" // [#368] UFGManufacturerClipboardSettings
 #include "FGGameUserSettings.h" // [#484] FG.SampleCopySettings fallback gate on remote clients
+#include "FGFactoryClipboard.h"
 #include "FGRecipe.h"                         // [#368] UFGRecipe
+#include "UObject/StrongObjectPtr.h"
 #include "Core/Net/SFNetworkHelper.h"     // FSFNetworkHelper::IsClient
 #include "Engine/Engine.h"                     // GEngine on-screen message
 
@@ -319,6 +321,40 @@ void USFGameInstanceModule::RegisterBuildGunUnequipHook()
 		});
 
 	UE_LOG(LogSmartFoundations, Verbose, TEXT("[#392] AFGBuildGun::UnEquip hook registered (holster recipe + clipboard clear)"));
+}
+
+void USFGameInstanceModule::RecreateSampledBuildHologram(UFGBuildGunStateBuild& BuildState, TSubclassOf<UFGRecipe> Recipe)
+{
+	if (!Recipe || BuildState.GetActiveRecipe() != Recipe)
+	{
+		return;
+	}
+
+	// Clearing the recipe normally clears the native clipboard and sampled swatch. The
+	// Water Extractor is switching preview implementations within the same build session.
+	const TStrongObjectPtr<UFGFactoryClipboardSettings> Clipboard(BuildState.mSampledClipboardSettings.Get());
+	const bool bSampledCustomization = BuildState.mHasSampledCustomizationData;
+	const FFactoryCustomizationData Customization = BuildState.mSampledCustomizationData;
+	const auto RestoreSample = [&]()
+	{
+		BuildState.mSampledClipboardSettings = Clipboard.Get();
+		BuildState.mHasSampledCustomizationData = bSampledCustomization;
+		if (bSampledCustomization)
+		{
+			BuildState.mSampledCustomizationData = Customization;
+		}
+	};
+	BuildState.SetActiveRecipe(nullptr);
+	RestoreSample();
+	BuildState.SetActiveRecipe(Recipe);
+	RestoreSample();
+	if (bSampledCustomization)
+	{
+		if (auto* Hologram = Cast<AFGBuildableHologram>(BuildState.GetHologram()))
+		{
+			Hologram->SetCustomizationData(Customization);
+		}
+	}
 }
 
 static USFRecipeManagementService* SF_GetLocalRecipeService(UFGBuildGunStateBuild* BuildState)
