@@ -32,6 +32,7 @@ namespace
     constexpr double RevisionRetention = 10.0;
     constexpr double ObservationRange = 6000.0;
     constexpr double BuildRange = 8000.0;
+    constexpr double NativePositionTolerance = 10.0;
     constexpr int32 MaxActivePreviews = 16;
     constexpr int32 MaxScannedHolograms = 128;
     UFGBuildGunStateBuild* GetBuildState(const AFGPlayerController* Controller)
@@ -233,10 +234,9 @@ namespace
         // Native Blueprint and track ghosts can use independently quantized
         // anchors and rotations. Compare within that small error on this builder's
         // own holograms, then render the exact Smart pose in their place.
-        constexpr double PositionTolerance = 10.0;
         constexpr double AngleTolerance = 1.5;
         if (Part.Spline.IsSet() != Spline.IsSet()
-            || !Part.Location.Equals(Transform.GetLocation(), PositionTolerance)
+            || !Part.Location.Equals(Transform.GetLocation(), NativePositionTolerance)
             || !Part.Rotation.Equals(Transform.Rotator(), AngleTolerance)
             || !(Part.ScaleHundredths * 0.01).Equals(Transform.GetScale3D(), 0.01))
         {
@@ -248,15 +248,33 @@ namespace
         const FTransform SmartTransform(Part.Rotation, Part.Location, Part.ScaleHundredths * 0.01);
         return NativeShape.ForwardAxis == SmartShape.ForwardAxis
             && SmartTransform.TransformPosition(FVector(SmartShape.Start))
-                .Equals(Transform.TransformPosition(FVector(NativeShape.Start)), PositionTolerance)
+                .Equals(Transform.TransformPosition(FVector(NativeShape.Start)), NativePositionTolerance)
             && SmartTransform.TransformPosition(FVector(SmartShape.End))
-                .Equals(Transform.TransformPosition(FVector(NativeShape.End)), PositionTolerance);
+                .Equals(Transform.TransformPosition(FVector(NativeShape.End)), NativePositionTolerance);
     }
 
     bool ReplacesNativeMesh(const FSFObserverPreviewSnapshot& Snapshot, const UStaticMeshComponent& Mesh)
     {
-        const int32 Index = Snapshot.MeshPaths.Find(Mesh.GetStaticMesh()->GetPathName());
-        if (Index == INDEX_NONE) return false;
+        const FString MeshPath = Mesh.GetStaticMesh()->GetPathName();
+        const int32 Index = Snapshot.MeshPaths.Find(MeshPath);
+        if (Index == INDEX_NONE)
+        {
+            // A remote Vehicle Path starts with a short native marker. Its local
+            // builder replaces that marker with splines anchored to the hologram.
+            static constexpr const TCHAR* VehicleMarker =
+                TEXT("/Game/FactoryGame/Buildable/Vehicle/VehiclePath/Meshes/SM_VehicleVisualization_Universal_Holo.SM_VehicleVisualization_Universal_Holo");
+            static constexpr const TCHAR* VehicleSpan =
+                TEXT("/Game/FactoryGame/Buildable/Vehicle/VehiclePath/Meshes/SM_VehicleVisualization_Universal.SM_VehicleVisualization_Universal");
+            if (MeshPath != VehicleMarker || !Mesh.GetOwner()) return false;
+            const int32 SpanIndex = Snapshot.MeshPaths.Find(VehicleSpan);
+            if (SpanIndex == INDEX_NONE) return false;
+            const FVector Anchor = Mesh.GetOwner()->GetActorLocation();
+            return Snapshot.Parts.ContainsByPredicate([SpanIndex, &Anchor](const FSFObserverMeshPose& Part)
+            {
+                return Part.MeshIndex == SpanIndex && Part.Spline.IsSet()
+                    && Part.Location.Equals(Anchor, NativePositionTolerance);
+            });
+        }
         TOptional<FSFObserverSplineShape> Spline;
         if (const auto* NativeSpline = Cast<USplineMeshComponent>(&Mesh))
             Spline = CaptureSpline(*NativeSpline);
