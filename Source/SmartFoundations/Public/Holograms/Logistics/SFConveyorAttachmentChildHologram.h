@@ -28,6 +28,8 @@ public:
     // from repositioning this child every frame (same contract as the other *ChildHologram classes).
     virtual void SetHologramLocationAndRotation(const FHitResult& hitResult) override;
 
+    void RefreshAlignmentGuides(const AFGBuildableHologram& Parent);
+
     // Override Construct to register built distributor for EXTEND wiring
     virtual AActor* Construct(TArray<AActor*>& out_children, FNetConstructionID constructionID) override;
     void SetCapturedDistributorSettings(const FSFCapturedDistributorSettings& Values);
@@ -41,6 +43,13 @@ protected:
     FSFCapturedDistributorSettings CapturedDistributorSettings;
     // Check if we should skip validation based on data structure
     bool ShouldSkipValidation() const;
+
+private:
+    UPROPERTY(Transient)
+    TArray<FFGHologramGuidelineData> AlignmentGuides;
+    FTransform AlignmentGuideTransform;
+    double NextAlignmentGuideRefresh = 0.0;
+    bool bAlignmentGuideRefreshActive = false;
 
 public:
 	/** [#497] Block vanilla's locked-parent nudge cascade — it bypasses SetHologramLocationAndRotation

@@ -15,6 +15,7 @@
 #include "SFSpecConstructionOwnership.h"
 #include "Core/Construction/SFReplacementGroupTransfer.h"
 #include "Features/Upgrade/SFUpgradeExecutionService.h"
+#include "Features/Extend/SFExtendHologramService.h"
 #include "Features/Dismantle/Net/SFBlueprintGroupReplication.h"
 #include "Hologram/FGHologram.h"
 #include "Hologram/FGConveyorBeltHologram.h"
@@ -402,6 +403,17 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 			scope(self, Hit);
 			SFSignSupportMode::AfterNativePlacement(self);
 			SFJunctionGridGuides::Refresh(self);
+			if (!self->GetParentHologram() && self->GetNetMode() != NM_DedicatedServer)
+			{
+				if (const USFSubsystem* Smart = USFSubsystem::Get(self))
+				{
+					const USFExtendService* Extend = Smart->GetExtendService();
+					if (Extend && Extend->IsCurrentExtendHologram(self))
+					{
+						if (auto* Holograms = Extend->GetHologramService()) Holograms->RefreshAttachmentGuides(self);
+					}
+				}
+			}
 		});
 
 	// Resolve the staged spec for a constructing/costing hologram (server side).

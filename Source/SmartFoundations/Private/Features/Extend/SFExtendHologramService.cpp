@@ -6,6 +6,7 @@
 #include "Features/Extend/SFExtendCloneTopology.h"
 #include "SmartFoundations.h"  // For LogSmartExtend
 #include "Holograms/Core/SFFactoryHologram.h"
+#include "Holograms/Logistics/SFConveyorAttachmentChildHologram.h"
 #include "Holograms/Logistics/SFConveyorBeltHologram.h"
 #include "Holograms/Logistics/SFConveyorLiftHologram.h"
 #include "Holograms/Logistics/SFPipelineHologram.h"
@@ -244,6 +245,24 @@ void USFExtendHologramService::RefreshChildPositions()
             IntendedPos ? *IntendedPos : Child->GetActorLocation(),
             IntendedRot ? *IntendedRot : Child->GetActorRotation());
         Child->SetActorHiddenInGame(false);
+    }
+    RefreshAttachmentGuides(CurrentParentHologram.Get());
+}
+
+void USFExtendHologramService::RefreshAttachmentGuides(AFGHologram* Parent)
+{
+    const auto* Placement = Cast<AFGBuildableHologram>(Parent);
+    if (!Placement || Parent != CurrentParentHologram.Get() || Parent->GetNetMode() == NM_DedicatedServer)
+    {
+        return;
+    }
+
+    for (AFGHologram* Child : TrackedChildren)
+    {
+        if (auto* Attachment = Cast<ASFConveyorAttachmentChildHologram>(Child); IsValid(Attachment))
+        {
+            Attachment->RefreshAlignmentGuides(*Placement);
+        }
     }
 }
 
