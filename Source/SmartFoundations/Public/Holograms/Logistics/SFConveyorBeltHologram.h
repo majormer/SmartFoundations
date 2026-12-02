@@ -20,6 +20,9 @@ class SMARTFOUNDATIONS_API ASFConveyorBeltHologram : public AFGConveyorBeltHolog
 public:
     /** Blueprint native construction can retire duplicate ports before child Construct. */
     void CaptureConstructionPeers(const FNetConstructionID& Id);
+
+    /** Update display-only guides using the two authored Extend spline endpoints. */
+    void RefreshAlignmentGuides(const AFGBuildableHologram& Parent);
     // Constructor ensures ticking is enabled for runtime position corrections
     ASFConveyorBeltHologram();
 
@@ -204,6 +207,17 @@ protected:
 	virtual void ConfigureComponents(class AFGBuildable* inBuildable) const override;
 	
 private:
+    // These unregistered ports are for guide calculations and rendering only.
+    // They are not the native snapped connectors or actor-owned components.
+    UPROPERTY(Transient)
+    TObjectPtr<UFGFactoryConnectionComponent> AlignmentGuideEndpoints[2];
+
+    UPROPERTY(Transient)
+    TArray<FFGHologramGuidelineData> AlignmentGuides;
+
+    FTransform AlignmentGuidePoses[2];
+    double NextAlignmentGuideRefresh = 0.0;
+    bool bAlignmentGuidesActive = false;
 	// Timer handle for continuous position correction (nuclear option)
 	FTimerHandle ContinuousPositionCorrectionTimer;
 	

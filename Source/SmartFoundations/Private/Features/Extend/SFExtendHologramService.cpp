@@ -246,10 +246,10 @@ void USFExtendHologramService::RefreshChildPositions()
             IntendedRot ? *IntendedRot : Child->GetActorRotation());
         Child->SetActorHiddenInGame(false);
     }
-    RefreshAttachmentGuides(CurrentParentHologram.Get());
+    RefreshChildAlignmentGuides(CurrentParentHologram.Get());
 }
 
-void USFExtendHologramService::RefreshAttachmentGuides(AFGHologram* Parent)
+void USFExtendHologramService::RefreshChildAlignmentGuides(AFGHologram* Parent)
 {
     const auto* Placement = Cast<AFGBuildableHologram>(Parent);
     if (!Placement || Parent != CurrentParentHologram.Get() || Parent->GetNetMode() == NM_DedicatedServer)
@@ -262,6 +262,10 @@ void USFExtendHologramService::RefreshAttachmentGuides(AFGHologram* Parent)
         if (auto* Attachment = Cast<ASFConveyorAttachmentChildHologram>(Child); IsValid(Attachment))
         {
             Attachment->RefreshAlignmentGuides(*Placement);
+        }
+        else if (auto* Belt = Cast<ASFConveyorBeltHologram>(Child); IsValid(Belt))
+        {
+            Belt->RefreshAlignmentGuides(*Placement);
         }
     }
 }

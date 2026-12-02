@@ -6,63 +6,11 @@
 #include "Data/SFHologramData.h"
 #include "Features/Extend/SFExtendService.h"
 #include "Subsystem/SFSubsystem.h"
-#include "Buildables/FGBuildable.h"
-#include "FGBuildableSubsystem.h"
+#include "Features/Extend/SFExtendConveyorGuides.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "FGConstructDisqualifier.h"
 #include "Logging/LogMacros.h"
 #include "FGFactoryConnectionComponent.h"
-
-namespace
-{
-EGuideLineConnectionType GetGuideConnectionType(const UFGFactoryConnectionComponent& Port)
-{
-    switch (Port.GetDirection())
-    {
-    case EFactoryConnectionDirection::FCD_INPUT: return EGuideLineConnectionType::GLCT_Input;
-    case EFactoryConnectionDirection::FCD_OUTPUT: return EGuideLineConnectionType::GLCT_Output;
-    case EFactoryConnectionDirection::FCD_ANY: return EGuideLineConnectionType::GLCT_Any;
-    default: return EGuideLineConnectionType::GLCT_None;
-    }
-}
-
-void GatherPositionedAttachmentGuides(ASFConveyorAttachmentChildHologram& Preview, float ToleranceCm,
-    TArray<FFGHologramGuidelineData>& OutGuides)
-{
-    const auto* Buildables = AFGBuildableSubsystem::Get(Preview.GetWorld());
-    if (!Buildables) return;
-
-    constexpr float SearchRadiusCm = 1200.0f;
-    const FVector Position = Preview.GetActorLocation();
-    const auto PreviewPorts = Preview.GetRelevantFactoryConnectionsForGuidelines();
-    const FVector Extent(SearchRadiusCm);
-    TArray<AFGBuildable*> Anchors;
-    Buildables->GetCollidingBuildablesInBoundingBox(Anchors, FBox(Position - Extent, Position + Extent));
-    for (AFGBuildable* Anchor : Anchors)
-    {
-        if (!IsValid(Anchor) || !Preview.ShouldActorBeConsideredForGuidelines(Anchor))
-        {
-            continue;
-        }
-        const TArray<AActor*> Excluded = {&Preview, Anchor};
-        const TInlineComponentArray<UFGFactoryConnectionComponent*> AnchorPorts(Anchor);
-        for (UFGFactoryConnectionComponent* AnchorPort : AnchorPorts)
-        {
-            for (UFGFactoryConnectionComponent* PreviewPort : PreviewPorts)
-            {
-                if (IsValid(PreviewPort) && IsValid(AnchorPort)
-                    && Preview.AreConnectionsAlignedForGuidelines(PreviewPort, AnchorPort, FVector::ZeroVector, ToleranceCm, 10.0f)
-                    && Preview.IsClearPathForGuidelines(PreviewPort->GetComponentLocation(), AnchorPort->GetComponentLocation(), Excluded))
-                {
-                    OutGuides.Emplace(AnchorPort, PreviewPort, AnchorPort->GetComponentTransform(),
-                        PreviewPort->GetComponentLocation() - Position, EGuideLineType::GLT_ConveyorBelt,
-                        GetGuideConnectionType(*AnchorPort), GetGuideConnectionType(*PreviewPort));
-                }
-            }
-        }
-    }
-}
-}
 
 ASFConveyorAttachmentChildHologram::ASFConveyorAttachmentChildHologram()
 {
@@ -120,7 +68,8 @@ void ASFConveyorAttachmentChildHologram::RefreshAlignmentGuides(const AFGBuildab
         GatherNearbyGuidelines(Transform.GetLocation(), AlignmentGuides, AlignmentToleranceCm);
         if (AlignmentGuides.IsEmpty() && !GetActorEnableCollision())
         {
-            GatherPositionedAttachmentGuides(*this, AlignmentToleranceCm, AlignmentGuides);
+            const auto Ports = GetRelevantFactoryConnectionsForGuidelines();
+            SFExtendConveyorGuides::GatherAt(*this, Transform.GetLocation(), Ports, AlignmentToleranceCm, AlignmentGuides);
         }
         UpdateGuidelineVisuals(AlignmentGuides);
         AlignmentGuideTransform = Transform;

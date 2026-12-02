@@ -410,7 +410,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
 					const USFExtendService* Extend = Smart->GetExtendService();
 					if (Extend && Extend->IsCurrentExtendHologram(self))
 					{
-						if (auto* Holograms = Extend->GetHologramService()) Holograms->RefreshAttachmentGuides(self);
+						if (auto* Holograms = Extend->GetHologramService()) Holograms->RefreshChildAlignmentGuides(self);
 					}
 				}
 			}
