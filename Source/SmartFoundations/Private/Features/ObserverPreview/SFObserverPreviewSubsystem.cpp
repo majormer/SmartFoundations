@@ -16,6 +16,7 @@
 #include "FGCharacterPlayer.h"
 #include "FGPlayerController.h"
 #include "Hologram/FGHologram.h"
+#include "Hologram/FGRailroadTrackHologram.h"
 #include "Constants/SFAssetPaths.h"
 #include "Core/Net/SFRCO.h"
 #include "Data/SFHologramDataRegistry.h"
@@ -229,7 +230,7 @@ namespace
     }
 
     bool MatchesNativePose(const FSFObserverMeshPose& Part, const FTransform& Transform,
-        const TOptional<FSFObserverSplineShape>& Spline)
+        const TOptional<FSFObserverSplineShape>& Spline, bool bNativeRail)
     {
         // Native Blueprint and track ghosts can use independently quantized
         // anchors and rotations. Compare within that small error on this builder's
@@ -246,11 +247,23 @@ namespace
         const auto& NativeShape = Spline.GetValue();
         const auto& SmartShape = Part.Spline.GetValue();
         const FTransform SmartTransform(Part.Rotation, Part.Location, Part.ScaleHundredths * 0.01);
-        return NativeShape.ForwardAxis == SmartShape.ForwardAxis
-            && SmartTransform.TransformPosition(FVector(SmartShape.Start))
-                .Equals(Transform.TransformPosition(FVector(NativeShape.Start)), NativePositionTolerance)
-            && SmartTransform.TransformPosition(FVector(SmartShape.End))
-                .Equals(Transform.TransformPosition(FVector(NativeShape.End)), NativePositionTolerance);
+        if (NativeShape.ForwardAxis != SmartShape.ForwardAxis
+            || !SmartTransform.TransformPosition(FVector(SmartShape.Start))
+                .Equals(Transform.TransformPosition(FVector(NativeShape.Start)), NativePositionTolerance))
+        {
+            return false;
+        }
+        if (SmartTransform.TransformPosition(FVector(SmartShape.End))
+            .Equals(Transform.TransformPosition(FVector(NativeShape.End)), NativePositionTolerance))
+        {
+            return true;
+        }
+        // The native tracker can draw its own initial span length while Walking
+        // supplies the real route. Replace the matching rail start and direction.
+        return bNativeRail
+            && FVector::DotProduct(
+                SmartTransform.TransformVector(FVector(SmartShape.StartTangent)).GetSafeNormal(),
+                Transform.TransformVector(FVector(NativeShape.StartTangent)).GetSafeNormal()) > 0.99;
     }
 
     bool ReplacesNativeMesh(const FSFObserverPreviewSnapshot& Snapshot, const UStaticMeshComponent& Mesh)
@@ -278,11 +291,12 @@ namespace
         TOptional<FSFObserverSplineShape> Spline;
         if (const auto* NativeSpline = Cast<USplineMeshComponent>(&Mesh))
             Spline = CaptureSpline(*NativeSpline);
+        const bool bNativeRail = Mesh.GetOwner() && Mesh.GetOwner()->IsA<AFGRailroadTrackHologram>();
         const auto Matches = [&](const FTransform& Transform)
         {
             return Snapshot.Parts.ContainsByPredicate([&](const FSFObserverMeshPose& Part)
             {
-                return Part.MeshIndex == Index && MatchesNativePose(Part, Transform, Spline);
+                return Part.MeshIndex == Index && MatchesNativePose(Part, Transform, Spline, bNativeRail);
             });
         };
         if (const auto* Instances = Cast<UInstancedStaticMeshComponent>(&Mesh))
