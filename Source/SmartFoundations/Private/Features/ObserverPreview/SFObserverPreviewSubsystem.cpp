@@ -16,6 +16,7 @@
 #include "FGCharacterPlayer.h"
 #include "FGPlayerController.h"
 #include "Hologram/FGHologram.h"
+#include "Constants/SFAssetPaths.h"
 #include "Core/Net/SFRCO.h"
 #include "Data/SFHologramDataRegistry.h"
 #include "Features/Walk/SFWalkService.h"
@@ -119,8 +120,15 @@ namespace
         Mesh.UpdateMesh();
     }
 
+    const TArray<float>& GetWirePrimitiveData(const UStaticMeshComponent& Mesh, const FString& Path)
+    {
+        static const TArray<float> Empty;
+        return Path == SFAssetPaths::PowerLinePreviewMesh && !Mesh.IsA<USplineMeshComponent>()
+            ? Mesh.GetCustomPrimitiveData().Data : Empty;
+    }
+
     bool AppendPose(FSFObserverPreviewSnapshot& Snapshot, const FString& Path,
-        const FTransform& Transform, EHologramMaterialState State)
+        const FTransform& Transform, EHologramMaterialState State, const TArray<float>& WirePrimitiveData)
     {
         if (Snapshot.Parts.Num() >= FSFObserverPreviewSnapshot::MaxParts) return false;
         int32 MeshIndex = Snapshot.MeshPaths.Find(Path);
@@ -135,6 +143,7 @@ namespace
         Part.ScaleHundredths = Transform.GetScale3D() * 100.0;
         Part.MeshIndex = static_cast<uint8>(MeshIndex);
         Part.MaterialState = static_cast<uint8>(State);
+        Part.WirePrimitiveData = WirePrimitiveData;
         return true;
     }
 
@@ -165,6 +174,7 @@ namespace
                 if (!IsVisibleMesh(Mesh)) continue;
                 const FString Path = Mesh->GetStaticMesh()->GetPathName();
                 const auto State = Hologram->GetHologramMaterialState();
+                const auto& WirePrimitiveData = GetWirePrimitiveData(*Mesh, Path);
                 if (const auto* Instances = Cast<UInstancedStaticMeshComponent>(Mesh))
                 {
                     if (Instances->GetInstanceCount() > FSFObserverPreviewSnapshot::MaxParts - Snapshot.Parts.Num())
@@ -176,14 +186,14 @@ namespace
                     {
                         FTransform Transform;
                         if (Instances->GetInstanceTransform(Index, Transform, true)
-                            && !AppendPose(Snapshot, Path, Transform, State))
+                            && !AppendPose(Snapshot, Path, Transform, State, WirePrimitiveData))
                         {
                             Snapshot = {};
                             return;
                         }
                     }
                 }
-                else if (!AppendPose(Snapshot, Path, Mesh->GetComponentTransform(), State))
+                else if (!AppendPose(Snapshot, Path, Mesh->GetComponentTransform(), State, WirePrimitiveData))
                 {
                     Snapshot = {};
                     return;
@@ -444,12 +454,14 @@ void USFObserverPreviewSubsystem::Receive(int32 BuilderPreviewId, const FSFObser
                 if (!IsVisibleMesh(Mesh)) continue;
                 const int32 Index = Visible.MeshPaths.Find(Mesh->GetStaticMesh()->GetPathName());
                 if (Index == INDEX_NONE) continue;
-                auto RemovePose = [&Visible, Index](const FTransform& Transform,
+                const auto& WirePrimitiveData = GetWirePrimitiveData(*Mesh, Visible.MeshPaths[Index]);
+                auto RemovePose = [&Visible, Index, &WirePrimitiveData](const FTransform& Transform,
                     const TOptional<FSFObserverSplineShape>& Spline = {})
                 {
-                    Visible.Parts.RemoveAll([Index, &Transform, &Spline](const FSFObserverMeshPose& Part)
+                    Visible.Parts.RemoveAll([Index, &Transform, &Spline, &WirePrimitiveData](const FSFObserverMeshPose& Part)
                     {
-                        return Part.MeshIndex == Index && Part.Spline == Spline && IsPoseRepresented(Part, Transform);
+                        return Part.MeshIndex == Index && Part.Spline == Spline
+                            && Part.WirePrimitiveData == WirePrimitiveData && IsPoseRepresented(Part, Transform);
                     });
                 };
                 if (const auto* Instances = Cast<UInstancedStaticMeshComponent>(Mesh))
@@ -518,6 +530,7 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
         Preview.bAllMeshesResolved = false;
         Preview.Batches.Reset();
         Preview.SplineMeshes.Reset();
+        Preview.WireMeshes.Reset();
         return;
     }
 
@@ -550,6 +563,7 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
     Preview.bAllMeshesResolved = !Meshes.Contains(nullptr);
     TSet<FString> ActiveBatches;
     int32 SplineCount = 0;
+    int32 WireCount = 0;
     for (const auto& Part : Snapshot.Parts)
     {
         UStaticMesh* Mesh = Meshes[Part.MeshIndex];
@@ -573,6 +587,26 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
             Spline->SetCustomDepthStencilValue(Stencil);
             UpdateSpline(*Spline, Part.Spline.GetValue());
             if (!Spline->IsRegistered()) Spline->RegisterComponent();
+            continue;
+        }
+        if (!Part.WirePrimitiveData.IsEmpty())
+        {
+            if (WireCount == Preview.WireMeshes.Num()) Preview.WireMeshes.AddDefaulted();
+            auto& Slot = Preview.WireMeshes[WireCount++];
+            UStaticMeshComponent* Wire = Slot.Get();
+            if (!Wire)
+            {
+                Wire = NewObject<UStaticMeshComponent>(Visual);
+                ConfigureDisplayMesh(*Visual, *Wire);
+                Slot = Wire;
+            }
+            Wire->SetStaticMesh(Mesh);
+            Wire->SetWorldTransform(Transform);
+            Wire->SetCustomDepthStencilValue(Stencil);
+            // The native cable material reads per-primitive curve data for this wire.
+            if (Wire->GetCustomPrimitiveData().Data.Num() > Part.WirePrimitiveData.Num()) Wire->ResetCustomPrimitiveData();
+            Wire->SetCustomPrimitiveDataFloatArray(0, Part.WirePrimitiveData);
+            if (!Wire->IsRegistered()) Wire->RegisterComponent();
             continue;
         }
         const FString Key = Snapshot.MeshPaths[Part.MeshIndex] + FString::Printf(TEXT(":%d"), Part.MaterialState);
@@ -603,5 +637,10 @@ void USFObserverPreviewSubsystem::UpdateVisual(FObservedPreview& Preview, const 
         if (auto* Spline = Preview.SplineMeshes[Index].Get()) Spline->DestroyComponent();
     }
     Preview.SplineMeshes.SetNum(SplineCount);
+    for (int32 Index = WireCount; Index < Preview.WireMeshes.Num(); ++Index)
+    {
+        if (auto* Wire = Preview.WireMeshes[Index].Get()) Wire->DestroyComponent();
+    }
+    Preview.WireMeshes.SetNum(WireCount);
     Preview.Visible = Snapshot;
 }

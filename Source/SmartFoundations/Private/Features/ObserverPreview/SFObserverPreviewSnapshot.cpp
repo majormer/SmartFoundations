@@ -1,7 +1,21 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Features/ObserverPreview/SFObserverPreviewSnapshot.h"
+#include "Constants/SFAssetPaths.h"
 #include "Misc/PackageName.h"
+#include "SceneTypes.h"
+
+namespace
+{
+    enum EPreviewDeformation : uint8
+    {
+        NoDeformation,
+        SplineDeformation,
+        WireDeformation
+    };
+
+    static_assert(FSFObserverPreviewSnapshot::MaxWirePrimitiveValues <= FCustomPrimitiveData::NumCustomPrimitiveDataFloats);
+}
 
 bool FSFObserverSplineShape::IsValid() const
 {
@@ -74,6 +88,16 @@ bool FSFObserverPreviewSnapshot::HasValidLayout() const
         {
             return false;
         }
+        if (!Part.WirePrimitiveData.IsEmpty()
+            && (Part.Spline.IsSet() || MeshPaths[Part.MeshIndex] != SFAssetPaths::PowerLinePreviewMesh
+                || Part.WirePrimitiveData.Num() > MaxWirePrimitiveValues
+                || Part.WirePrimitiveData.ContainsByPredicate([](float Value)
+                {
+                    return !FMath::IsFinite(Value) || FMath::Abs(Value) > 1000000.0f;
+                })))
+        {
+            return false;
+        }
     }
     return true;
 }
@@ -85,10 +109,10 @@ bool FSFObserverPreviewSnapshot::HasValidFragment() const
     {
         return false;
     }
-    int32 Splines = 0;
+    int32 Deformed = 0;
     for (const auto& Part : Parts)
     {
-        if (Part.Spline.IsSet() && ++Splines > MaxSplinePartsPerFragment) return false;
+        if (Part.HasDeformation() && ++Deformed > MaxDeformedPartsPerFragment) return false;
     }
     return true;
 }
@@ -98,20 +122,20 @@ TArray<FSFObserverPreviewSnapshot> FSFObserverPreviewSnapshot::Split() const
     if (Revision == 0 || !HasValidLayout()) return {};
     TArray<FSFObserverPreviewSnapshot> Messages;
     Messages.AddDefaulted();
-    int32 Splines = 0;
+    int32 Deformed = 0;
     for (const auto& Part : Parts)
     {
-        const bool bCurve = Part.Spline.IsSet();
-        if (Messages.Last().Parts.Num() == MaxPartsPerFragment || (bCurve && Splines == MaxSplinePartsPerFragment))
+        const bool bDeformed = Part.HasDeformation();
+        if (Messages.Last().Parts.Num() == MaxPartsPerFragment || (bDeformed && Deformed == MaxDeformedPartsPerFragment))
         {
             Messages.AddDefaulted();
-            Splines = 0;
+            Deformed = 0;
         }
 
         auto& Fragment = Messages.Last();
         auto& LocalPart = Fragment.Parts.Add_GetRef(Part);
         LocalPart.MeshIndex = static_cast<uint8>(Fragment.MeshPaths.AddUnique(MeshPaths[Part.MeshIndex]));
-        if (bCurve) ++Splines;
+        if (bDeformed) ++Deformed;
     }
     if (Messages.Num() > MaxFragments) return {};
     for (int32 Index = 0; Index < Messages.Num(); ++Index)
@@ -181,7 +205,7 @@ bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bo
     }
 
     bool bVectorsValid = true;
-    int32 SplineCount = 0;
+    int32 DeformedCount = 0;
     for (FSFObserverMeshPose& Part : Parts)
     {
         bool bPositionValid = false;
@@ -198,21 +222,36 @@ bool FSFObserverPreviewSnapshot::NetSerialize(FArchive& Ar, UPackageMap* Map, bo
             Part.MeshIndex = static_cast<uint8>(MeshIndex);
             Part.MaterialState = static_cast<uint8>(State);
         }
-        uint8 HasSpline = Part.Spline.IsSet() ? 1 : 0;
-        Ar.SerializeBits(&HasSpline, 1);
+        uint8 Kind = Part.Spline.IsSet() ? SplineDeformation
+            : Part.WirePrimitiveData.IsEmpty() ? NoDeformation : WireDeformation;
+        Ar.SerializeBits(&Kind, 2);
+        if (Ar.IsError() || Kind > WireDeformation
+            || (Kind != NoDeformation && ++DeformedCount > MaxDeformedPartsPerFragment))
+        {
+            Ar.SetError();
+            return true;
+        }
         if (Ar.IsLoading())
         {
             Part.Spline.Reset();
-            if (HasSpline) Part.Spline.Emplace();
+            Part.WirePrimitiveData.Reset();
         }
-        if (HasSpline)
+        if (Kind == SplineDeformation)
         {
-            if (++SplineCount > MaxSplinePartsPerFragment || Ar.IsError())
+            if (Ar.IsLoading()) Part.Spline.Emplace();
+            Part.Spline->Serialize(Ar);
+        }
+        else if (Kind == WireDeformation)
+        {
+            uint32 ValueCount = Part.WirePrimitiveData.Num();
+            Ar.SerializeInt(ValueCount, MaxWirePrimitiveValues + 1);
+            if (Ar.IsError() || ValueCount == 0 || ValueCount > MaxWirePrimitiveValues)
             {
                 Ar.SetError();
                 return true;
             }
-            Part.Spline->Serialize(Ar);
+            if (Ar.IsLoading()) Part.WirePrimitiveData.SetNum(ValueCount);
+            for (float& Value : Part.WirePrimitiveData) Ar << Value;
         }
         bVectorsValid &= bPositionValid && bScaleValid;
     }

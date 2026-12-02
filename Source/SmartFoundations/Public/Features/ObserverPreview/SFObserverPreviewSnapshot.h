@@ -37,12 +37,16 @@ struct FSFObserverMeshPose
     uint8 MeshIndex = 0;
     uint8 MaterialState = 0;
     TOptional<FSFObserverSplineShape> Spline;
+    TArray<float> WirePrimitiveData;
+
+    bool HasDeformation() const { return Spline.IsSet() || !WirePrimitiveData.IsEmpty(); }
 
     bool operator==(const FSFObserverMeshPose& Other) const
     {
         return Location == Other.Location && Rotation == Other.Rotation
             && ScaleHundredths == Other.ScaleHundredths && MeshIndex == Other.MeshIndex
-            && MaterialState == Other.MaterialState && Spline == Other.Spline;
+            && MaterialState == Other.MaterialState && Spline == Other.Spline
+            && WirePrimitiveData == Other.WirePrimitiveData;
     }
 };
 
@@ -55,8 +59,9 @@ struct FSFObserverPreviewSnapshot
     // keep the existing limits on parts and curves per message.
     static constexpr int32 MaxParts = 96;
     static constexpr int32 MaxPartsPerFragment = 32;
-    static constexpr int32 MaxSplinePartsPerFragment = 8;
-    static constexpr int32 MaxFragments = (MaxParts + MaxSplinePartsPerFragment - 1) / MaxSplinePartsPerFragment;
+    static constexpr int32 MaxDeformedPartsPerFragment = 8;
+    static constexpr int32 MaxWirePrimitiveValues = 36;
+    static constexpr int32 MaxFragments = (MaxParts + MaxDeformedPartsPerFragment - 1) / MaxDeformedPartsPerFragment;
     static constexpr int32 MaxMeshes = 16;
     static constexpr int32 MaxMeshPathLength = 160;
     static constexpr int32 MaxTotalMeshPathBytes = 1536;

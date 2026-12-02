@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Features/ObserverPreview/SFObserverPreviewSnapshot.h"
+#include "Constants/SFAssetPaths.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
@@ -40,6 +41,16 @@ bool FSFObserverPreviewSnapshotTest::RunTest(const FString& Parameters)
         Shape.BoundaryMax = 50.0f;
         Shape.ForwardAxis = 1;
         Shape.bSmoothInterpolation = true;
+    }
+    // The three-Refinery layout also carries three separately shaped power lines.
+    const int32 WireMeshIndex = Source.MeshPaths.Add(SFAssetPaths::PowerLinePreviewMesh);
+    for (int32 Index = 36; Index < 39; ++Index)
+    {
+        auto& Part = Source.Parts[Index];
+        Part.MeshIndex = static_cast<uint8>(WireMeshIndex);
+        Part.WirePrimitiveData.Init(0.0f, 15);
+        Part.WirePrimitiveData[11] = 8.95f * (Index - 35);
+        Part.WirePrimitiveData[14] = -48.0f;
     }
     auto RefineryFrame = Source;
     RefineryFrame.Parts.SetNum(3 * 26);
@@ -83,10 +94,13 @@ bool FSFObserverPreviewSnapshotTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Mesh index survives"), Copy.Parts[Index].MeshIndex, Source.Parts[Index].MeshIndex);
         TestTrue(TEXT("Nonuniform scale survives"), Copy.Parts[Index].ScaleHundredths.Equals(Source.Parts[Index].ScaleHundredths, 0.1));
         TestTrue(TEXT("Curve presence and deformation survive"), Copy.Parts[Index].Spline == Source.Parts[Index].Spline);
+        TestTrue(TEXT("Each cable retains its individual primitive data"),
+            Copy.Parts[Index].WirePrimitiveData == Source.Parts[Index].WirePrimitiveData);
     }
     auto AllCurved = Source;
     for (auto& Part : AllCurved.Parts)
     {
+        Part.WirePrimitiveData.Reset();
         Part.Spline = Source.Parts[0].Spline;
     }
     TestEqual(TEXT("Every curved part fits across the bounded fragment count"),
@@ -115,12 +129,25 @@ bool FSFObserverPreviewSnapshotTest::RunTest(const FString& Parameters)
         Part.ScaleHundredths = FVector(10000.0);
         Part.MeshIndex = Index % LargestMessage.MeshPaths.Num();
         Part.Spline.Reset();
-        if (Index < FSFObserverPreviewSnapshot::MaxSplinePartsPerFragment) Part.Spline = Source.Parts[0].Spline;
+        Part.WirePrimitiveData.Reset();
+        if (Index < FSFObserverPreviewSnapshot::MaxDeformedPartsPerFragment) Part.Spline = Source.Parts[0].Spline;
     }
     bool bLargestSuccess = false;
     FBitWriter LargestWriter(32768, false);
     LargestMessage.NetSerialize(LargestWriter, nullptr, bLargestSuccess);
     TestTrue(TEXT("The largest allowed fragment fits the wire budget"), bLargestSuccess && LargestWriter.GetNumBytes() <= 4096);
+
+    LargestMessage.MeshPaths[0] = SFAssetPaths::PowerLinePreviewMesh;
+    for (int32 Index = 0; Index < FSFObserverPreviewSnapshot::MaxDeformedPartsPerFragment; ++Index)
+    {
+        auto& Part = LargestMessage.Parts[Index];
+        Part.MeshIndex = 0;
+        Part.Spline.Reset();
+        Part.WirePrimitiveData.Init(35.0f, FSFObserverPreviewSnapshot::MaxWirePrimitiveValues);
+    }
+    FBitWriter WireWriter(32768, false);
+    LargestMessage.NetSerialize(WireWriter, nullptr, bLargestSuccess);
+    TestTrue(TEXT("The largest cable data fits the same fragment budget"), bLargestSuccess && WireWriter.GetNumBytes() <= 4096);
 
     FSFObserverPreviewSnapshot Clear;
     Clear.Revision = 12;

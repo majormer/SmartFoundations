@@ -11,6 +11,7 @@ class AFGPlayerController;
 class UInstancedStaticMeshComponent;
 class USplineMeshComponent;
 class UStaticMesh;
+class UStaticMeshComponent;
 struct FStreamableHandle;
 
 UCLASS()
@@ -46,6 +47,7 @@ private:
         TWeakObjectPtr<AActor> Visual;
         TMap<FString, TWeakObjectPtr<UInstancedStaticMeshComponent>> Batches;
         TArray<TWeakObjectPtr<USplineMeshComponent>> SplineMeshes;
+        TArray<TWeakObjectPtr<UStaticMeshComponent>> WireMeshes;
     };
 
     void Publish();
