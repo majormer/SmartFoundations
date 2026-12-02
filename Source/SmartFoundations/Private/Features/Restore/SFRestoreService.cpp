@@ -1476,7 +1476,9 @@ void USFRestoreService::ReplayExtendTopologyWhenHologramReady(
     if (IsValid(Root)) Root->GetConstructDisqualifiers(Disqualifiers);
     const bool NativeFrameReady = !Disqualifiers.Contains(UFGCDInitializing::StaticClass())
         && !Disqualifiers.Contains(UFGCDInvalidAimLocation::StaticClass());
-    const bool Ready = !bAwaitingBuildState && Extend && !Extend->HasPendingPostBuildWiring()
+    // A canceled Extend preview can leave a plan without any constructed actors.
+    // The new module can replace that plan once actual build wiring has finished.
+    const bool Ready = !bAwaitingBuildState && Extend && !Extend->IsPostBuildWiringInProgress()
         && IsActiveHologramReadyForPreset(Root, *Preset)
         && Root->HasActorBegunPlay() && !Root->IsActorBeingDestroyed()
         && Root->GetWorld() == ExpectedWorld.Get() && !Root->IsHidden() && NativeFrameReady;
