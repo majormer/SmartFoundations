@@ -2,6 +2,7 @@
 
 #include "Features/ObserverPreview/SFObserverPreviewSubsystem.h"
 
+#include "Algo/Reverse.h"
 #include "AssetRegistry/AssetRegistryModule.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SplineMeshComponent.h"
@@ -22,6 +23,7 @@
 namespace
 {
     constexpr double PublishInterval = 0.2;
+    constexpr double FragmentSendInterval = 0.025;
     constexpr double MinimumRelayInterval = 0.12;
     constexpr double PreviewLifetime = 1.0;
     constexpr double RevisionRetention = 10.0;
@@ -187,6 +189,24 @@ namespace
             && Part.Rotation.Equals(Transform.Rotator(), 0.5)
             && (Part.ScaleHundredths * 0.01).Equals(Transform.GetScale3D(), 0.005);
     }
+
+    void QueueFragments(const FSFObserverPreviewSnapshot& Snapshot, TArray<FSFObserverPreviewSnapshot>& Outgoing)
+    {
+        Outgoing = Snapshot.Split();
+        Algo::Reverse(Outgoing);
+    }
+
+    bool CanRelayPreview(const USFSubsystem* Smart, AFGPlayerController* Builder, const FVector& Origin,
+        const FSFObserverPreviewSnapshot& Snapshot)
+    {
+        if (Snapshot.Parts.IsEmpty()) return true;
+        if (!Smart || !Smart->IsSmartEnabledForPlayer(Builder) || !GetBuildState(Builder)) return false;
+        return !Snapshot.Parts.ContainsByPredicate([&Origin](const FSFObserverMeshPose& Part)
+        {
+            return Part.Location.ContainsNaN() || Part.Rotation.ContainsNaN() || Part.MaterialState >= 3
+                || FVector::DistSquared(Origin, Part.Location) > FMath::Square(BuildRange);
+        });
+    }
 }
 
 bool USFObserverPreviewSubsystem::DoesSupportWorldType(EWorldType::Type WorldType) const
@@ -203,7 +223,11 @@ void USFObserverPreviewSubsystem::Tick(float DeltaTime)
 {
     if (GetWorld()->GetNetMode() == NM_Standalone) return;
     const double Now = FPlatformTime::Seconds();
-    if (Now < NextPublish) return;
+    if (Now < NextPublish)
+    {
+        SendPendingFragments(Now);
+        return;
+    }
     NextPublish = Now + PublishInterval;
 
     for (auto It = PendingMeshes.CreateIterator(); It; ++It)
@@ -227,6 +251,7 @@ void USFObserverPreviewSubsystem::Tick(float DeltaTime)
     }
 
     if (GetWorld()->GetNetMode() != NM_DedicatedServer) Publish();
+    SendPendingFragments(Now);
 }
 
 void USFObserverPreviewSubsystem::Deinitialize()
@@ -234,6 +259,7 @@ void USFObserverPreviewSubsystem::Deinitialize()
     for (auto& Entry : Observed) UpdateVisual(Entry.Value, {});
     Observed.Empty();
     RelayStates.Empty();
+    OutgoingPublish.Reset();
     PendingMeshes.Empty();
     Super::Deinitialize();
 }
@@ -243,8 +269,7 @@ void USFObserverPreviewSubsystem::Publish()
     auto* Controller = Cast<AFGPlayerController>(GetWorld()->GetFirstPlayerController());
     auto* Smart = USFSubsystem::Get(this);
     if (!Controller || !Controller->IsLocalController() || !Smart) return;
-    auto* RCO = Controller->GetRemoteCallObjectOfClass<USFRCO>();
-    if (!RCO) return;
+    if (!Controller->GetRemoteCallObjectOfClass<USFRCO>()) return;
 
     const auto* State = GetBuildState(Controller);
     auto* Root = State ? State->GetHologram() : nullptr;
@@ -264,15 +289,15 @@ void USFObserverPreviewSubsystem::Publish()
     }
     else
     {
+        // Finish the in-flight frame before starting a newer layout. A clear
+        // replaces the pending frame immediately.
+        if (!OutgoingPublish.IsEmpty()) return;
         // A dropped empty packet is also covered by the receiver's expiry.
         ClearUpdates = 3;
     }
     if (++PublishRevision == 0) ++PublishRevision;
     Snapshot.Revision = PublishRevision;
-    for (const auto& Fragment : Snapshot.Split())
-    {
-        RCO->Server_SubmitObserverPreview(Fragment);
-    }
+    QueueFragments(Snapshot, OutgoingPublish);
 }
 
 void USFObserverPreviewSubsystem::Relay(AFGPlayerController* Builder, const FSFObserverPreviewSnapshot& Fragment)
@@ -298,19 +323,7 @@ void USFObserverPreviewSubsystem::Relay(AFGPlayerController* Builder, const FSFO
     FSFObserverPreviewSnapshot Snapshot;
     if (!RelayState.Assembly.Add(Fragment, RelayState.Revision, Now, Snapshot)) return;
     const FVector Origin = Pawn->GetActorLocation();
-    if (!Snapshot.Parts.IsEmpty())
-    {
-        const auto* Smart = USFSubsystem::Get(this);
-        if (!Smart || !Smart->IsSmartEnabledForPlayer(Builder) || !GetBuildState(Builder)) return;
-        for (const auto& Part : Snapshot.Parts)
-        {
-            if (Part.Location.ContainsNaN() || Part.Rotation.ContainsNaN() || Part.MaterialState >= 3
-                || FVector::DistSquared(Origin, Part.Location) > FMath::Square(BuildRange))
-            {
-                return;
-            }
-        }
-    }
+    if (!CanRelayPreview(USFSubsystem::Get(this), Builder, Origin, Snapshot)) return;
     // Use an ID scoped to this world and controller. The native PlayerId can be zero for a remote builder.
     if (RelayState.PreviewId == 0)
     {
@@ -318,23 +331,64 @@ void USFObserverPreviewSubsystem::Relay(AFGPlayerController* Builder, const FSFO
         RelayState.PreviewId = ++NextBuilderPreviewId;
     }
     RelayState.Revision = Snapshot.Revision;
-    const auto Messages = Snapshot.Split();
-    int32 Sent = 0;
-    for (auto It = GetWorld()->GetPlayerControllerIterator(); It && Sent < MaxActivePreviews; ++It)
+    if (Snapshot.Parts.IsEmpty() || RelayState.Outgoing.IsEmpty())
     {
-        auto* Observer = Cast<AFGPlayerController>(It->Get());
-        if (!Observer || Observer == Builder || !Observer->GetPawn()
-            || FVector::DistSquared(Origin, Observer->GetPawn()->GetActorLocation()) > FMath::Square(ObservationRange))
+        QueueFragments(Snapshot, RelayState.Outgoing);
+    }
+}
+
+void USFObserverPreviewSubsystem::SendPendingFragments(double Now)
+{
+    if (Now < NextFragmentSend) return;
+    NextFragmentSend = Now + FragmentSendInterval;
+    if (!OutgoingPublish.IsEmpty())
+    {
+        auto* Controller = Cast<AFGPlayerController>(GetWorld()->GetFirstPlayerController());
+        auto* RCO = Controller && Controller->IsLocalController() ? Controller->GetRemoteCallObjectOfClass<USFRCO>() : nullptr;
+        if (RCO)
         {
+            const auto Fragment = OutgoingPublish.Pop(EAllowShrinking::No);
+            RCO->Server_SubmitObserverPreview(Fragment);
+        }
+        else
+        {
+            OutgoingPublish.Reset();
+        }
+    }
+
+    for (auto& Entry : RelayStates)
+    {
+        auto& State = Entry.Value;
+        if (State.Outgoing.IsEmpty()) continue;
+        auto* Builder = Entry.Key.Get();
+        const APawn* Pawn = Builder ? Builder->GetPawn() : nullptr;
+        if (!Pawn)
+        {
+            State.Outgoing.Reset();
             continue;
         }
-        if (auto* RCO = Observer->GetRemoteCallObjectOfClass<USFRCO>())
+        const FVector Origin = Pawn->GetActorLocation();
+        // A player may move or holster the build gun while the frame drains.
+        if (!CanRelayPreview(USFSubsystem::Get(this), Builder, Origin, State.Outgoing.Last()))
         {
-            for (const auto& Message : Messages)
+            State.Outgoing.Reset();
+            continue;
+        }
+        const auto Fragment = State.Outgoing.Pop(EAllowShrinking::No);
+        int32 Sent = 0;
+        for (auto It = GetWorld()->GetPlayerControllerIterator(); It && Sent < MaxActivePreviews; ++It)
+        {
+            auto* Observer = Cast<AFGPlayerController>(It->Get());
+            if (!Observer || Observer == Builder || !Observer->GetPawn()
+                || FVector::DistSquared(Origin, Observer->GetPawn()->GetActorLocation()) > FMath::Square(ObservationRange))
             {
-                RCO->Client_ReceiveObserverPreview(RelayState.PreviewId, Message);
+                continue;
             }
-            ++Sent;
+            if (auto* RCO = Observer->GetRemoteCallObjectOfClass<USFRCO>())
+            {
+                RCO->Client_ReceiveObserverPreview(State.PreviewId, Fragment);
+                ++Sent;
+            }
         }
     }
 }

@@ -34,6 +34,7 @@ private:
         uint32 Revision = 0;
         double NextUpdate = 0;
         FSFObserverPreviewAssembly Assembly;
+        TArray<FSFObserverPreviewSnapshot> Outgoing;
     };
     struct FObservedPreview
     {
@@ -48,14 +49,17 @@ private:
     };
 
     void Publish();
+    void SendPendingFragments(double Now);
     void UpdateVisual(FObservedPreview& Preview, const FSFObserverPreviewSnapshot& Snapshot);
     UStaticMesh* ResolveMesh(const FString& Path);
     TMap<FString, TSharedPtr<FStreamableHandle>> PendingMeshes;
 
     TMap<TWeakObjectPtr<AFGPlayerController>, FRelayState> RelayStates;
     TMap<int32, FObservedPreview> Observed;
+    TArray<FSFObserverPreviewSnapshot> OutgoingPublish;
     int32 NextBuilderPreviewId = 0;
     uint32 PublishRevision = 0;
     double NextPublish = 0;
+    double NextFragmentSend = 0;
     int32 ClearUpdates = 0;
 };
