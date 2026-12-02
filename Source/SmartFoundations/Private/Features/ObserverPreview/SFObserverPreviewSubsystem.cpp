@@ -17,6 +17,7 @@
 #include "FGPlayerController.h"
 #include "Hologram/FGHologram.h"
 #include "Core/Net/SFRCO.h"
+#include "Features/Walk/SFWalkService.h"
 #include "Holograms/Core/SFFactoryHologram.h"
 #include "Subsystem/SFSubsystem.h"
 
@@ -120,23 +121,27 @@ namespace
         return true;
     }
 
-    void CaptureMeshes(AFGHologram* Root, FSFObserverPreviewSnapshot& Snapshot)
+    void CaptureMeshes(AFGHologram* Root, const USFWalkService* Walk, FSFObserverPreviewSnapshot& Snapshot)
     {
         TArray<AFGHologram*, TInlineAllocator<32>> Pending;
-        TSet<AFGHologram*> Visited;
-        Pending.Add(Root);
+        TSet<AFGHologram*> Queued;
+        const auto QueueHologram = [&](AFGHologram* Hologram)
+        {
+            if (!IsValid(Hologram) || Hologram->IsHidden() || Hologram->IsDisabled() || Queued.Contains(Hologram)) return true;
+            if (Queued.Num() >= MaxScannedHolograms) return false;
+            Queued.Add(Hologram);
+            Pending.Add(Hologram);
+            return true;
+        };
+
+        QueueHologram(Root);
+        // Walking keeps its staged supports and spans in its own preview collections.
+        if (Walk && Walk->GetSeedHologram() == Root && !Walk->VisitPreviewHolograms(QueueHologram)) return;
+
+        Algo::Reverse(Pending);
         while (!Pending.IsEmpty())
         {
             AFGHologram* Hologram = Pending.Pop(EAllowShrinking::No);
-            if (!IsValid(Hologram) || Hologram->IsHidden() || Hologram->IsDisabled() || Visited.Contains(Hologram)) continue;
-            Visited.Add(Hologram);
-
-            if (Visited.Num() > MaxScannedHolograms)
-            {
-                Snapshot = {};
-                return;
-            }
-
             const TInlineComponentArray<UStaticMeshComponent*> Meshes(Hologram);
             for (const UStaticMeshComponent* Mesh : Meshes)
             {
@@ -172,13 +177,14 @@ namespace
                 }
             }
 
-            const auto& Children = Hologram->GetHologramChildren();
-            if (Pending.Num() + Children.Num() > MaxScannedHolograms)
+            for (AFGHologram* Child : Hologram->GetHologramChildren())
             {
-                Snapshot = {};
-                return;
+                if (!QueueHologram(Child))
+                {
+                    Snapshot = {};
+                    return;
+                }
             }
-            Pending.Append(Children);
         }
         if (!Snapshot.HasValidLayout()) Snapshot = {};
     }
@@ -280,7 +286,7 @@ void USFObserverPreviewSubsystem::Publish()
         && (Smart->IsExtendModeActive() || Smart->IsRestoredExtendModeActive()
             || Smart->IsWalkModeActive() || Smart->GetGridCounters() != FIntVector(1, 1, 1)))
     {
-        CaptureMeshes(Root, Snapshot);
+        CaptureMeshes(Root, Smart->GetWalkService(), Snapshot);
     }
     if (Snapshot.Parts.IsEmpty())
     {

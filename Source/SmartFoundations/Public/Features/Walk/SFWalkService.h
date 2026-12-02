@@ -123,6 +123,9 @@ public:
      *  buildable changes (e.g. selecting a splitter, or switching a stackable belt pole to a pipe pole). */
     AFGHologram* GetSeedHologram() const { return SeedHologram.Get(); }
 
+    /** Visit the active preview's origin, supports, and spans. Returning false stops the visit. */
+    bool VisitPreviewHolograms(TFunctionRef<bool(AFGHologram*)> Visit) const;
+
     /** Re-route every segment's spanning element (belt or pipe) with the current routing settings (e.g. after the
      *  routing mode changes via the auto-connect settings) — the path/frames are unchanged, only the spans re-route. */
     void RerouteSpans();
