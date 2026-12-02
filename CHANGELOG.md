@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Scaling spaced lifts near belts** - A nearby belt no longer prevents a spaced lift row from finding its foundation when the game allows the placement. (Issue #646, reported by Beans42)
 - **Fine nudges for conveyor lift floor holes** - Dedicated servers now accept small sideways nudges for lift floor holes on the same level, including 20 cm offsets on rotated foundations. (Issue #647, reported by Shuvi-lab-admin)
 - **Sampling Water Extractors** - A sampled Water Extractor keeps its swatch and clock setting when you leave Extend and place it normally. (Issue #641, reported by Marra)
-- **Alignment guides on scaled pipeline junctions** - Junctions in a scaled grid show guides to nearby aligned pipe connections, even when the junctions are widely spaced. (Issue #638, reported by Marra)
+- **Alignment guides for pipes and conveyors** - Scaled pipeline junctions show guides to nearby aligned pipe connections, even when the junctions are widely spaced. Extending mergers and belts also shows guides when they line up with nearby conveyor connections. (Issue #638, reported by Marra)
 
 ## [35.1.6] - 2026-11-29
 
