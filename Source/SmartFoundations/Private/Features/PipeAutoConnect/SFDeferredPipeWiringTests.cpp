@@ -17,9 +17,12 @@
 
 namespace
 {
-    AFGBuildablePipeline* MakePipe(UWorld* World, const FVector& Start, const FVector& End)
+    AFGBuildablePipeline* MakePipe(UWorld* World, const FVector& Start, const FVector& End, FName Name = NAME_None)
     {
-        auto* Pipe = World->SpawnActor<AFGBuildablePipeline>();
+        FActorSpawnParameters Spawn;
+        Spawn.Name = Name;
+        auto* Pipe = World->SpawnActor<AFGBuildablePipeline>(Spawn);
+        if (!Pipe) return nullptr;
         // The Editor SDK creates both native components, but its cache population is stubbed.
         auto* Ports = FindFProperty<FArrayProperty>(Pipe->GetClass(), TEXT("mPipeConnections"));
         if (!Ports) return nullptr;
@@ -53,6 +56,7 @@ namespace
         // The Editor SDK's virtual SetConnection has an empty body. Observe the real selected
         // peer immediately after each call; this cannot establish a lasting network or fluid flow.
         FStringOutputDevice Trace;
+        Trace.SetAutoEmitLineTerminator(true);
         const auto Prior = LogSmartFoundations.GetVerbosity();
         GLog->FlushThreadedLogs();
         GLog->AddOutputDevice(&Trace);
@@ -104,7 +108,7 @@ bool FSFDeferredPipeWiringTest::RunTest(const FString& Parameters)
         auto* Explicit = MakePipe(A, Pos(0, 0, 0), Pos(800, 0, 0));
         auto* TagOnly = MakePipe(A, Pos(0, 1600, 0), Pos(800, 1600, 0));
         auto* OffAxis = MakePipe(A, Pos(0, 3200, 0), Pos(800, 3200, 0));
-        auto* OtherWorld = MakePipe(B, Pos(0, 0, 0), Pos(800, 0, 0));
+        auto* OtherWorld = MakePipe(B, Pos(0, 0, 0), Pos(800, 0, 0), TEXT("PipeInSecondWorld"));
         if (!TestTrue(TEXT("All four pipes have native cached endpoints"), Explicit && TagOnly && OffAxis && OtherWorld)) return false;
         auto* ExplicitFloor = MakeTarget(A, Pos(0, 0, -200), true);
         auto* ExplicitOrdinary = MakeTarget(A, Pos(850, 0, 0), false);
