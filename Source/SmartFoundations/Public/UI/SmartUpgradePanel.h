@@ -311,6 +311,7 @@ private:
     FText TargetSelectionPreviousStatus;
     void InitializeTargetSelection();
     void SetNetworkTarget(AFGBuildable* Target);
+    void UpdateNetworkTargetLabel(AFGBuildable* Target);
     bool PickNetworkTarget(const FVector2D& AbsolutePosition);
     UFUNCTION() void OnSelectTargetClicked();
 

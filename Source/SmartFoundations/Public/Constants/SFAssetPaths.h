@@ -14,6 +14,13 @@
  */
 namespace SFAssetPaths
 {
+	/** Exact FactoryGame build class for a vanilla belt or lift tier. */
+	inline FString ConveyorBuildClassPath(bool bLift, int32 Tier)
+	{
+		const FString Asset = FString::Printf(TEXT("Conveyor%sMk%d"), bLift ? TEXT("Lift") : TEXT("Belt"), Tier);
+		return FString::Printf(TEXT("/Game/FactoryGame/Buildable/Factory/%s/Build_%s.Build_%s_C"), *Asset, *Asset, *Asset);
+	}
+
 	/** Vanilla power line buildable class (`AFGBuildableWire`). Used for power auto-connect,
 	 *  Extend power wiring, and the power-line preview. */
 	inline constexpr const TCHAR* PowerLineBuildClass =

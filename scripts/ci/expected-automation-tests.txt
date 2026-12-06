@@ -16,6 +16,10 @@ SmartFoundations.AutoConnect.BlueprintRailCanonicalFrame
 SmartFoundations.AutoConnect.BlueprintRailPlanBounds
 SmartFoundations.AutoConnect.BlueprintRailPortIdentity
 SmartFoundations.AutoConnect.BlueprintSeamFingerprint
+SmartFoundations.AutoConnect.BlueprintSeamWorld.Lift
+SmartFoundations.AutoConnect.BlueprintSeamWorld.LiftAlignment
+SmartFoundations.AutoConnect.BlueprintSeamWorld.Rail
+SmartFoundations.AutoConnect.BlueprintSeamWorld.Vehicle
 SmartFoundations.AutoConnect.BlueprintVehicleNativeFrame
 SmartFoundations.AutoConnect.BlueprintVehiclePlanBounds
 SmartFoundations.AutoConnect.ConveyorPlanEndpointRoles
@@ -73,6 +77,7 @@ SmartFoundations.Extend.TopologyReply.NativeNetworkMaps
 SmartFoundations.Extend.TopologyReply.UnreplicatedConveyors
 SmartFoundations.Extend.WaterExtractorDestinations
 SmartFoundations.Extend.WaterRootSerialization
+SmartFoundations.HUD.LocalizedBeltTierRows
 SmartFoundations.HUD.ScaleDaisyChainIndicator
 SmartFoundations.Input.LatchedTransform.DecideInput
 SmartFoundations.Input.LatchedTransform.Transition
@@ -111,6 +116,7 @@ SmartFoundations.Restore.Power.ChainPlan
 SmartFoundations.Restore.Power.LegacyPlan
 SmartFoundations.Restore.PresetWrite.ConfirmedReplacement
 SmartFoundations.Restore.PresetWrite.CreateOnly
+SmartFoundations.Restore.SavedFileReplay
 SmartFoundations.Scaling.BeamChildState
 SmartFoundations.Scaling.GridPaymentRequestLifetime
 SmartFoundations.Scaling.HypertubeSupportSelectedState
@@ -134,6 +140,7 @@ SmartFoundations.Shared.DistributorTopology
 SmartFoundations.Spacing.BlueprintDefaults
 SmartFoundations.Upgrade.ConveyorDeclaredSelection
 SmartFoundations.Upgrade.ConveyorGeometry.Policy
+SmartFoundations.Upgrade.ConveyorRecognition
 SmartFoundations.Upgrade.ConveyorRequestOwner
 SmartFoundations.Upgrade.GroupTransfer
 SmartFoundations.Upgrade.TierSelection
