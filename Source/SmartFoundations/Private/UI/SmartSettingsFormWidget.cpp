@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "UI/SmartSettingsFormWidget.h"
+#include "Features/PipeAutoConnect/SFPipeTierSettings.h"
 #include "UI/SmartSettingsFormWidgetImpl.h"
 #include "UI/SFPanelStyle.h"
 #include "Buildables/FGBuildableManufacturer.h"
@@ -773,21 +774,18 @@ void USmartSettingsFormWidget::RefreshContextControls()
             const bool bIsPowerPole = AutoConnectService->IsPowerPoleHologram(ActiveHologram);
             const bool bIsScaleDaisyAvailable = SubsystemPtr->IsScaleDaisyChainAvailable(ActiveHologram);
             const bool bIsStackableConveyorPole = USFAutoConnectService::IsBeltSupportHologram(ActiveHologram);
-            const bool bIsStackablePipeSupport = AutoConnectService->IsStackablePipelineSupportHologram(ActiveHologram);
+            const bool bIsPipeSupport = AutoConnectService->IsPipeSupportHologram(ActiveHologram);
             const bool bIsPassthroughPipe = USFAutoConnectService::IsPassthroughPipeHologram(ActiveHologram);
-            // #404: wall pipeline supports are AC-capable (they route ToBuilding like stackable
-            // supports) but were the one pipe type missing from the section gate below.
-            const bool bIsWallPipelineSupport = USFAutoConnectService::IsWallPipelineSupportHologram(ActiveHologram);
             const bool bIsStackableHypertubeSupport = AutoConnectService->IsHypertubeAutoConnectSupportHologram(ActiveHologram);
 
             // [#494] Logistics holograms only - deliberately NOT bIsScaleDaisyAvailable, which is
             // true for recipe-bearing factories. See the flag's declaration comment.
             bIsLogisticsAutoConnectHologram = bIsDistributor || bIsPipeJunction || bIsPowerPole
-                || bIsStackableConveyorPole || bIsStackablePipeSupport || bIsPassthroughPipe
-                || bIsWallPipelineSupport || bIsStackableHypertubeSupport;
+                || bIsStackableConveyorPole || bIsPipeSupport || bIsPassthroughPipe
+                || bIsStackableHypertubeSupport;
 
-            UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("Settings Form: Hologram=%s, IsDistributor=%d, IsPipeJunction=%d, IsPowerPole=%d, IsBeltSupport=%d, IsStackablePipeSupport=%d, IsPassthroughPipe=%d, IsWallPipeSupport=%d"),
-                *ActiveHologram->GetClass()->GetName(), bIsDistributor, bIsPipeJunction, bIsPowerPole, bIsStackableConveyorPole, bIsStackablePipeSupport, bIsPassthroughPipe, bIsWallPipelineSupport);
+            UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("Settings Form: Hologram=%s, IsDistributor=%d, IsPipeJunction=%d, IsPowerPole=%d, IsBeltSupport=%d, IsPipeSupport=%d, IsPassthroughPipe=%d"),
+                *ActiveHologram->GetClass()->GetName(), bIsDistributor, bIsPipeJunction, bIsPowerPole, bIsStackableConveyorPole, bIsPipeSupport, bIsPassthroughPipe);
 
             if (bIsDistributor)
             {
@@ -934,12 +932,11 @@ void USmartSettingsFormWidget::RefreshContextControls()
                 }
             }
 
-            if (bIsStackablePipeSupport || bIsPassthroughPipe || bIsWallPipelineSupport)
+            if (bIsPipeSupport || bIsPassthroughPipe)
             {
                 bHasAnyAutoConnectContext = true;
 
-                // Show pipe auto-connect controls (shared for stackable/wall pipe supports and floor
-                // holes - all three connect ToBuilding only, which is the tier this panel shows)
+                // The support section has one tier for both scaled supports and floor holes.
                 if (PipeAutoConnectContainer)
                 {
                     PopulatePipeTierComboBoxes();
@@ -956,7 +953,7 @@ void USmartSettingsFormWidget::RefreshContextControls()
                     AutoConnectLines += FText::Format(
                         LOCTEXT("Summary_PipeSupport", "{0}: {1}, tier: {2}, style: {3}"),
                         BuildableName, DescribeEnabled(Settings.bPipeAutoConnectEnabled),
-                        FText::FromString(DescribePipeTier(Settings.PipeTierMain)), DescribePipeStyle(Settings.bPipeIndicator)).ToString();
+                        FText::FromString(DescribePipeTier(SFPipeTierSettings::GetSupportTier(Settings))), DescribePipeStyle(Settings.bPipeIndicator)).ToString();
                 }
             }
 

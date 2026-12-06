@@ -6,6 +6,7 @@
  */
 
 #include "Shared/SFSupportGridFrame.h"
+#include "Features/PipeAutoConnect/SFPipeTierSettings.h"
 #include "Shared/Conduits/SFConveyanceLength.h"
 #include "Features/AutoConnect/SFAutoConnectServiceImpl.h"
 #include "Features/HypertubeAutoConnect/SFHypertubeSpanBuilder.h"   // #405: SFHypertube::BuildOrUpdateSpan (new slice)
@@ -541,7 +542,7 @@ void USFAutoConnectService::ProcessStackablePipelineSupports(AFGHologram* Parent
 	// ========================================================================
 
 	// Get pipe tier and style from global settings
-	int32 PipeTier = RuntimeSettings.PipeTierMain;
+	int32 PipeTier = SFPipeTierSettings::GetSupportTier(RuntimeSettings);
 	bool bWithIndicator = RuntimeSettings.bPipeIndicator;
 	
 	// Handle tier 0 (Auto mode) - resolve to highest unlocked tier

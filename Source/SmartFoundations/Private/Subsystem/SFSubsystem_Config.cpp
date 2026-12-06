@@ -6,6 +6,7 @@
  */
 
 #include "Subsystem/SFSubsystemImpl.h"
+#include "Features/PipeAutoConnect/SFPipeTierSettings.h"
 #include "Holograms/Core/SFSignSupportMode.h"
 #include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "Features/Extend/Net/SFExtendAuthorityScope.h"
@@ -1213,15 +1214,16 @@ void USFSubsystem::CycleAutoConnectSetting()
             break;
         }
     }
-    else if (USFAutoConnectService::IsPassthroughPipeHologram(ActiveHologram.Get()))
+    else if (bIsStackablePipe || USFAutoConnectService::IsPassthroughPipeHologram(ActiveHologram.Get()))
     {
-        // Floor Hole Pipe cycle: Enabled -> To Building Tier -> Indicator -> Routing Mode -> Enabled
+        // Supports and floor holes share the single tier exposed by the Smart Panel.
         switch (CurrentAutoConnectSetting)
         {
         case EAutoConnectSetting::Enabled:
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeTierToBuilding;
+            CurrentAutoConnectSetting = SFPipeTierSettings::SupportControl;
             break;
-        case EAutoConnectSetting::PipeTierToBuilding:
+        case EAutoConnectSetting::PipeTierMain: // Active pipe Walking edits Main.
+        case SFPipeTierSettings::SupportControl:
             CurrentAutoConnectSetting = EAutoConnectSetting::PipeIndicator;
             break;
         case EAutoConnectSetting::PipeIndicator:
@@ -1249,30 +1251,6 @@ void USFSubsystem::CycleAutoConnectSetting()
             break;
         default:
             CurrentAutoConnectSetting = EAutoConnectSetting::HypertubeEnabled;
-            break;
-        }
-    }
-    else if (bIsStackablePipe)
-    {
-        // Stackable Pipe cycle: Enabled -> Main Tier -> Indicator -> Routing Mode -> Enabled
-        // NOTE: No TierToBuilding - stackable pipes only connect to each other, not buildings
-        switch (CurrentAutoConnectSetting)
-        {
-        case EAutoConnectSetting::Enabled:
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeTierMain;
-            break;
-        case EAutoConnectSetting::PipeTierMain:
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeIndicator;
-            break;
-        case EAutoConnectSetting::PipeIndicator:
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeRoutingMode;
-            break;
-        case EAutoConnectSetting::PipeRoutingMode:
-            CurrentAutoConnectSetting = EAutoConnectSetting::Enabled;
-            break;
-        default:
-            // If on unrelated setting, jump to first pipe setting
-            CurrentAutoConnectSetting = EAutoConnectSetting::Enabled;
             break;
         }
     }
@@ -1354,8 +1332,20 @@ USFSubsystem::EAutoConnectSetting USFSubsystem::ResolveSelectableAutoConnectSett
         case EAutoConnectSetting::StackableBeltEnabled: return EAutoConnectSetting::StackableBeltTier;
         case EAutoConnectSetting::Enabled: return EAutoConnectSetting::PipeTierMain;
         case EAutoConnectSetting::HypertubeEnabled: return EAutoConnectSetting::HypertubeRoutingMode;
+        case SFPipeTierSettings::SupportControl:
+            if (Walk->GetConveyanceType() == ESFWalkConveyanceType::Pipe) return EAutoConnectSetting::PipeTierMain;
+            break;
         default: break;
         }
+        return Setting;
+    }
+
+    // The previous hologram may have left the HUD on a junction's Main tier.
+    if (Setting == EAutoConnectSetting::PipeTierMain && AutoConnectService
+        && (AutoConnectService->IsPipeSupportHologram(ActiveHologram.Get())
+            || USFAutoConnectService::IsPassthroughPipeHologram(ActiveHologram.Get())))
+    {
+        return SFPipeTierSettings::SupportControl;
     }
     return Setting;
 }
@@ -1418,8 +1408,7 @@ void USFSubsystem::AdjustAutoConnectSetting(int32 Delta)
     case EAutoConnectSetting::PipeTierMain:
     case EAutoConnectSetting::PipeTierToBuilding:
         {
-            int32& Tier = CurrentAutoConnectSetting == EAutoConnectSetting::PipeTierMain
-                ? AutoConnectRuntimeSettings.PipeTierMain : AutoConnectRuntimeSettings.PipeTierToBuilding;
+            int32& Tier = SFPipeTierSettings::Value(AutoConnectRuntimeSettings, CurrentAutoConnectSetting);
             Tier = FMath::Clamp(Tier + Delta, 0, GetHighestUnlockedPipeTier(LastController.Get()));
         }
         break;
