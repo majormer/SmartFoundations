@@ -15,7 +15,7 @@ public:
     static void InstallNativeHooks();
     static void Update(AFGBlueprintHologram* Root);
     static void Reset(AFGHologram* Root);
-    static void ResetAll();
+    static void ResetForWorld(const UWorld* World);
     static void Capture(AFGHologram* Root, TArray<FSFBlueprintRailPlanEntry>& Plan, TArray<FItemAmount>& Cost);
     static bool IsBounded(const TArray<FSFBlueprintRailPlanEntry>& Plan);
     static bool SamePortIdentity(const FSFBlueprintRailPort& A, const FSFBlueprintRailPort& B);

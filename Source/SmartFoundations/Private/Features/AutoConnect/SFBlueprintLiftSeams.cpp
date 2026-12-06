@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/AutoConnect/SFBlueprintLiftSeams.h"
+#include "SFBlueprintSeamWorld.h"
 #include "Features/AutoConnect/SFBlueprintLiftValidation.h"
 #include "Features/AutoConnect/SFBlueprintSeamService.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
@@ -115,6 +116,11 @@ void FSFBlueprintLiftSeams::RetireProbe(AFGBlueprintHologram* Root, AFGHologram*
     Root->mChildren.Remove(Probe);
     for (auto It = Root->mChildrenNameLookupMap.CreateIterator(); It; ++It)
         if (It.Value() == Probe) It.RemoveCurrent();
+}
+
+void FSFBlueprintLiftSeams::ResetAlignmentForWorld(const UWorld* World)
+{
+    SFBlueprintSeamWorld::Retire(LiftAlignmentStates, World);
 }
 
 FString FSFBlueprintLiftSeams::Describe(AFGBlueprintHologram* Root)

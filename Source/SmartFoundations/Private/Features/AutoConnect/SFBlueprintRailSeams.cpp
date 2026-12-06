@@ -2,6 +2,7 @@
 #include "Features/AutoConnect/SFBlueprintRailSeams.h"
 #include "SmartFoundations.h"
 #include "SFBlueprintRailSourceIdentity.h"
+#include "SFBlueprintSeamWorld.h"
 #include "Features/Scaling/SFScalingSpec.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
 #include "Holograms/Core/SFScalingSpecExpansion.h"
@@ -121,20 +122,21 @@ void FSFBlueprintRailSeams::Discard(FSession& Session)
     for (auto& R : Session.Records)
     {
         if (R->Native) R->Native->ResetAutomaticConnections();
-        if (auto* B = R->Blueprint.Get())
+        auto* B = R->Blueprint.Get();
+        for (auto& Child : R->Children) if (auto* C = Child.Get())
         {
-            for (auto& Child : R->Children) if (auto* C = Child.Get())
+            if (B)
             {
                 B->mChildren.Remove(C);
-                ManagedNudgeSkips.Remove(C);
                 for (auto It = B->mChildrenNameLookupMap.CreateIterator(); It; ++It) if (It.Value() == C) It.RemoveCurrent();
-                C->Destroy();
             }
-            for (auto& Port : R->Duplicates) if (auto* C = Port.Get())
-            {
-                B->mDuplicateConnectionToOriginalMap.Remove(C);
-                C->DestroyComponent();
-            }
+            ManagedNudgeSkips.Remove(C);
+            C->Destroy();
+        }
+        for (auto& Port : R->Duplicates) if (auto* C = Port.Get())
+        {
+            if (B) B->mDuplicateConnectionToOriginalMap.Remove(C);
+            C->DestroyComponent();
         }
         R->Native.Reset();
     }
@@ -146,11 +148,11 @@ void FSFBlueprintRailSeams::Reset(AFGHologram* Root)
     auto* Blueprint = Cast<AFGBlueprintHologram>(Root);
     if (auto* S = Sessions().Find(Blueprint)) { Discard(**S); Sessions().Remove(Blueprint); }
 }
-void FSFBlueprintRailSeams::ResetAll()
+void FSFBlueprintRailSeams::ResetForWorld(const UWorld* World)
 {
-    for (auto& Pair : Sessions()) Discard(*Pair.Value);
-    Sessions().Reset();
-    ManagedNudgeSkips.Reset();
+    SFBlueprintSeamWorld::Retire(Sessions(), World,
+        [](AFGBlueprintHologram*, TSharedPtr<FSession>& Session) { Discard(*Session); });
+    SFBlueprintSeamWorld::Retire(ManagedNudgeSkips, World);
 }
 
 void FSFBlueprintRailSeams::Update(AFGBlueprintHologram* Root)

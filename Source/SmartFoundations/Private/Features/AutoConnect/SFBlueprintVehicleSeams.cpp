@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/AutoConnect/SFBlueprintVehicleSeams.h"
+#include "SFBlueprintSeamWorld.h"
 #include "SmartFoundations.h"
 #include "Features/AutoConnect/SFBlueprintVehicleAdapter.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
@@ -149,7 +150,11 @@ void FSFBlueprintVehicleSeams::Reset(AFGHologram* Root)
 {
     SFBlueprintVehicleState::Sessions.Remove(Cast<AFGBlueprintHologram>(Root));
 }
-void FSFBlueprintVehicleSeams::ResetAll() { SFBlueprintVehicleState::Sessions.Reset(); }
+void FSFBlueprintVehicleSeams::ResetForWorld(const UWorld* World)
+{
+    SFBlueprintSeamWorld::Retire(SFBlueprintVehicleState::Sessions, World);
+    SFBlueprintSeamWorld::Retire(SFBlueprintVehicleState::ReplacementOwners, World);
+}
 
 void FSFBlueprintVehicleSeams::Update(AFGBlueprintHologram* Root)
 {

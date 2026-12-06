@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/AutoConnect/SFBlueprintLiftSeams.h"
 #include "Features/AutoConnect/SFBlueprintLiftValidation.h"
+#include "SFBlueprintSeamWorld.h"
 #include "SmartFoundations.h"
 #include "Features/AutoConnect/SFBlueprintSeamService.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
@@ -126,22 +127,26 @@ bool FSFBlueprintLiftSeams::SamePort(const FSFBlueprintLiftPort& A, const FSFBlu
         && LiftSamePose(A.OwnerPose, B.OwnerPose) && LiftSamePose(A.PortLocalPose, B.PortLocalPose);
 }
 
-void FSFBlueprintLiftSeams::ResetPreview(AFGHologram* Hologram)
+void FSFBlueprintLiftSeams::ReleasePreview(AFGBlueprintHologram* Root)
 {
-    auto* Root = Cast<AFGBlueprintHologram>(Hologram);
     if (auto* State = BlueprintLiftTransactions.Find(Root))
         for (auto& R : State->Routes) if (R.Helper)
         { RetireProbe(Root, R.Helper->GetHologram()); R.Helper->DestroyPreview(); }
-    BlueprintLiftTransactions.Remove(Root);
     FSFBlueprintSeamService::ReleaseLiftTailConnectors(Root);
 }
 
-void FSFBlueprintLiftSeams::ResetAllPreviews()
+void FSFBlueprintLiftSeams::ResetPreview(AFGHologram* Hologram)
 {
-    TArray<TWeakObjectPtr<AFGBlueprintHologram>> Roots;
-    BlueprintLiftTransactions.GetKeys(Roots);
-    for (const auto& Root : Roots) if (Root.IsValid()) ResetPreview(Root.Get());
-    BlueprintLiftTransactions.Reset();
+    auto* Root = Cast<AFGBlueprintHologram>(Hologram);
+    ReleasePreview(Root);
+    BlueprintLiftTransactions.Remove(Root);
+}
+
+void FSFBlueprintLiftSeams::ResetForWorld(const UWorld* World)
+{
+    SFBlueprintSeamWorld::Retire(BlueprintLiftTransactions, World,
+        [](AFGBlueprintHologram* Root, FLiftSeamTransaction&) { if (Root) ReleasePreview(Root); });
+    ResetAlignmentForWorld(World);
 }
 
 void FSFBlueprintLiftSeams::UpdatePreview(AFGBlueprintHologram* Root, USFSubsystem* Subsystem, USFAutoConnectService* Service)
