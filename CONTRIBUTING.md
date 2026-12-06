@@ -19,6 +19,8 @@ Thank you for your interest in contributing to Smart! Contributions are welcome 
 4. **Test your changes** locally using Alpakit before submitting.
 5. **Keep pull requests focused.** One change per PR makes review faster and merge conflicts smaller.
 
+For a change that protects stored data, see the [Restore preset writer](Source/SmartFoundations/Private/Features/Restore/SFRestoreService_PresetWrite.cpp). `SavePreset` creates a new entry. To update one, capture its revision with `GetPresetOverwriteToken`, ask the player, then pass that revision to `ReplaceConfirmedPreset` on Yes. If the file changed in the meantime, the caller must obtain fresh confirmation. The [writer tests](Source/SmartFoundations/Private/Features/Restore/SFPresetReplacementTests.cpp) check the original bytes after a failed write, and the [Panel tests](Source/SmartFoundations/Private/UI/SFInterfaceWorkflowTests.cpp) exercise the actual confirmation callbacks.
+
 ### World-grid alignment checks
 
 For changes to placement, guides, previews, connections, or copies of building settings, repeat the same layout at world yaws of 0°, 90°, 180°, and 270°. Add two separate comparisons. Translate the layout by a measured offset that the native snap grid cannot absorb, then rotate the layout by a supported non-cardinal angle. Use the same surface, settings, and relative positions for each comparison.

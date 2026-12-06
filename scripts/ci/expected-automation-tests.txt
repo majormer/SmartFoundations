@@ -79,6 +79,8 @@ SmartFoundations.Interface.ExtendSourceSelection
 SmartFoundations.Interface.LayoutBounds
 SmartFoundations.Interface.OwnershipDrafts
 SmartFoundations.Interface.PanelToggleClose
+SmartFoundations.Interface.PresetImportConfirmation
+SmartFoundations.Interface.PresetOverwrite
 SmartFoundations.Interface.TabbedRestoreDrafts
 SmartFoundations.Interface.UpgradeMethodState
 SmartFoundations.Interface.UpgradeTargetSelection
@@ -104,6 +106,8 @@ SmartFoundations.Restore.Lanes.LegacyRecovery
 SmartFoundations.Restore.Lanes.SocketNormals
 SmartFoundations.Restore.Power.ChainPlan
 SmartFoundations.Restore.Power.LegacyPlan
+SmartFoundations.Restore.PresetWrite.ConfirmedReplacement
+SmartFoundations.Restore.PresetWrite.CreateOnly
 SmartFoundations.Scaling.BeamChildState
 SmartFoundations.Scaling.GridPaymentRequestLifetime
 SmartFoundations.Scaling.HypertubeSupportSelectedState

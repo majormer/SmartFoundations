@@ -822,6 +822,8 @@ void USmartSettingsFormWidget::UpdateGridDirectionLabel(UTextBlock* Label, bool 
 
 void USmartSettingsFormWidget::NativeDestruct()
 {
+    PendingConfirmCallback = nullptr;
+    bWaitingForConfirmation = false;
     CancelExtendSourceSelection();
     // [#427] Stop the live Extend-clipboard refresh.
     if (UWorld* World = GetWorld())
@@ -1278,11 +1280,12 @@ void USmartSettingsFormWidget::ShowConfirmationDialog(const FString& Title, cons
     {
         // No dialog widget available, just proceed
         UE_LOG(LogSmartFoundations, Verbose, TEXT("Settings Form: Confirmation dialog not available, proceeding anyway"));
-        if (PendingConfirmCallback)
-        {
-            PendingConfirmCallback();
-        }
+        TFunction<void()> Fallback = MoveTemp(PendingConfirmCallback);
         bWaitingForConfirmation = false;
+        if (Fallback)
+        {
+            Fallback();
+        }
         return;
     }
 
@@ -1327,15 +1330,15 @@ void USmartSettingsFormWidget::HideConfirmationDialog()
 
 void USmartSettingsFormWidget::OnConfirmYesClicked()
 {
-    UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("Settings Form: User confirmed large grid operation"));
-
-    HideConfirmationDialog();
-
-    // Execute the pending callback
-    if (PendingConfirmCallback)
+    if (!bWaitingForConfirmation)
     {
-        PendingConfirmCallback();
-        PendingConfirmCallback = nullptr;
+        return;
+    }
+    TFunction<void()> Confirmed = MoveTemp(PendingConfirmCallback);
+    HideConfirmationDialog();
+    if (Confirmed)
+    {
+        Confirmed();
     }
 }
 

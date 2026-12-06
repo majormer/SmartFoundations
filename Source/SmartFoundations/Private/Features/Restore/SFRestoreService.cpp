@@ -1682,17 +1682,18 @@ bool USFRestoreService::JsonToPreset(const TSharedPtr<FJsonObject>& JsonObj, FSF
 		return false;
 	}
 
-	OutPreset.Version = static_cast<int32>(VersionValue);
-	if (OutPreset.Version < SF_RESTORE_MIN_SUPPORTED_PRESET_VERSION || OutPreset.Version > SF_RESTORE_PRESET_VERSION)
+	if (VersionValue < SF_RESTORE_MIN_SUPPORTED_PRESET_VERSION || VersionValue > SF_RESTORE_PRESET_VERSION ||
+		VersionValue != FMath::TruncToDouble(VersionValue))
 	{
 		SF_RESTORE_DIAGNOSTIC_LOG(LogSmartFoundations, Warning,
-			TEXT("[SmartRestore] JsonToPreset rejected preset '%s': unsupported version %d (supported %d-%d)"),
+			TEXT("[SmartRestore] JsonToPreset rejected preset '%s': unsupported version %g (supported %d-%d)"),
 			*OutPreset.Name,
-			OutPreset.Version,
+			VersionValue,
 			SF_RESTORE_MIN_SUPPORTED_PRESET_VERSION,
 			SF_RESTORE_PRESET_VERSION);
 		return false;
 	}
+	OutPreset.Version = static_cast<int32>(VersionValue);
 	JsonObj->TryGetStringField(TEXT("description"), OutPreset.Description);
 	JsonObj->TryGetStringField(TEXT("createdAt"), OutPreset.CreatedAt);
 	JsonObj->TryGetStringField(TEXT("updatedAt"), OutPreset.UpdatedAt);
@@ -1820,6 +1821,12 @@ bool USFRestoreService::JsonToPreset(const TSharedPtr<FJsonObject>& JsonObj, FSF
 
 FString USFRestoreService::GetPresetsDir() const
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (!PresetsDirOverride.IsEmpty())
+	{
+		return PresetsDirOverride;
+	}
+#endif
 	return FPaths::Combine(FPaths::ProjectUserDir(), TEXT("SmartFoundations"), TEXT("Presets"));
 }
 
@@ -1845,107 +1852,6 @@ FString USFRestoreService::SanitizeFileName(const FString& Name) const
 FString USFRestoreService::GetPresetFilePath(const FString& Name) const
 {
 	return FPaths::Combine(GetPresetsDir(), SanitizeFileName(Name) + TEXT(".json"));
-}
-
-bool USFRestoreService::SavePreset(const FSFRestorePreset& Preset)
-{
-	// Update timestamp
-	FSFRestorePreset MutablePreset = Preset;
-	MutablePreset.Version = SF_RESTORE_PRESET_VERSION;
-	const FString NowIso = FDateTime::UtcNow().ToIso8601();
-	if (MutablePreset.CreatedAt.IsEmpty())
-	{
-		MutablePreset.CreatedAt = NowIso;
-	}
-	MutablePreset.UpdatedAt = NowIso;
-
-	const FString FilePath = GetPresetFilePath(MutablePreset.Name);
-	const FString Dir = FPaths::GetPath(FilePath);
-
-	// Check for filename collisions — different preset names can map to the same file
-	IPlatformFile& PlatformFile = FPlatformFileManager::Get().GetPlatformFile();
-	if (PlatformFile.FileExists(*FilePath))
-	{
-		FString ExistingJson;
-		if (FFileHelper::LoadFileToString(ExistingJson, *FilePath))
-		{
-			TSharedPtr<FJsonObject> ExistingObj;
-			TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(ExistingJson);
-			if (FJsonSerializer::Deserialize(Reader, ExistingObj) && ExistingObj.IsValid())
-			{
-				FString ExistingName = ExistingObj->GetStringField(TEXT("name"));
-				if (ExistingName != MutablePreset.Name)
-				{
-					SF_RESTORE_DIAGNOSTIC_LOG(LogSmartFoundations, Warning,
-						TEXT("[SmartRestore] SavePreset: Name collision — '%s' would overwrite '%s' at %s"),
-						*MutablePreset.Name, *ExistingName, *FilePath);
-					return false;
-				}
-
-				FSFRestorePreset ExistingPreset;
-				if (JsonToPreset(ExistingObj, ExistingPreset))
-				{
-					if (!ExistingPreset.CreatedAt.IsEmpty())
-					{
-						MutablePreset.CreatedAt = ExistingPreset.CreatedAt;
-					}
-					if (MutablePreset.Description.IsEmpty() && !ExistingPreset.Description.IsEmpty())
-					{
-						MutablePreset.Description = ExistingPreset.Description;
-					}
-				}
-			}
-		}
-	}
-
-	// Ensure directory exists
-	if (!PlatformFile.DirectoryExists(*Dir))
-	{
-		PlatformFile.CreateDirectoryTree(*Dir);
-	}
-
-	// Serialize to JSON
-	TSharedPtr<FJsonObject> JsonObj = PresetToJson(MutablePreset);
-	FString JsonString;
-	TSharedRef<TJsonWriter<>> Writer = TJsonWriterFactory<>::Create(&JsonString);
-	FJsonSerializer::Serialize(JsonObj.ToSharedRef(), Writer);
-
-	// Write to file
-	if (!FFileHelper::SaveStringToFile(JsonString, *FilePath))
-	{
-		SF_RESTORE_DIAGNOSTIC_LOG(LogSmartFoundations, Warning,
-			TEXT("[SmartRestore] Failed to save preset '%s' to %s"),
-			*MutablePreset.Name, *FilePath);
-		return false;
-	}
-
-	SF_RESTORE_DIAGNOSTIC_LOG(LogSmartFoundations, Log,
-		TEXT("[SmartRestore] Saved preset '%s' to %s"),
-		*MutablePreset.Name, *FilePath);
-	return true;
-}
-
-bool USFRestoreService::DeletePreset(const FString& Name)
-{
-	const FString FilePath = GetPresetFilePath(Name);
-
-	IPlatformFile& PlatformFile = FPlatformFileManager::Get().GetPlatformFile();
-	if (!PlatformFile.FileExists(*FilePath))
-	{
-		SF_RESTORE_DIAGNOSTIC_LOG(LogSmartFoundations, Warning,
-			TEXT("[SmartRestore] Preset '%s' not found at %s"), *Name, *FilePath);
-		return false;
-	}
-
-	if (!PlatformFile.DeleteFile(*FilePath))
-	{
-		SF_RESTORE_DIAGNOSTIC_LOG(LogSmartFoundations, Warning,
-			TEXT("[SmartRestore] Failed to delete preset '%s' at %s"), *Name, *FilePath);
-		return false;
-	}
-
-	SF_RESTORE_DIAGNOSTIC_LOG(LogSmartFoundations, Log, TEXT("[SmartRestore] Deleted preset '%s'"), *Name);
-	return true;
 }
 
 TArray<FSFRestorePreset> USFRestoreService::LoadAllPresets() const
