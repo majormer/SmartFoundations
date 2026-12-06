@@ -30,9 +30,9 @@ UE split: `Public/` (headers other code includes) and `Private/` (implementation
 
 - **`Subsystem/`** — `USFSubsystem`, the central facade and owner, plus shared hologram,
    validation, position, input, and performance helpers.
-- **`Features/<Feature>/`** — feature-owned logic. Current slices are `Arrows`,
-   `AutoConnect`, `Extend`, `HypertubeAutoConnect`, `PipeAutoConnect`,
-   `PowerAutoConnect`, `Restore`, `Scaling`, `Spacing`, `Upgrade`, and `Walk`.
+- **[`Features/<Feature>/`](../Source/SmartFoundations/Private/Features)** contains each feature’s
+   implementation and its local tests. Look here for placement modes, connection families,
+   Dismantle, Camera, Arrows and Observer Preview.
 - **`Holograms/`** — shared hologram behavior and adapters for vanilla hologram families.
    Smart! extends several branches of the vanilla hierarchy rather than routing every adapter
    through one Smart! base class. Grid placement uses parent and child holograms.
@@ -98,6 +98,16 @@ retry, compare the quoted cost with the charge and inspect the placed connection
 The [authority isolation tests](../Source/SmartFoundations/Private/Features/Extend/Net/SFExtendAuthorityScopeTests.cpp)
 and [operation registry tests](../Source/SmartFoundations/Private/Core/Construction/SFConstructionOperationRegistryTests.cpp)
 give independent examples of builder state and request identity.
+
+### A nearby player sees only the base hologram
+
+Start with the [Observer Preview divergence map](../Source/SmartFoundations/Private/Features/ObserverPreview/SFObserverPreviewSubsystem.cpp).
+On the builder, `Publish` captures the grid. If only detached Walking spans are missing,
+check [which actors the build owner supplies](../Source/SmartFoundations/Private/Features/Walk/SFWalkDetachedPreviewTests.cpp).
+On the server, `Relay` assembles a revision for that builder and `SendPendingFragments` selects nearby observers.
+On the observer, `Receive` assembles the frame and `UpdateVisual` creates or clears its visual copy.
+For a partial or lingering frame, start with the [fragment and expiry tests](../Source/SmartFoundations/Private/Features/ObserverPreview/SFObserverPreviewSnapshotTests.cpp).
+To verify the visible result, compare the builder and observer during an update, a build and a cancellation.
 
 ### Other entry points
 
