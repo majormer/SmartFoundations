@@ -21,6 +21,12 @@ any control, HUD-navigation, or transform-input code.
    Route equivalent key, wheel and Panel edits through it. Resolve player-relative input
    against the current facing before applying the building-local edit. The Panel uses
    absolute axes. Extend keeps its Chain/Rows interpretation and Walking edits its active segment.
+   Before adding a shortcut, trace the existing adjustment for that value in the
+   [input handler](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Input.cpp).
+   Identify when the command is available and which build or segment it may edit.
+   For example, a shortcut for the current Scaling Steps adjustment inherits the held
+   and latched Steps routes. Giving it a meaning in Walking is a separate player behavior.
+   Keep availability with the owning feature so the shortcut and its HUD hint agree.
 2. Put persistent defaults and per-notch preferences in [Mod Settings](Config-Settings-Guide.md).
    Keep the current build and uncommitted Panel draft separate. For example, a player can
    select a 1.2 m spacing increment. [RefreshScrollIncrements](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Config.cpp)
@@ -40,6 +46,10 @@ any control, HUD-navigation, or transform-input code.
    shows how to register the authored context, rebind and unbind a key, load the Panel class and
    inspect the child poses. Register new automation names in the [CI manifest](../../scripts/ci/expected-automation-tests.txt)
    and confirm that disconnecting a required binding in a disposable checkout makes a test fail.
+   For a mode-specific shortcut, exercise the active mode and the same input after leaving
+   it or entering a neighboring mode. Check the intended state change and whether the
+   other mode's grid or segment was edited. For a Panel control, exercise its own draft
+   and Apply behavior even when the keyboard modifier is released.
 
 ---
 
