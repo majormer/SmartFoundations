@@ -27,6 +27,9 @@ public:
     static void Construct(AFGBlueprintHologram* Root, const TArray<AActor*>& Copies, FNetConstructionID ID, TArray<AActor*>& Seams);
 
 private:
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FSFBlueprintRailWorldTeardownTest;
+#endif
     struct FSession;
     static TMap<TWeakObjectPtr<AFGBlueprintHologram>, TSharedPtr<FSession>>& Sessions();
     static FSFBlueprintRailPort CapturePort(class UFGRailroadTrackConnectionComponent* Port, const TMap<AFGBlueprintHologram*, FIntVector>& Cells);

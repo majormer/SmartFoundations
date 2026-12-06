@@ -423,3 +423,44 @@ void FSFBlueprintLiftSeams::Construct(AFGBlueprintHologram* Root, const TArray<A
     UE_LOG(LogSmartFoundations, Log, TEXT("Blueprint lift seams materialized: %d routes, %d actors; exact links retained for native-phase admission, parent payment separate."),
         ExpectedRoutes, Seams.Num());
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "SFBlueprintSeamWorldTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFBlueprintLiftWorldTeardownTest, "SmartFoundations.AutoConnect.BlueprintSeamWorld.Lift",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFBlueprintLiftWorldTeardownTest::RunTest(const FString& Parameters)
+{
+    FSFBlueprintSeamTestWorld A, B;
+    auto Stage = [](AFGBlueprintHologram* Root, int32 Tier)
+    {
+        auto& State = BlueprintLiftTransactions.Add(Root);
+        State.bRequired = State.bValid = State.bPrepared = true;
+        State.Routes.AddDefaulted_GetRef().Entry.Tier = Tier;
+    };
+    Stage(A.Root, 2);
+    Stage(B.Root, 4);
+    auto* Orphan = A.World->SpawnActor<AFGBlueprintHologram>();
+    const TWeakObjectPtr<AFGBlueprintHologram> InvalidKey(Orphan);
+    Stage(Orphan, 1);
+    Orphan->Destroy();
+    TestFalse(TEXT("Stale root is invalid before cleanup"), InvalidKey.IsValid());
+    TestTrue(TEXT("Both lift plans are prepared before shutdown"),
+        FSFBlueprintLiftSeams::IsPrepared(A.Root) && FSFBlueprintLiftSeams::IsPrepared(B.Root));
+
+    A.Service->Shutdown();
+    A.Service->Shutdown();
+    FSFScalingSpec PlanA, PlanB;
+    FSFBlueprintLiftSeams::Capture(A.Root, PlanA);
+    FSFBlueprintLiftSeams::Capture(B.Root, PlanB);
+    TestFalse(TEXT("World A lift plan retired"), PlanA.bBlueprintLiftSeamsRequired);
+    TestFalse(TEXT("A stale lift session was retired"), BlueprintLiftTransactions.Contains(InvalidKey));
+    TestTrue(TEXT("World B lift plan remains prepared"), FSFBlueprintLiftSeams::IsPrepared(B.Root));
+    TestTrue(TEXT("World B can capture its original lift route"),
+        PlanB.bBlueprintLiftSeamsRequired && PlanB.BlueprintLiftSeams.Num() == 1 && PlanB.BlueprintLiftSeams[0].Tier == 4);
+    B.Service->Shutdown();
+    TestFalse(TEXT("World B can retire its own lift plan"), FSFBlueprintLiftSeams::IsPrepared(B.Root));
+    return !HasAnyErrors();
+}
+#endif

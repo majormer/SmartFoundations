@@ -315,3 +315,32 @@ bool FSFBlueprintLiftSeams::Align(AFGBlueprintHologram* Root, USFSubsystem* Subs
     Subsystem->UpdateCounterState(Counters);
     return true;
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "SFBlueprintSeamWorldTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFBlueprintLiftAlignmentWorldTeardownTest, "SmartFoundations.AutoConnect.BlueprintSeamWorld.LiftAlignment",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFBlueprintLiftAlignmentWorldTeardownTest::RunTest(const FString& Parameters)
+{
+    FSFBlueprintSeamTestWorld A, B;
+    LiftAlignmentStates.Add(A.Root).Verdict = TEXT("world A placement");
+    LiftAlignmentStates.Add(B.Root).Verdict = TEXT("world B placement");
+    auto* Orphan = A.World->SpawnActor<AFGBlueprintHologram>();
+    const TWeakObjectPtr<AFGBlueprintHologram> InvalidKey(Orphan);
+    LiftAlignmentStates.Add(InvalidKey);
+    Orphan->Destroy();
+    TestFalse(TEXT("Stale root is invalid before cleanup"), InvalidKey.IsValid());
+    A.Service->Shutdown();
+    TestFalse(TEXT("World A lift alignment was retired"), LiftAlignmentStates.Contains(A.Root));
+    TestFalse(TEXT("A stale alignment key was retired"), LiftAlignmentStates.Contains(InvalidKey));
+    TestEqual(TEXT("World B lift alignment was preserved"), FSFBlueprintLiftSeams::Describe(B.Root), FString(TEXT("world B placement")));
+    B.Service->Shutdown();
+    TestFalse(TEXT("World B can retire its own alignment"), LiftAlignmentStates.Contains(B.Root));
+    LiftAlignmentStates.Remove(A.Root);
+    LiftAlignmentStates.Remove(B.Root);
+    LiftAlignmentStates.Remove(InvalidKey);
+    return !HasAnyErrors();
+}
+#endif
