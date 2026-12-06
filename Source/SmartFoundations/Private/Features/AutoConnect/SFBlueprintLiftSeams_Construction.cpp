@@ -438,9 +438,14 @@ bool FSFBlueprintLiftWorldTeardownTest::RunTest(const FString& Parameters)
         auto& State = BlueprintLiftTransactions.Add(Root);
         State.bRequired = State.bValid = State.bPrepared = true;
         State.Routes.AddDefaulted_GetRef().Entry.Tier = Tier;
+        auto* Mouth = NewObject<UFGFactoryConnectionComponent>(Root);
+        Mouth->ComponentTags.Add(TEXT("SF_BlueprintLiftTail"));
+        Root->AddInstanceComponent(Mouth);
+        Mouth->RegisterComponent();
+        return TWeakObjectPtr<UFGFactoryConnectionComponent>(Mouth);
     };
-    Stage(A.Root, 2);
-    Stage(B.Root, 4);
+    const auto MouthA = Stage(A.Root, 2);
+    const auto MouthB = Stage(B.Root, 4);
     auto* Orphan = A.World->SpawnActor<AFGBlueprintHologram>();
     const TWeakObjectPtr<AFGBlueprintHologram> InvalidKey(Orphan);
     Stage(Orphan, 1);
@@ -455,12 +460,15 @@ bool FSFBlueprintLiftWorldTeardownTest::RunTest(const FString& Parameters)
     FSFBlueprintLiftSeams::Capture(A.Root, PlanA);
     FSFBlueprintLiftSeams::Capture(B.Root, PlanB);
     TestFalse(TEXT("World A lift plan retired"), PlanA.bBlueprintLiftSeamsRequired);
+    TestFalse(TEXT("World A retired its temporary lift connector"), MouthA.IsValid());
+    TestTrue(TEXT("World B temporary lift connector stays attached"), MouthB.IsValid() && MouthB->IsRegistered());
     TestFalse(TEXT("A stale lift session was retired"), BlueprintLiftTransactions.Contains(InvalidKey));
     TestTrue(TEXT("World B lift plan remains prepared"), FSFBlueprintLiftSeams::IsPrepared(B.Root));
     TestTrue(TEXT("World B can capture its original lift route"),
         PlanB.bBlueprintLiftSeamsRequired && PlanB.BlueprintLiftSeams.Num() == 1 && PlanB.BlueprintLiftSeams[0].Tier == 4);
     B.Service->Shutdown();
     TestFalse(TEXT("World B can retire its own lift plan"), FSFBlueprintLiftSeams::IsPrepared(B.Root));
+    TestFalse(TEXT("World B can retire its own temporary connector"), MouthB.IsValid());
     return !HasAnyErrors();
 }
 #endif
