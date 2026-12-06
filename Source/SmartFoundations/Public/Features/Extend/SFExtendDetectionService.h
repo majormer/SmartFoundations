@@ -39,6 +39,13 @@ enum class ESFExtendDirection : uint8
     Left        UMETA(DisplayName = "Left")
 };
 
+enum class ESFExtendSourceMatch : uint8
+{
+    WrongBuildClass,
+    IneligibleBuilding,
+    Eligible
+};
+
 /**
  * Service for detecting valid EXTEND targets and managing direction selection.
  */
@@ -57,6 +64,10 @@ public:
     void Shutdown();
 
     // ==================== Target Detection ====================
+
+    // Local source selection is independent of world and service initialization.
+    static bool SupportsSource(const AFGBuildable* Building);
+    static ESFExtendSourceMatch MatchSource(const AFGBuildable* Building, const AFGHologram* Hologram);
 
     /** Check if a building is a valid factory for extension */
     UFUNCTION(BlueprintCallable, Category = "Smart|Extend|Detection")
