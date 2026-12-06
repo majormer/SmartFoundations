@@ -52,17 +52,30 @@ consumer deliberately uses it, that consumer must explicitly own its schema sync
    python scripts/ci/check_mod_settings.py
    ```
    Fix any DRIFT before going further.
-7. **E — editor**: mirror the key in the `Smart_Config` Blueprint using the matching
-   `BP_ConfigProperty*`. Back up the asset first; edit the instantiated section/property objects
-   and save the loaded asset without compiling the Blueprint. Class-Defaults section edits can
-   compile away the instanced tree, leaving null sections. Copy the widget type from an existing
-   matching property and set `bRequiresWorldReload=false` on both the section and the new leaf.
+7. **E — authored menu.** Build the Editor target with the new native setting. In the
+   Unreal Editor Output Log, run [add_config_setting.py](../../scripts/add_config_setting.py)
+   with its full path, the section, the new key, and an existing menu entry to use as its widget.
+   For example, for a new `bMyToggle` Boolean in Building Behavior, enter the following,
+   substituting your path and compiled key.
+
+   ```text
+   py /path/to/SmartFoundations/scripts/add_config_setting.py BuildingBehavior bMyToggle --like BuildingBehavior.bPlayerRelativeControls
+   ```
+
+   Headless Editors accept the same script and arguments after `-run=pythonscript -script="..."`.
+   The command saves one entry in `Smart_Config`. Its default and labels come from the
+   compiled setting. For a float spin box with 0.1–8 m bounds, use
+   `--like BuildingBehavior.StepsIncrement`. For a belt-tier dropdown, use
+   `--like BeltAutoConnect.BeltLevelToBuilding`. The template supplies the bounds and enum.
+   Review those choices for the new feature. For a custom control or a new section, edit
+   the instanced objects in the Blueprint and save the asset. Compiling the Blueprint
+   during instance editing can erase the saved section tree.
 8. **Localize the labels and tooltips.** Gather the changed source and assets. Check that
    the new identities appear in the manifest, translate the new entries and compile.
    Run `python scripts/localization/verify_all.py --scope repository --compiled --report localization.json`
    to check the resulting catalogs and compiled resources. See the
    [localization guide](Localization.md#gather-reconcile-and-compile) for the gather and release commands.
-9. **Compile** C++ (Live Coding, or a normal build).
+9. **Verify the saved asset.** Reopen the Editor and run `SmartFoundations.Config.AssetParity`.
 10. **Cook once** and verify in-game (see checklist).
 
 Removing a setting: delete it from A–E (and the localization keys) and re-run the static check.
