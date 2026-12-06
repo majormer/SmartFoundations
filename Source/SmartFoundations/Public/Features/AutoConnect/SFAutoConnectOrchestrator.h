@@ -323,6 +323,7 @@ private:
 	 * 3. Sort by score and assign optimally
 	 */
 	void EvaluateConnections();
+	void EvaluateBeltManifolds(const TArray<AFGHologram*>& Distributors, const FTransform& ParentTransform);
 	
 	/**
 	 * Collect all potential connections between distributors and buildings.
