@@ -6,6 +6,7 @@
 #include "Subsystem/SFHologramDataService.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
 #include "Features/Restore/SFRestoreTypes.h"
+#include "Features/Upgrade/SFUpgradeExecutionService.h"
 #include "Features/AutoConnect/SFAutoConnectOrchestrator.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Holograms/Adapters/SFGenericAdapter.h"
@@ -19,6 +20,9 @@
 #include "InputKeyEventArgs.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "UI/SmartSettingsFormWidget.h"
+#include "UI/SFInterfaceCapabilities.h"
+#include "Hologram/FGConveyorLiftHologram.h"
+#include "Hologram/FGConveyorBeltHologram.h"
 #include "UObject/UnrealType.h"
 #include "Components/SpinBox.h"
 #include "Components/Button.h"
@@ -498,6 +502,26 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     Smart->ApplyAxisScaling(ESFScaleAxis::Y, 1, TEXT("Auto-hold forward row"));
     Smart->ApplyAxisScaling(ESFScaleAxis::Y, -1, TEXT("Auto-hold single cell after spacing"));
     TestFalse(TEXT("Single cell releases auto-hold ownership"), Smart->bAutoHoldActive);
+
+    // An ordinary lift offers both Scaling and optional tier replacement. A belt goes
+    // straight to its native Upgrade task. Optional eligibility must not suppress Scaling.
+    auto* Lift = World->SpawnActor<AFGConveyorLiftHologram>();
+    auto* Belt = World->SpawnActor<AFGConveyorBeltHologram>();
+    auto* BuildClass = FindFProperty<FClassProperty>(AFGHologram::StaticClass(), TEXT("mBuildClass"));
+    auto* Upgrade = NewObject<USFUpgradeExecutionService>(World);
+    Upgrade->Initialize(Smart);
+    UClass* LiftMk1 = Upgrade->GetBuildableClass(ESFUpgradeFamily::Lift, 1);
+    if (!TestNotNull(TEXT("Ordinary lift preview"), Lift) || !TestNotNull(TEXT("Belt preview"), Belt)
+        || !TestNotNull(TEXT("Hologram's build class"), BuildClass) || !TestNotNull(TEXT("Mk.1 lift"), LiftMk1)) return false;
+    BuildClass->SetObjectPropertyValue_InContainer(Lift, LiftMk1);
+    Smart->ActiveHologram = Lift;
+    const FSFInterfaceCapabilities LiftTasks = Smart->GetInterfaceCapabilities();
+    TestTrue(TEXT("Lift Scaling and optional Upgrade are both available"),
+        LiftTasks.DefaultTask == 0 && LiftTasks.Tasks[0].bAvailable && LiftTasks.Tasks[2].bAvailable);
+    Smart->ActiveHologram = Belt;
+    const FSFInterfaceCapabilities BeltTasks = Smart->GetInterfaceCapabilities();
+    TestTrue(TEXT("Native belt Upgrade retains priority over Scaling"),
+        BeltTasks.DefaultTask == 2 && !BeltTasks.Tasks[0].bAvailable && BeltTasks.Tasks[2].bAvailable);
     return true;
 }
 #endif

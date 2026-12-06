@@ -4,6 +4,7 @@
 #include "Features/Extend/Net/SFExtendAuthorityScope.h"
 #include "Holograms/Adapters/ISFHologramAdapter.h"
 #include "Services/SFGridSpawnerService.h"
+#include "Subsystem/SFPlacementPanelContext.h"
 
 void USFSubsystem::ApplyPlacementEdit(const FSFCounterState& NewState)
 {
@@ -17,8 +18,8 @@ void USFSubsystem::ApplyPlacementEdit(const FSFCounterState& NewState, const AFG
 	if (NewState.RotationZ == Applied.RotationZ && NewState.Equals(Applied)
 		&& EditingParent && EditingParent == GetActiveHologram()
 		&& CurrentAdapter && CurrentAdapter->GetHologram().Get() == EditingParent
-		&& !ShouldSuppressNormalGridChildren() && !IsWalkModeActive() && !IsWalkingOnlyContext()
-		&& !IsUpgradeCapableContext() && !FSFExtendAuthorityScope::IsActive(this))
+		&& !ShouldSuppressNormalGridChildren() && !IsWalkModeActive()
+		&& !FSFExtendAuthorityScope::IsActive(this) && FSFPlacementPanelContext(*this).bScaling)
 	{
 		return;
 	}
