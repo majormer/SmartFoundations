@@ -30,8 +30,14 @@ any control, HUD-navigation, or transform-input code.
    Read native grid axes from [ISFHologramAdapter::SupportsScalingAxis](../../Source/SmartFoundations/Public/Holograms/Adapters/ISFHologramAdapter.h).
    Water Extractor Extend offers X/Y, ordinary factory Extend also offers Z layers, and Walking owns its segment and bus controls.
 2. Put persistent defaults and per-notch preferences in [Mod Settings](Config-Settings-Guide.md).
-   Keep the current build and uncommitted Panel draft separate. For example, a player can
-   select a 1.2 m spacing increment. [RefreshScrollIncrements](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Config.cpp)
+   When an option changes what a grid command does, the feature reads that option for both surfaces.
+   The shortcut edits a copy of the applied grid. The Panel passes the draft from
+   [ReadPanelCounterState](../../Source/SmartFoundations/Private/UI/SmartSettingsFormWidget_Presets.cpp),
+   including edits already on screen. Apply commits through
+   [ApplyPlacementEdit](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingPlacementEdit.cpp).
+   Cancel discards the draft and Apply Immediately commits it when permitted.
+   Add a per-build override only when players need to make a separate choice for this build.
+   For example, a player can select a 1.2 m spacing increment. [RefreshScrollIncrements](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Config.cpp)
    normalizes distance increments to 0.1 m steps within 0.1–8 m before converting to centimetres.
 3. Check the [authored actions and mapping contexts](../../Content/SmartFoundations/Input)
    and [BindInputActionsToSubsystem](../../Source/SmartFoundations/Private/Input/SFInputRegistry.cpp).
@@ -48,6 +54,8 @@ any control, HUD-navigation, or transform-input code.
    Have the HUD read the applied state.
 4. Test the [registered settings asset](../../Source/SmartFoundations/Private/Config/SmartConfigAssetTests.cpp)
    and a reloaded non-default preference. Exercise a rebound key, wheel-only input and the actual Panel's draft, Apply and Cancel.
+   For the same local edit, verify that identical starting values and the same preference produce the
+   same result through the shortcut and Panel.
    Compare the resulting preview at two headings in both coordinate modes. For a placement change,
    check the built result and its charge. The [maintained Scaling spacing test](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingSpacingControlsTests.cpp)
    registers the authored context, rebinds and unbinds a key, and reads preview children through
