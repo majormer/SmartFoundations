@@ -1,11 +1,15 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Services/SFHudService.h"
+#include "Buildables/FGBuildable.h"
+#include "Data/SFBuildableSizeRegistry.h"
+#include "Shared/SFGridArc.h"
 #include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "Holograms/Core/SFSignSupportMode.h"
 // NOTE: SFDeferredCostService removed - child holograms automatically aggregate costs via GetCost()
 #include "Subsystem/SFSubsystem.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
+#include "Features/Extend/SFRestoreRowRadius.h"
 #include "Features/Extend/SFExtendService.h"
 #include "Features/Restore/SFRestoreService.h"
 #include "Features/Walk/SFWalkService.h"
@@ -13,6 +17,7 @@
 #include "HUD/SFHUDTypes.h"
 #include "HUD/SFHudWidget.h"
 #include "Subsystem/SFHologramHelperService.h"
+#include "Hologram/FGBlueprintHologram.h"
 #include "Hologram/FGHologram.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/HUD.h"
@@ -59,6 +64,34 @@ static FText SF_TransformRoleLabel(
 			: LOCTEXT("HUD_RoleChain", "Chain");
 	}
 	return SF_PlayerRelativeRoleLabel(Slot);
+}
+
+static float SF_BaseRowRadius(const USFSubsystem& Subsystem, const FSFCounterState& State)
+{
+	AFGHologram* Parent = Subsystem.GetActiveHologram();
+	if (!IsValid(Parent)) return 0.0f;
+
+	if (USFExtendService* Extend = Subsystem.GetExtendService())
+	{
+		if (Extend->IsRestoredCloneTopologyActive())
+			return Extend->OwnsRestoredPreview(Parent) ? GetRestoredBaseRowRadius(Parent, State) : 0.0f;
+		if (Subsystem.IsExtendModeActive())
+		{
+			const AFGBuildable* Source = Extend->GetCurrentTarget();
+			if (!IsValid(Source)) return 0.0f;
+			const FVector Size = USFBuildableSizeRegistry::GetProfile(Source->GetClass()).DefaultSize;
+			return FMath::Abs(SFGridArc::RadiusFromPitch(SFGridArc::ExtendChainPitch(State, Size), State.RotationZ));
+		}
+	}
+
+	const AFGBlueprintHologram* Blueprint = Cast<AFGBlueprintHologram>(Parent);
+	if (Blueprint ? Blueprint->mBlueprintDescName.IsEmpty() : !Parent->GetBuildClass()) return 0.0f;
+	const auto* Helper = Subsystem.GetHologramHelper();
+	if (Helper && Helper->IsZoopActive()) return 0.0f;
+	// Horizontal stagger along the progression axis adds a linear displacement to the arc.
+	if ((State.RotationAxis == ESFScaleAxis::Y ? State.StaggerY : State.StaggerX) != 0) return 0.0f;
+	const float Pitch = SFGridArc::ScalingPitch(State, Subsystem.GetCachedBuildingSize());
+	return FMath::Abs(SFGridArc::RadiusFromPitch(Pitch, State.RotationZ));
 }
 
 void USFHudService::Initialize(USFSubsystem* InSubsystem)
@@ -921,10 +954,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 
 		// DESIGN DECISION: Show degrees + abbreviated calculated info
 		// Calculate radius and buildings-per-circle for user reference
-		float RotationStepRad = FMath::Abs(FMath::DegreesToRadians(State.RotationZ));
-		float Radius = (RotationStepRad > KINDA_SMALL_NUMBER)
-			? (State.SpacingX / RotationStepRad) / 100.0f  // Convert cm to m
-			: 0.0f;
+		const float Radius = SF_BaseRowRadius(*Subsystem.Get(), State) / 100.0f;
 		int32 BuildingsPerCircle = (FMath::Abs(State.RotationZ) > KINDA_SMALL_NUMBER)
 			? FMath::RoundToInt(360.0f / FMath::Abs(State.RotationZ))
 			: 0;
