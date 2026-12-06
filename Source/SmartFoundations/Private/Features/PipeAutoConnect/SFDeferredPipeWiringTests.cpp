@@ -21,7 +21,8 @@ namespace
     {
         auto* Pipe = World->SpawnActor<AFGBuildablePipeline>();
         // The Editor SDK creates both native components, but its cache population is stubbed.
-        auto* Ports = FindFPropertyChecked<FArrayProperty>(Pipe->GetClass(), TEXT("mPipeConnections"));
+        auto* Ports = FindFProperty<FArrayProperty>(Pipe->GetClass(), TEXT("mPipeConnections"));
+        if (!Ports) return nullptr;
         FScriptArrayHelper Array(Ports, Ports->ContainerPtrToValuePtr<void>(Pipe));
         Array.Resize(2);
         auto* Entry = CastFieldChecked<FObjectPropertyBase>(Ports->Inner);
@@ -93,15 +94,17 @@ bool FSFDeferredPipeWiringTest::RunTest(const FString& Parameters)
         auto Pos = [&](double X, double Y, double Z) { return Frame.TransformPosition(FVector(X, Y, Z)); };
         auto* SmartA = NewObject<USFSubsystem>(A);
         auto* SmartB = NewObject<USFSubsystem>(B);
-        auto* Active = FindFPropertyChecked<FWeakObjectProperty>(USFSubsystem::StaticClass(), TEXT("ActiveHologram"));
+        auto* Active = FindFProperty<FWeakObjectProperty>(USFSubsystem::StaticClass(), TEXT("ActiveHologram"));
+        auto* Service = FindFProperty<FObjectProperty>(USFSubsystem::StaticClass(), TEXT("AutoConnectService"));
+        if (!TestNotNull(TEXT("Active hologram property"), Active) || !TestNotNull(TEXT("Auto-Connect service property"), Service)) return false;
         Active->SetObjectPropertyValue_InContainer(SmartA, A->SpawnActor<ASFPipelineJunctionChildHologram>());
-        auto* Service = FindFPropertyChecked<FObjectProperty>(USFSubsystem::StaticClass(), TEXT("AutoConnectService"));
         Service->SetObjectPropertyValue_InContainer(SmartA, NewObject<USFAutoConnectService>(SmartA));
 
         auto* Explicit = MakePipe(A, Pos(0, 0, 0), Pos(800, 0, 0));
         auto* TagOnly = MakePipe(A, Pos(0, 1600, 0), Pos(800, 1600, 0));
         auto* OffAxis = MakePipe(A, Pos(0, 3200, 0), Pos(800, 3200, 0));
         auto* OtherWorld = MakePipe(B, Pos(0, 0, 0), Pos(800, 0, 0));
+        if (!TestTrue(TEXT("All four pipes have native cached endpoints"), Explicit && TagOnly && OffAxis && OtherWorld)) return false;
         auto* ExplicitFloor = MakeTarget(A, Pos(0, 0, -200), true);
         auto* ExplicitOrdinary = MakeTarget(A, Pos(850, 0, 0), false);
         auto* TaggedFloor = MakeTarget(A, Pos(0, 1600, -200), true);
