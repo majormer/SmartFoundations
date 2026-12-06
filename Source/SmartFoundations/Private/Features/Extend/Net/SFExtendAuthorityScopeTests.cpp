@@ -456,6 +456,20 @@ bool FSFExtendAuthorityFallbackTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("A different construction class cannot own staged Extend"),
         FSFExtendAuthorityScope::ShouldIsolate(Subsystem, RemotePawn, AFGBuildableFactory::StaticClass()));
     TestFalse(TEXT("Another remote player cannot inherit its staged intent"), FSFExtendAuthorityScope::ShouldIsolate(Subsystem, OtherPawn, Commit.BuildClass));
+    FSFExtendCommitSpec OtherCommit = Commit;
+    OtherCommit.RequestId = FGuid::NewGuid();
+    Subsystem->StageExtendCommitForPlayer(Other, OtherCommit);
+    FSFExtendCommitSpec Readback;
+    TestFalse(TEXT("Wrong-class build refuses to consume first player's pending record"),
+        Subsystem->ConsumeExtendCommitForInstigator(RemotePawn, AFGBuildableFactory::StaticClass(), Readback));
+    TestTrue(TEXT("Correct-class retry consumes the first player's original preview intent"),
+        Subsystem->ConsumeExtendCommitForInstigator(RemotePawn, Commit.BuildClass, Readback) && Readback.RequestId == Commit.RequestId);
+    TestFalse(TEXT("Consumed record cannot classify another native request"),
+        FSFExtendAuthorityScope::ShouldIsolate(Subsystem, RemotePawn, Commit.BuildClass));
+    TestTrue(TEXT("Second player's distinct intent survived first player's retry"),
+        FSFExtendAuthorityScope::ShouldIsolate(Subsystem, OtherPawn, Commit.BuildClass)
+        && Subsystem->PeekExtendCommitForInstigator(OtherPawn, Commit.BuildClass, Readback) && Readback.RequestId == OtherCommit.RequestId);
+    Subsystem->StageExtendCommitForPlayer(Remote, Commit);
     Subsystem->StageExtendCommitForPlayer(Local, Commit);
     TestFalse(TEXT("Local player never receives a remote construction context"), FSFExtendAuthorityScope::ShouldIsolate(Subsystem, LocalPawn, Commit.BuildClass));
 

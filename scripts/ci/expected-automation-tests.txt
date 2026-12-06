@@ -30,6 +30,7 @@ SmartFoundations.Config.AssetParity
 SmartFoundations.Config.ShippedFallbacks
 SmartFoundations.Construction.ConveyorCargoLayout
 SmartFoundations.Construction.ConveyorCohort
+SmartFoundations.Construction.ExtendRetryDisposition
 SmartFoundations.Construction.FactorySettings.ApplyPolicy
 SmartFoundations.Construction.OperationRecord
 SmartFoundations.Construction.OperationRegistry

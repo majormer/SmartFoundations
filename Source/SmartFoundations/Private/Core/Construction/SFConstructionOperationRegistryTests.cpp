@@ -131,4 +131,53 @@ bool FSFConstructionOperationRegistryTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Incident survives recent-result eviction"), Recovery.GetState(Partial.Key).GetValue() == ESFConstructionOperationState::Uncertain);
     return true;
 }
+
+// Supply native dispositions directly. This exercises the real request ledger's
+// eligibility to dispatch again, not FactoryGame inventory or native construction.
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFExtendNativeRetryDispositionTest, "SmartFoundations.Construction.ExtendRetryDisposition",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFExtendNativeRetryDispositionTest::RunTest(const FString& Parameters)
+{
+    const FGuid World = FGuid::NewGuid();
+    TStrongObjectPtr<UObject> Player(NewObject<USceneComponent>()), Root(NewObject<USceneComponent>());
+    FSFConstructionOperationRegistry Registry(World, 1, 1);
+    FSFConstructionOperationRegistry::FAdmission Refused;
+    Refused.Key = {FObjectKey(Player.Get()), 1, ESFConstructionRequestStream::AuthorityBuildInput};
+    Refused.RequestId = FGuid::NewGuid();
+    Refused.IntentDigest = TEXT("extend-prepared-layout");
+    Refused.Cohort.Add(FObjectKey(Player.Get()));
+    Refused.Cohort.Add(FObjectKey(Root.Get()));
+    const FName NativeInput(TEXT("NativeBuildInput"));
+    if (!TestTrue(TEXT("First input admitted"), Registry.Admit(Refused) == ESFConstructionAdmission::Accepted)) return false;
+    auto* Record = Registry.FindRecord(Refused.Key);
+    if (!TestNotNull(TEXT("First input has a record"), Record)) return false;
+    TestTrue(TEXT("Authority dispatched to the pre-build boundary"), Record->BeginMutation(World) && Record->ClaimEffect(World, NativeInput));
+    TestTrue(TEXT("Refusal records no physical effect"), Record->ObserveEffect(World, NativeInput, ESFConstructionEffectOutcome::NoEffect)
+        && Record->RequestCancellation(World) && Record->SettleCancellation(World));
+    TestTrue(TEXT("Pre-build refusal releases its cohort"), Registry.ReleaseSettled(Refused.Key));
+    TestTrue(TEXT("Duplicate refused click stays settled"), Registry.Admit(Refused) == ESFConstructionAdmission::Existing);
+
+    auto Retry = Refused;
+    Retry.RequestId = FGuid::NewGuid();
+    ++Retry.Key.Sequence;
+    if (!TestTrue(TEXT("Fresh click after a refusal can proceed"), Registry.Admit(Retry) == ESFConstructionAdmission::Accepted)) return false;
+    Record = Registry.FindRecord(Retry.Key);
+    if (!TestNotNull(TEXT("Fresh click has its own operation"), Record)) return false;
+    TestTrue(TEXT("Native construction can be claimed once"), Record->BeginMutation(World) && Record->ClaimEffect(World, NativeInput));
+    TestFalse(TEXT("Same operation cannot claim native construction and payment twice"), Record->ClaimEffect(World, NativeInput));
+    TestTrue(TEXT("A mismatched native result is recorded as uncertain"),
+        Record->ObserveEffect(World, NativeInput, ESFConstructionEffectOutcome::Uncertain) && Record->RequireReconciliation(World));
+    TestTrue(TEXT("Mismatched operation stops but retains its affected root"), Registry.Quarantine(Retry.Key, {FObjectKey(Player.Get())}));
+    TestTrue(TEXT("A duplicate after the mismatch reuses the uncertain result"), Registry.Admit(Retry) == ESFConstructionAdmission::Existing);
+    TestFalse(TEXT("Uncertain result cannot dispatch a second native effect"), Record->CanContinueEffect(World, NativeInput));
+    auto RepeatedLayout = Retry;
+    RepeatedLayout.RequestId = FGuid::NewGuid();
+    ++RepeatedLayout.Key.Sequence;
+    TestTrue(TEXT("A fresh request cannot reenter the still-protected layout"), Registry.Admit(RepeatedLayout) == ESFConstructionAdmission::Conflict);
+    TestTrue(TEXT("Even after recent-result eviction the original refused click cannot replay"),
+        Registry.Admit(Refused) == ESFConstructionAdmission::ReplayRejected);
+    return !HasAnyErrors();
+}
+
 #endif
