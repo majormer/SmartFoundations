@@ -8,7 +8,7 @@
 #include "InputActionValue.h"
 #include "Math/IntVector.h"
 
-// Type includes - needed for inline members (enums, structs used by value)
+#include "Core/Construction/SFStagedBuildCommits.h"
 #include "Features/Spacing/SFSpacingTypes.h"
 #include "Features/Scaling/SFScalingTypes.h"
 #include "Features/Arrows/FSFArrowTypes.h"
@@ -1113,19 +1113,10 @@ private:
 
     TMap<TWeakObjectPtr<APlayerController>, FSFScalingSpec> StagedScalingSpecs;
 
-    /** Server-only: pending Extend commit per player controller (transient, never saved). */
-    TMap<TWeakObjectPtr<APlayerController>, FSFExtendCommitSpec> StagedExtendCommits;
-
-    /** Server-only: staging time per commit ([EXTEND-MP] freshness TTL - commits are PRE-staged
-     *  continuously while the preview is active, so a live session refreshes every ~250ms; an
-     *  entry older than the TTL is an abandoned session and must not be consumed). */
-    TMap<TWeakObjectPtr<APlayerController>, double> StagedExtendCommitTimes;
-
-    /** Server-only: pending walk commit per player controller (transient, never saved). */
-    TMap<TWeakObjectPtr<APlayerController>, FSFWalkCommitSpec> StagedWalkCommits;
-
-    /** Server-only: staging time per walk commit (freshness TTL, same model as the Extend commit). */
-    TMap<TWeakObjectPtr<APlayerController>, double> StagedWalkCommitTimes;
+    /** Transient server intents. Walk takes precedence over a matching Extend preview. */
+    TSFStagedBuildCommits<FSFExtendCommitSpec> StagedExtendCommits;
+    TSFStagedBuildCommits<FSFWalkCommitSpec> StagedWalkCommits;
+    bool HasStagedExtendWithoutWalk(APlayerController* Player, UClass* BuildClass) const;
 
 public:
 

@@ -83,10 +83,8 @@ void USFSubsystem::SetSmartEnabledForPlayer(APlayerController* PC, bool bEnabled
     }
     // Neither transition may inherit an abandoned staged construction.
     StagedScalingSpecs.Remove(PC);
-    StagedExtendCommits.Remove(PC);
-    StagedExtendCommitTimes.Remove(PC);
-    StagedWalkCommits.Remove(PC);
-    StagedWalkCommitTimes.Remove(PC);
+    StagedExtendCommits.Clear(PC);
+    StagedWalkCommits.Clear(PC);
 }
 
 bool USFSubsystem::IsSmartEnabledForPlayer(APlayerController* PC) const
