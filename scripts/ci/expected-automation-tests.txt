@@ -1,4 +1,5 @@
 SmartFoundations.Arrows.DeferredDetach
+SmartFoundations.AutoConnect.BeltManifoldLanes
 SmartFoundations.AutoConnect.BlueprintHypertubePortKinds
 SmartFoundations.AutoConnect.BlueprintHypertubeTransforms
 SmartFoundations.AutoConnect.BlueprintLiftAnyFlow
