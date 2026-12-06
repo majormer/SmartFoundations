@@ -68,7 +68,7 @@ jobs:
       - name: Run automation tests
         run: |
           $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts\ci"
-          & (Join-Path $scripts "Invoke-SmartTests.ps1") -ProjectRoot $env:SF_CI_ROOT -ReportDir (Join-Path $env:RUNNER_TEMP "automation") -MinimumTests 40
+          & (Join-Path $scripts "Invoke-SmartTests.ps1") -ProjectRoot $env:SF_CI_ROOT -ReportDir (Join-Path $env:RUNNER_TEMP "automation-${{ github.run_id }}-${{ github.run_attempt }}") -MinimumTests 40
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Upload logs and test report
@@ -78,8 +78,8 @@ jobs:
           name: smart-ci-${{ github.sha }}
           path: |
             ${{ runner.temp }}/gate-${{ github.run_id }}-${{ github.run_attempt }}/verdicts.json
-            ${{ runner.temp }}/gate-${{ github.run_id }}-${{ github.run_attempt }}/*/runner.log
+            ${{ runner.temp }}/gate-${{ github.run_id }}-${{ github.run_attempt }}/*/runner*.log
             ${{ runner.temp }}/build-logs
-            ${{ runner.temp }}/automation
+            ${{ runner.temp }}/automation-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: ignore
           retention-days: 14

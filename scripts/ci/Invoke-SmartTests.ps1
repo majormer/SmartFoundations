@@ -16,7 +16,7 @@
     Automation test filter. Every Smart! test is named SmartFoundations.*.
 
 .PARAMETER ReportDir
-    Receives index.json plus the editor log.
+    New or empty directory for index.json and the Editor log. Each default run gets its own directory.
 
 .PARAMETER MinimumTests
     Guards against a filter or discovery problem that runs zero tests and "passes".
@@ -29,7 +29,7 @@
 param(
     [Parameter(Mandatory)][string]$ProjectRoot,
     [string]$Filter = "SmartFoundations",
-    [string]$ReportDir = (Join-Path $env:TEMP "smart-ci-tests"),
+    [string]$ReportDir = (Join-Path $env:TEMP ("smart-ci-tests/" + [guid]::NewGuid().ToString("N"))),
     [ValidateRange(1, [int]::MaxValue)][int]$MinimumTests = 1,
     [string]$EngineRoot,
     [int]$TimeoutMinutes = 30,
@@ -45,8 +45,14 @@ $engine = Resolve-EngineRoot -EngineRoot $EngineRoot
 $editorCmd = Join-Path $engine "Engine\Binaries\Win64\UnrealEditor-Cmd.exe"
 if (-not (Test-Path $editorCmd)) { throw "UnrealEditor-Cmd.exe not found under engine root '$engine'." }
 
-if (Test-Path $ReportDir) { Remove-Item -Recurse -Force $ReportDir }
-New-Item -ItemType Directory -Force -Path $ReportDir | Out-Null
+$ReportDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($ReportDir)
+$null = [IO.Directory]::CreateDirectory($ReportDir)
+if (Get-ChildItem -LiteralPath $ReportDir -Force | Select-Object -First 1) {
+    throw "Report directory already contains files. Choose a new or empty directory: $ReportDir"
+}
+# Only one runner can claim an empty directory, even if both checked it before either wrote.
+$claim = [IO.File]::Open((Join-Path $ReportDir ".smart-ci-run"), [IO.FileMode]::CreateNew)
+$claim.Dispose()
 $editorLog = Join-Path $ReportDir "editor.log"
 
 # Start-Process joins an argument array without quoting, so build one explicitly quoted string.
@@ -58,7 +64,7 @@ $editorArgs = @(
     "-abslog=`"$editorLog`"",
     "-unattended", "-nopause", "-nosplash", "-nullrhi", "-nosound", "-NoLiveCoding"
 ) -join " "
-Write-Host "Running automation tests '$Filter'..."
+Write-Host "Running automation tests '$Filter'. Report: $ReportDir"
 $proc = Start-Process -FilePath $editorCmd -ArgumentList $editorArgs -PassThru -NoNewWindow
 if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
     $proc | Stop-Process -Force
