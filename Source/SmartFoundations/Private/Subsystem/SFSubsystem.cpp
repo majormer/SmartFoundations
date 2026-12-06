@@ -14,6 +14,7 @@
 #include "Shared/SFPillarGridFrame.h"
 #include "Features/Extend/Net/SFExtendAuthorityScope.h"
 #include "Subsystem/SFSubsystemImpl.h"
+#include "Services/RadarPulse/SFRadarPulseService.h"
 #include "Features/Walk/SFWalkService.h"
 #include "UI/SFWalkPanelWidget.h"
 #include "Blueprint/UserWidget.h"
