@@ -74,4 +74,3 @@ private:
     FTextProperty* Action = nullptr;
 };
 #endif
-
