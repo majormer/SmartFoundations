@@ -420,6 +420,18 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Native Zoop reduction updates both public views of the grid"),
         Smart->GetGridCounters() == FIntVector(1, 1, 1) && Smart->GetCounterState().GridCounters == FIntVector(1, 1, 1));
     TestTrue(TEXT("Native Zoop cleanup preserves the unrelated parent's pending evaluation"), Other->IsEvaluating());
+
+    // Use the same axis input that the player uses. The distributed Editor stubs the
+    // native lock setter, but Smart's ownership of auto-hold is observable in both builds.
+    Smart->ActiveHologram = Parent;
+    FSFCounterState HoldState;
+    Smart->UpdateCounterState(HoldState);
+    Smart->ApplyAxisScaling(ESFScaleAxis::Y, -1, TEXT("Auto-hold negative row"));
+    TestEqual(TEXT("First reverse step makes a two-cell row"), Smart->GetCounterState().GridCounters.Y, -2);
+    TestTrue(TEXT("Negative row acquires auto-hold"), Smart->bAutoHoldActive);
+    Smart->ApplyAxisScaling(ESFScaleAxis::Y, 1, TEXT("Auto-hold single cell"));
+    TestEqual(TEXT("Reverse row returns to one cell"), Smart->GetCounterState().GridCounters.Y, 1);
+    TestFalse(TEXT("Single cell releases auto-hold ownership"), Smart->bAutoHoldActive);
     return true;
 }
 #endif

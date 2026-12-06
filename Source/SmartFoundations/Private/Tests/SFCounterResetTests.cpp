@@ -2,9 +2,44 @@
 #include "Subsystem/SFSubsystem.h"
 #include "Engine/World.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
 #include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFExpandedGridTest,
+    "SmartFoundations.Controls.ExpandedGrid",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSFExpandedGridTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    if (!TestNotNull(TEXT("Isolated world"), World)) return false;
+    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    USFSubsystem* Subsystem = NewObject<USFSubsystem>(World);
+
+    FSFCounterState State;
+    State.SpacingX = 120;
+    for (int32 X = -2; X <= 2; ++X)
+    {
+        for (int32 Y = -2; Y <= 2; ++Y)
+        {
+            for (int32 Z = -2; Z <= 2; ++Z)
+            {
+                State.GridCounters = FIntVector(X, Y, Z);
+                Subsystem->UpdateCounterState(State);
+                const bool bExpected = X == -2 || X == 2 || Y == -2 || Y == 2 || Z == -2 || Z == 2;
+                TestEqual(*State.GridCounters.ToString(), Subsystem->IsSmartScalingActive(), bExpected);
+            }
+        }
+    }
+
+    // A signed singleton with a spacing override is displayable without being an expanded grid.
+    State.GridCounters = FIntVector(-1, 0, 1);
+    Subsystem->UpdateCounterState(State);
+    TestTrue(TEXT("HUD retains non-default values"), Subsystem->GetCounterState().HasAnyNonDefaultValues());
+    TestFalse(TEXT("Singleton does not claim scaling"), Subsystem->IsSmartScalingActive());
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFCounterResetMirrorTest,
     "SmartFoundations.Controls.CounterResetMirror",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
