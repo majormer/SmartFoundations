@@ -30,8 +30,8 @@ bool FSFExtendTargetEligibilityTest::RunTest(const FString& Parameters)
     UBlueprint* Derived = FKismetEditorUtilities::CreateBlueprint(Gift, Package, TEXT("Build_WinterSapling"), BPTYPE_Normal);
     UBlueprint* Impostor = FKismetEditorUtilities::CreateBlueprint(Miner, Package, TEXT("Build_TreeGiftProducer"), BPTYPE_Normal);
     if (!TestNotNull(TEXT("Seasonal descendant"), Derived) || !TestNotNull(TEXT("Unrelated package namesake"), Impostor)
-        || !TestNotNull(TEXT("Generated seasonal descendant"), Derived->GeneratedClass)
-        || !TestNotNull(TEXT("Generated namesake miner"), Impostor->GeneratedClass)) return false;
+        || !TestNotNull(TEXT("Generated seasonal descendant"), Derived->GeneratedClass.Get())
+        || !TestNotNull(TEXT("Generated namesake miner"), Impostor->GeneratedClass.Get())) return false;
 
     UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
     GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
@@ -73,6 +73,8 @@ bool FSFExtendTargetEligibilityTest::RunTest(const FString& Parameters)
         for (bool bHaveDetection : {true, false})
         {
             Detector->SetObjectPropertyValue_InContainer(Extend, bHaveDetection ? Detection : nullptr);
+            if (!bHaveDetection)
+                TestFalse(Prefix + TEXT(" Panel waits for detection service"), Extend->CanSelectPanelSource(Source, Preview));
             for (bool bActive : {false, true})
             {
                 Extend->GetTopologyService()->ClearTopology();
