@@ -497,8 +497,7 @@ void USFAutoConnectService::GetBuildingConnectors(AFGBuildable* Building, TArray
 			}
 			else if (Dir == EFactoryConnectionDirection::FCD_ANY || Dir == EFactoryConnectionDirection::FCD_SNAP_ONLY)
 			{
-				// Treat ambiguous connectors as both input and output candidates so
-				// FindMatchingBuildableConnector can still locate a match by position.
+				// An ambiguous connector can serve either side of the distributor.
 				OutInputs.Add(Connector);
 				OutOutputs.Add(Connector);
 			}
@@ -565,43 +564,6 @@ void USFAutoConnectService::GetBuildingConnectors(AFGBuildable* Building, TArray
 
 	UE_LOG(LogSmartAutoConnect, VeryVerbose, TEXT("GetBuildingConnectors: Building %s has %d inputs, %d outputs"),
 		*Building->GetName(), OutInputs.Num(), OutOutputs.Num());
-}
-
-UFGFactoryConnectionComponent* USFAutoConnectService::FindMatchingBuildableConnector(AFGBuildable* BuiltDistributor, UFGFactoryConnectionComponent* HologramConnector, const TArray<UFGFactoryConnectionComponent*>& BuiltConnectors) const
-{
-	if (!BuiltDistributor || !HologramConnector || BuiltConnectors.Num() == 0)
-	{
-		return nullptr;
-	}
-
-	const FVector HoloLoc = HologramConnector->GetComponentLocation();
-	const FVector HoloNormal = HologramConnector->GetConnectorNormal();
-
-	UFGFactoryConnectionComponent* Best = nullptr;
-	float BestScore = FLT_MAX;
-
-	for (UFGFactoryConnectionComponent* Candidate : BuiltConnectors)
-	{
-		if (!Candidate)
-		{
-			continue;
-		}
-
-		const FVector Loc = Candidate->GetComponentLocation();
-		const FVector Normal = Candidate->GetConnectorNormal();
-
-		const float Distance = FVector::Dist(HoloLoc, Loc);
-		const float Alignment = FVector::DotProduct(HoloNormal, Normal);
-		const float Score = Distance - Alignment * 100.0f;
-
-		if (Score < BestScore)
-		{
-			BestScore = Score;
-			Best = Candidate;
-		}
-	}
-
-	return Best;
 }
 
 UFGFactoryConnectionComponent* USFAutoConnectService::FindMiddleConnector(AFGHologram* Distributor)
@@ -720,79 +682,6 @@ UFGFactoryConnectionComponent* USFAutoConnectService::FindConnectorFacingTarget(
 	}
 
 	return Best;
-}
-
-UFGFactoryConnectionComponent* USFAutoConnectService::FindSideConnector(AFGHologram* Distributor, int32 Index)
-{
-	if (!Distributor)
-	{
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("FindSideConnector: Distributor is null"));
-		return nullptr;
-	}
-
-	// Determine distributor type
-	bool bIsSplitter = IsSplitterHologram(Distributor);
-	bool bIsMerger = IsMergerHologram(Distributor);
-
-	if (!bIsSplitter && !bIsMerger)
-	{
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("FindSideConnector: %s is not a splitter or merger"), *Distributor->GetName());
-		return nullptr;
-	}
-
-	// Get all connectors from the hologram
-	TArray<UFGFactoryConnectionComponent*> AllConnectors;
-	Distributor->GetComponents<UFGFactoryConnectionComponent>(AllConnectors);
-
-	// Find the appropriate connectors based on type
-	EFactoryConnectionDirection TargetDirection = bIsSplitter ? EFactoryConnectionDirection::FCD_OUTPUT : EFactoryConnectionDirection::FCD_INPUT;
-	TArray<UFGFactoryConnectionComponent*> TargetConnectors;
-
-	for (UFGFactoryConnectionComponent* Connector : AllConnectors)
-	{
-		if (Connector && Connector->GetDirection() == TargetDirection)
-		{
-			TargetConnectors.Add(Connector);
-		}
-	}
-
-	if (TargetConnectors.Num() <= 1)
-		return nullptr;
-
-	// Identify middle connector using forward alignment (same logic as FindMiddleConnector)
-	UFGFactoryConnectionComponent* MiddleConnector = FindMiddleConnector(Distributor);
-
-	// Sort connectors by local Y position (left to right) for consistent ordering
-	// This ensures index 0 = left side, index 1 = right side, regardless of rotation
-	FTransform DistributorTransform = Distributor->GetTransform();
-	TargetConnectors.Sort([DistributorTransform](const UFGFactoryConnectionComponent& A, const UFGFactoryConnectionComponent& B) {
-		FVector LocalA = DistributorTransform.InverseTransformPosition(A.GetComponentLocation());
-		FVector LocalB = DistributorTransform.InverseTransformPosition(B.GetComponentLocation());
-		return LocalA.Y < LocalB.Y; // Left to right in local space
-	});
-
-	// Build side connectors array (excluding middle)
-	TArray<UFGFactoryConnectionComponent*> SideConnectors;
-	for (UFGFactoryConnectionComponent* Connector : TargetConnectors)
-	{
-		if (Connector != MiddleConnector)
-		{
-			SideConnectors.Add(Connector);
-		}
-	}
-
-	// Return the requested side connector
-	if (SideConnectors.IsValidIndex(Index))
-	{
-		const TCHAR* ConnectorType = bIsSplitter ? TEXT("output") : TEXT("input");
-		UE_LOG(LogSmartAutoConnect, VeryVerbose, TEXT("   Found side %s %d: %s"), ConnectorType, Index, *SideConnectors[Index]->GetName());
-		return SideConnectors[Index];
-	}
-
-	const TCHAR* ConnectorType = bIsSplitter ? TEXT("output") : TEXT("input");
-	UE_LOG(LogSmartAutoConnect, Verbose, TEXT("FindSideConnector: Side %s %d not found on %s (has %d sides)"),
-		ConnectorType, Index, *Distributor->GetName(), SideConnectors.Num());
-	return nullptr;
 }
 
 void USFAutoConnectService::GetAllSideConnectors(AFGHologram* Distributor, TArray<UFGFactoryConnectionComponent*>& OutSideConnectors, EFactoryConnectionDirection DirectionOverride)

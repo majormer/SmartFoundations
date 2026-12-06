@@ -11,7 +11,6 @@
 #include "SmartFoundations.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Hologram/FGBlueprintHologram.h"  // [#168] blueprint child staging
 
 void FSFHologramHelperService::ApplyScalingDelta(
 	AFGHologram* Hologram,
@@ -896,132 +895,6 @@ FSFHologramHelperService::EUObjectWarningLevel FSFHologramHelperService::CheckUO
 // Private Helpers
 // ========================================
 
-AFGHologram* FSFHologramHelperService::SpawnChildHologram(
-	AFGHologram* ParentHologram,
-	FName ChildName,
-	const FVector& Position,
-	const FRotator& Rotation
-)
-{
-	// Extracted from SFSubsystem::RegenerateChildHologramGrid (Phase 2 - Task #61.6)
-	// Spawn a single child hologram from parent's recipe
-
-	if (!ParentHologram || !IsValid(ParentHologram))
-	{
-		return nullptr;
-	}
-
-	TSubclassOf<UFGRecipe> Recipe = ParentHologram->GetRecipe();
-	if (!Recipe)
-	{
-		return nullptr;
-	}
-
-	AActor* HologramOwner = ParentHologram->GetOwner();
-
-	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("SpawnChildHologram: Creating child %s for parent %s"),
-		*ChildName.ToString(), *ParentHologram->GetName());
-
-	// ALEX'S ORIGINAL APPROACH: Use vanilla holograms + data structure control
-	// This works reliably - children may appear red but still place correctly
-	AFGHologram* ChildHologram = AFGHologram::SpawnChildHologramFromRecipe(
-		ParentHologram,                                 // Parent hologram reference
-		ChildName,                                      // Child name (FName parameter)
-		Recipe,                                         // Recipe to spawn from
-		HologramOwner ? HologramOwner : ParentHologram->GetOwner(),  // Owner actor
-		Position,                                       // Spawn location
-		nullptr                                         // Callback - not needed
-	);
-
-	if (!ChildHologram)
-	{
-		UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("SpawnChildHologram: Failed to spawn child from recipe %s"),
-			*Recipe->GetName());
-		return nullptr;
-	}
-
-	// Apply Smart data structure control to vanilla child
-	// Note: Children may appear red (validation failed) but still place correctly
-	USFHologramDataService::DisableValidation(ChildHologram);
-	USFHologramDataService::MarkAsChild(ChildHologram, ParentHologram, ESFChildHologramType::ScalingGrid);
-
-	// [#168] BLUEPRINT COMPOSITE STAGING - the fix for "only the parent places".
-	// SpawnChildHologramFromRecipe creates an EMPTY AFGBlueprintHologram (recipe only, no
-	// blueprint): without a descriptor + a staged blueprint world it renders nothing and
-	// constructs nothing - the original #166 break. Point the child at the parent's blueprint
-	// and stage it; construction then flows through the child's own
-	// AFGBlueprintHologram::Construct, and connections between copies are handled by the
-	// GAME's blueprint auto-connect, never by Smart wiring.
-	if (AFGBlueprintHologram* ParentBlueprint = Cast<AFGBlueprintHologram>(ParentHologram))
-	{
-		if (AFGBlueprintHologram* ChildBlueprint = Cast<AFGBlueprintHologram>(ChildHologram))
-		{
-			if (ParentBlueprint->mBlueprintDescriptor)
-			{
-				ChildBlueprint->SetBlueprintDescriptor(ParentBlueprint->mBlueprintDescriptor);
-				ChildBlueprint->mBlueprintDescName = ParentBlueprint->mBlueprintDescName;  // [#168] proxy identity (see preview spawner)
-				ChildBlueprint->LoadBlueprintToOtherWorld();
-				// No AlignBuildableRootWithBounds: LoadBlueprintToOtherWorld aligns internally;
-				// a second call displaces the root off the grid (live measurement 2026-07-06).
-				UE_LOG(LogSmartFoundations, Verbose,
-					TEXT("[#168] Staged blueprint child %s from descriptor %s"),
-					*ChildName.ToString(), *GetNameSafe(ParentBlueprint->mBlueprintDescriptor));
-			}
-			else
-			{
-				UE_LOG(LogSmartFoundations, Verbose,
-					TEXT("[#168] Parent blueprint hologram %s has no descriptor - child %s left unstaged"),
-					*ParentHologram->GetName(), *ChildName.ToString());
-			}
-		}
-		else if (ChildHologram)
-		{
-			UE_LOG(LogSmartFoundations, Verbose,
-				TEXT("[#168] Parent is a blueprint but spawned child %s is %s - not staged"),
-				*ChildName.ToString(), *ChildHologram->GetClass()->GetName());
-		}
-	}
-
-	// Copy parent's STORED recipe to child (not parent's current recipe)
-	// Get the stored production recipe selected explicitly or captured by vanilla-authorized sampling.
-	USFSubsystem* Subsystem = USFSubsystem::Get(ParentHologram->GetWorld());
-	TSubclassOf<UFGRecipe> ParentStoredRecipe = nullptr;
-	if (Subsystem && Subsystem->bHasStoredProductionRecipe)
-	{
-		ParentStoredRecipe = Subsystem->StoredProductionRecipe;
-	}
-
-	if (ParentStoredRecipe)
-	{
-		USFHologramDataService::StoreRecipe(ChildHologram, ParentStoredRecipe);
-		UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("SpawnChildHologram: Copied parent's stored recipe %s to child %s"),
-			*ParentStoredRecipe->GetName(), *ChildHologram->GetName());
-	}
-	else
-	{
-		// Fallback: use parent's current recipe if no stored recipe exists
-		USFHologramDataService::StoreRecipe(ChildHologram, ParentHologram->GetRecipe());
-		UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("SpawnChildHologram: No stored recipe found, used parent's current recipe %s for child %s"),
-			*ParentHologram->GetRecipe()->GetName(), *ChildHologram->GetName());
-	}
-
-	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("SpawnChildHologram: Created vanilla child %s with data structure control"),
-		*ChildName.ToString());
-
-	// Final check: Log material state before returning
-	if (ChildHologram)
-	{
-		EHologramMaterialState FinalState = ChildHologram->GetHologramMaterialState();
-		const TCHAR* FinalStateStr = (FinalState == EHologramMaterialState::HMS_OK) ? TEXT("OK") :
-		                            (FinalState == EHologramMaterialState::HMS_WARNING) ? TEXT("WARNING") :
-		                            TEXT("ERROR");
-		UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("SpawnChildHologram: Final material state for child %s: %s"),
-			*ChildHologram->GetName(), FinalStateStr);
-	}
-
-	return ChildHologram;
-}
-
 AFGHologram* FSFHologramHelperService::SpawnBuildableChildHologram(
 	AFGHologram* ParentHologram,
 	FName ChildName,
@@ -1057,9 +930,7 @@ AFGHologram* FSFHologramHelperService::SpawnBuildableChildHologram(
 	}
 
 	// Carry the parent's STORED production recipe (machines scaled after the player picked a
-	// recipe) so the built child gets it too; fall back to the build recipe. Mirrors the
-	// vanilla-delegate SpawnChildHologram above; consumed hologram-agnostically in
-	// SFSubsystem_OnActorSpawned via the hologram data service.
+	// recipe) so the built child gets it too. Use the build recipe when no selection was stored.
 	USFSubsystem* Subsystem = USFSubsystem::Get(ParentHologram->GetWorld());
 	if (Subsystem && Subsystem->bHasStoredProductionRecipe && Subsystem->StoredProductionRecipe)
 	{

@@ -975,12 +975,6 @@ void USFSubsystem::Tick(float DeltaTime)
 		UpgradeAuditService->Tick(DeltaTime);
 	}
 
-	// Tick the upgrade execution service for batch processing
-	if (UpgradeExecutionService)
-	{
-		UpgradeExecutionService->Tick(DeltaTime);
-	}
-
 	if (ExtendService)
 	{
 		ExtendService->TickRestoredCloneTopology(DeltaTime);

@@ -1524,62 +1524,6 @@ void FSFPowerAutoConnectManager::OnPowerPoleBuilt(AFGBuildablePowerPole* BuiltPo
 	UE_LOG(LogSmartAutoConnect, Verbose, TEXT("⚡ OnPowerPoleBuilt: COMPLETE - Connected %d buildings (from planned mappings)"), BuildingConnectionsMade);
 }
 
-bool FSFPowerAutoConnectManager::ReserveConnection(UFGCircuitConnectionComponent* Connection, AFGHologram* Pole)
-{
-	if (!Connection)
-	{
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("⚡ ReserveConnection: Invalid connection parameter"));
-		return false;
-	}
-
-	// For built poles, Pole can be nullptr - that's ok
-	if (!Pole)
-	{
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("⚡ ReserveConnection: Reserving connection for built pole"));
-	}
-
-	// Check if already reserved
-	if (ReservedConnectors.Contains(Connection))
-	{
-		AFGHologram* ReservedPole = ReservedConnectors[Connection];
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("⚡ ReserveConnection: Connection already reserved by pole %s"), 
-			ReservedPole ? *ReservedPole->GetName() : TEXT("built pole"));
-		return false;
-	}
-
-	// Reserve the connection
-	ReservedConnectors.Add(Connection, Pole);
-	UE_LOG(LogSmartAutoConnect, Verbose, TEXT("⚡ ReserveConnection: Reserved connection for pole %s"), 
-		Pole ? *Pole->GetName() : TEXT("built pole"));
-	return true;
-}
-
-void FSFPowerAutoConnectManager::ReleaseConnection(UFGCircuitConnectionComponent* Connection)
-{
-	if (!Connection)
-	{
-		return;
-	}
-
-	if (ReservedConnectors.Contains(Connection))
-	{
-		AFGHologram* ReservedPole = ReservedConnectors[Connection];
-		ReservedConnectors.Remove(Connection);
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("⚡ ReleaseConnection: Released connection from pole %s"), 
-			ReservedPole ? *ReservedPole->GetName() : TEXT("null"));
-	}
-}
-
-bool FSFPowerAutoConnectManager::IsConnectionReserved(UFGCircuitConnectionComponent* Connection) const
-{
-	if (!Connection)
-	{
-		return false;
-	}
-
-	return ReservedConnectors.Contains(Connection);
-}
-
 void FSFPowerAutoConnectManager::ClearAllReservations()
 {
 	int32 Count = ReservedConnectors.Num();

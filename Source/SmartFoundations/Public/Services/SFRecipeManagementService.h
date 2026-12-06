@@ -286,9 +286,6 @@ private:
 	// Internal Helpers
 	// ========================================
 
-	/** Find recipe for spawned building using fuzzy matching (class + spatial proximity) */
-	TSubclassOf<UFGRecipe> FindRecipeForSpawnedBuilding(AFGBuildableManufacturer* SpawnedBuilding);
-
 	/** Mirror recipe service state into legacy subsystem fields used by older placement paths. */
 	void SyncSubsystemRecipeState() const;
 

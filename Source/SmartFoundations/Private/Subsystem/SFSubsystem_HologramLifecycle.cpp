@@ -1819,18 +1819,11 @@ TSharedPtr<ISFHologramAdapter> USFSubsystem::CreateHologramAdapter(AFGHologram* 
 	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("🔍 BuildClass: %s"), *BuildClassName);
 
 	// ========================================
-	// PHASE 4: RUNTIME HOLOGRAM SWAPPING (Smart Custom Holograms)
-	// ========================================
-	// NOTE: Parent hologram swapping removed - only swap child holograms
-	// Parent holograms are already valid and don't need recipe copying
-	// Child holograms are swapped in SpawnChildHologram function
-
-	// ========================================
 	// [#168] Vanilla blueprint holograms are now SCALABLE (was the #166 hard-exclusion)
 	// ========================================
 	// The #166 break was naive cloning: children spawned from the blueprint recipe were EMPTY
 	// (no descriptor, nothing staged), so "only the parent placed". The blueprint adapter sizes
-	// the grid from the composite's own mLocalBounds, and SpawnChildHologram stages each child
+	// the grid from the composite's own mLocalBounds, and RegenerateChildHologramGrid stages each child
 	// (descriptor copy + LoadBlueprintToOtherWorld) - the piece the #166-era path lacked.
 	// Connections between copies are the GAME's job (blueprint auto-connect), not Smart's.
 	if (AFGBlueprintHologram* BlueprintHolo = Cast<AFGBlueprintHologram>(Hologram))

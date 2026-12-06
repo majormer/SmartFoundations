@@ -164,34 +164,3 @@ void FBeltPreviewHelper::FinalizeSpawn(AFGSplineHologram* SpawnedHologram)
 	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("✅ Belt hologram finalized: %s (Mk%d)"),
 		*BeltHologram->GetName(), Tier);
 }
-
-void FBeltPreviewHelper::UpdateSplineEndpoints(UFGFactoryConnectionComponent* Output, UFGFactoryConnectionComponent* Input)
-{
-	ASFConveyorBeltHologram* BeltHologram = GetTypedHologram();
-	if (!BeltHologram || !Output || !Input)
-	{
-		return;
-	}
-
-	// Get connector positions and normals
-	FVector StartPos = Output->GetComponentLocation();
-	FVector EndPos = Input->GetComponentLocation();
-	FVector StartNormal = Output->GetConnectorNormal();
-	FVector EndNormal = Input->GetConnectorNormal();
-
-	// Set routing mode from settings
-	if (USFSubsystem* Subsystem = USFSubsystem::Get(World.Get()))
-	{
-		const auto& Settings = Subsystem->GetAutoConnectRuntimeSettings();
-		BeltHologram->SetRoutingMode(Settings.BeltRoutingMode);
-	}
-
-	// Update spline routing
-	if (!BeltHologram->TryUseBuildModeRouting(StartPos, StartNormal, EndPos, EndNormal))
-	{
-		BeltHologram->AutoRouteSplineWithNormals(StartPos, StartNormal, EndPos, EndNormal);
-	}
-
-	// Force mesh update
-	BeltHologram->TriggerMeshGeneration();
-}

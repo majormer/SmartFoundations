@@ -166,7 +166,7 @@ public:
 	/** Cleanup */
 	void Cleanup();
 
-	/** Tick for batch processing */
+	/** Kept for native callers. StartUpgrade dispatches each batch. */
 	void Tick(float DeltaTime);
 
 	/** [#376] Shared static conveyor-radius helpers - PUBLIC so the audit service can run the IDENTICAL
@@ -357,22 +357,14 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<AFGBuildable>> PendingUpgrades;
 
-	/** Current index in pending upgrades */
+	/** Retained with UpgradeTimerHandle to preserve the published native class layout. */
 	int32 CurrentUpgradeIndex = 0;
 
 	/** Target recipe for current batch */
 	UPROPERTY()
 	TSubclassOf<class UFGRecipe> CurrentTargetRecipe;
 
-	/** Items to process per timer callback */
-	static constexpr int32 ITEMS_PER_TICK = 1;
-
-	/** Timer handle for deferred processing */
 	FTimerHandle UpgradeTimerHandle;
-
-	/** Timer callback for processing upgrades outside parallel tick */
-	void ProcessUpgradeTimer();
-
 
 	/** All conveyors in the original chain (cached at first upgrade) */
 	UPROPERTY()

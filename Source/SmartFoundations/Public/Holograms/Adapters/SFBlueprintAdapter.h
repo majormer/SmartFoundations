@@ -13,7 +13,7 @@ class AFGBlueprintHologram;
  *
  * Blueprints previously received FSFUnsupportedAdapter (the #166 guard) because naive
  * scaling cloned the hologram without its blueprint contents. This adapter makes the
- * composite scalable; the matching child-staging in SpawnChildHologram (descriptor copy +
+ * composite scalable; the matching child staging in RegenerateChildHologramGrid (descriptor copy +
  * LoadBlueprintToOtherWorld) is what fixes the #166-era break.
  *
  * BOUNDARY: blueprints have no build class in the size registry and no single clearance

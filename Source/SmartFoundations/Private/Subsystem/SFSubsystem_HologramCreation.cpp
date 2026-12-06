@@ -52,9 +52,6 @@ AFGHologram* USFSubsystem::TrySwapToSmartHologram(AFGHologram* OriginalHologram)
 		return OriginalHologram;
 	}
 
-	// NOTE: Removed name-based check as Satisfactory renames holograms after creation
-	// Child holograms are identified by the calling context in SpawnChildHologram
-	// All holograms reaching this function are intended for swapping
 	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("TrySwapToSmartHologram: Proceeding with hologram swap for %s"), *OriginalHologram->GetName());
 
 	// Get the build class to determine what type of building this is
@@ -187,56 +184,6 @@ ASFFoundationHologram* USFSubsystem::CreateCustomFoundationHologram(AFGHologram*
 	return CustomHologram;
 }
 
-ASFFactoryHologram* USFSubsystem::CreateCustomFactoryHologram(AFGHologram* OriginalHologram)
-{
-	if (!OriginalHologram || !OriginalHologram->IsValidLowLevel())
-	{
-		UE_LOG(LogSmartFoundations, Verbose, TEXT("CreateCustomFactoryHologram: Invalid original hologram"));
-		return nullptr;
-	}
-
-	UWorld* World = OriginalHologram->GetWorld();
-	if (!World)
-	{
-		UE_LOG(LogSmartFoundations, Verbose, TEXT("CreateCustomFactoryHologram: No world context"));
-		return nullptr;
-	}
-
-	FActorSpawnParameters SpawnParams;
-	SpawnParams.Owner = OriginalHologram->GetOwner();
-	SpawnParams.Instigator = OriginalHologram->GetInstigator();
-	SpawnParams.bDeferConstruction = true;  // CRITICAL: Defer construction to set build class first
-
-	ASFFactoryHologram* CustomHologram = World->SpawnActor<ASFFactoryHologram>(ASFFactoryHologram::StaticClass(), SpawnParams);
-	if (!CustomHologram)
-	{
-		UE_LOG(LogSmartFoundations, Verbose, TEXT("CreateCustomFactoryHologram: Failed to spawn custom hologram"));
-		return nullptr;
-	}
-
-	// CRITICAL: Set build class BEFORE finishing construction to prevent assertion failure
-	if (OriginalHologram->GetBuildClass())
-	{
-		CustomHologram->SetBuildClass(OriginalHologram->GetBuildClass());
-	}
-
-	// Now finish construction which will trigger BeginPlay() with proper build class set
-	CustomHologram->FinishSpawning(CustomHologram->GetActorTransform(), true);
-
-	CopyHologramProperties(OriginalHologram, CustomHologram);
-
-	// CRITICAL: Force material state to OK to ensure child holograms are placeable
-	// This bypasses validation that would otherwise set them to ERROR
-	CustomHologram->SetPlacementMaterialState(EHologramMaterialState::HMS_OK);
-
-	// Log the forced state for debugging
-	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("CreateCustomFactoryHologram: Forced material state to HMS_OK for %s"),
-		*CustomHologram->GetName());
-
-	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("CreateCustomFactoryHologram: Successfully created %s (build gun replacement pending)"), *CustomHologram->GetName());
-	return CustomHologram;
-}
-
 ASFLogisticsHologram* USFSubsystem::CreateCustomLogisticsHologram(AFGHologram* OriginalHologram)
 {
 	if (!OriginalHologram || !OriginalHologram->IsValidLowLevel())
@@ -317,24 +264,6 @@ void USFSubsystem::CopyHologramProperties(AFGHologram* Source, AFGHologram* Dest
 	// Note: Advanced property copying will be added in later iteration
 
 	UE_LOG(LogSmartFoundations, Verbose, TEXT("CopyHologramProperties: Successfully copied basic properties (location, rotation, build class, recipe, parent)"));
-}
-
-bool USFSubsystem::ReplaceHologramInBuildGun(AFGHologram* OriginalHologram, AFGHologram* CustomHologram)
-{
-	// Phase 4 MVP: Simplified implementation that always succeeds
-	// Full build gun replacement will be implemented in later iteration
-
-	if (!OriginalHologram || !CustomHologram)
-	{
-		UE_LOG(LogSmartFoundations, Verbose, TEXT("ReplaceHologramInBuildGun: Invalid holograms"));
-		return false;
-	}
-
-	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("ReplaceHologramInBuildGun: MVP implementation - hologram replacement pending"));
-
-	// For MVP, we just return true to indicate success
-	// The actual replacement logic will be added later
-	return true;
 }
 
 // Belt Tier Configuration Helpers

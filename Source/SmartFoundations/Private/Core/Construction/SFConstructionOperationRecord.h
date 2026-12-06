@@ -15,7 +15,6 @@ public:
     FSFConstructionOperationRecord(const FGuid& InRequestId, const FGuid& InWorldGeneration)
         : RequestId(InRequestId), WorldGeneration(InWorldGeneration) {}
 
-    const FGuid& GetRequestId() const { return RequestId; }
     ESFConstructionOperationState GetState() const { return State; }
     bool IsSettled() const { return bSettled; }
     bool IsCancellationRequested() const { return bCancelRequested; }

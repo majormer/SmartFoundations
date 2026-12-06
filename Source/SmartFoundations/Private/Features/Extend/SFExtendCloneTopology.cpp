@@ -1456,13 +1456,6 @@ namespace CaptureHelpers
         Capture(Hole->GetBottomSnappedConnection<UFGConnectionComponent>(), Segment.PassthroughBottom);
     }
 
-    // [#477] Class -> path string (empty for null); keeps records JSON/MP serializable.
-    FString ClassPathOrEmpty(const UClass* Cls)
-    {
-        return Cls ? Cls->GetPathName() : FString();
-    }
-
-    
     FString GetRecipeClassName(TSubclassOf<UFGRecipe> Recipe)
     {
         if (!Recipe) return TEXT("");

@@ -80,7 +80,6 @@ struct FSFRestoreAutoConnectState;
 
 // Smart! hologram forward declarations
 class ASFBuildableHologram;
-class ASFFactoryHologram;
 class ASFWireHologram;
 class ASFLogisticsHologram;
 class ASFFoundationHologram;
@@ -1867,8 +1866,6 @@ private:
 	/** Create a custom foundation hologram to replace a vanilla one */
 	ASFFoundationHologram* CreateCustomFoundationHologram(AFGHologram* OriginalHologram);
 	
-	/** Create a custom factory hologram to replace a vanilla one */
-	ASFFactoryHologram* CreateCustomFactoryHologram(AFGHologram* OriginalHologram);
 	
 	/** Create a custom logistics hologram to replace a vanilla one */
 	ASFLogisticsHologram* CreateCustomLogisticsHologram(AFGHologram* OriginalHologram);
@@ -1876,9 +1873,6 @@ private:
 	/** Copy essential properties from original hologram to custom hologram */
 	void CopyHologramProperties(AFGHologram* Source, AFGHologram* Destination);
 	
-	/** Replace original hologram with custom one in build gun system */
-	bool ReplaceHologramInBuildGun(AFGHologram* OriginalHologram, AFGHologram* CustomHologram);
-
 	// ========================================
 	// Debug Tools
 	// ========================================

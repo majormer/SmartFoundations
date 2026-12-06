@@ -33,15 +33,6 @@ void USFChainActorService::Shutdown()
 	Subsystem.Reset();
 }
 
-AFGBuildableSubsystem* USFChainActorService::GetBuildableSubsystem() const
-{
-	USFSubsystem* Sub = Subsystem.Get();
-	if (!Sub) return nullptr;
-	UWorld* World = Sub->GetWorld();
-	if (!World) return nullptr;
-	return AFGBuildableSubsystem::Get(World);
-}
-
 int32 USFChainActorService::ScrubNullWireEntries(AFGBuildable* Buildable)
 {
 	if (!Buildable)
