@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Holograms/Core/SFBuildableChildHologram.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "Features/Scaling/Holograms/SFFloodlightPreviewHologram.h"
@@ -16,7 +17,12 @@ bool FSFSelectedPreviewMeshesTest::RunTest(const FString& Parameters)
 {
 	UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
 	if (!TestNotNull(TEXT("Isolated preview world"), World)) return false;
-	ON_SCOPE_EXIT { World->DestroyWorld(false); };
+	GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(World);
+	ON_SCOPE_EXIT
+	{
+		GEngine->DestroyWorldContext(World);
+		World->DestroyWorld(false);
+	};
 	auto* Source = World->SpawnActor<ASFBuildableChildHologram>();
 	auto* Cell = World->SpawnActor<ASFFloodlightPreviewHologram>();
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
