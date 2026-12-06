@@ -20,16 +20,22 @@ bool FSFExtendTargetEligibilityTest::RunTest(const FString& Parameters)
 {
     auto* Gift = LoadClass<AFGBuildable>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/Holiday/Build_TreeGiftProducer/Build_TreeGiftProducer.Build_TreeGiftProducer_C"));
     auto* Miner = LoadClass<AFGBuildable>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/MinerMK1/Build_MinerMk1.Build_MinerMk1_C"));
-    auto* Constructor = LoadClass<AFGBuildable>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/ConstructorMk1/Build_ConstructorMk1.Build_ConstructorMk1_C"));
+    auto* Assembler = LoadClass<AFGBuildable>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/AssemblerMk1/Build_AssemblerMk1.Build_AssemblerMk1_C"));
     auto* Water = LoadClass<AFGBuildable>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/WaterPump/Build_WaterPump.Build_WaterPump_C"));
-    if (!TestNotNull(TEXT("Shipped gift tree"), Gift) || !TestNotNull(TEXT("Node-bound miner"), Miner)
-        || !TestNotNull(TEXT("Constructor"), Constructor) || !TestNotNull(TEXT("Water Extractor"), Water)) return false;
+    auto* Generator = LoadClass<AFGBuildable>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/GeneratorCoal/Build_GeneratorCoal.Build_GeneratorCoal_C"));
+    auto* Decoration = LoadClass<AFGBuildable>(nullptr, TEXT("/Game/FactoryGame/Events/Christmas/Buildings/TreeDecor/Build_XmassTree.Build_XmassTree_C"));
+    if (!TestNotNull(TEXT("Coal Generator"), Generator) || !TestNotNull(TEXT("Giant FICSMAS Tree"), Decoration)
+        || !TestNotNull(TEXT("Shipped gift tree"), Gift) || !TestNotNull(TEXT("Node-bound miner"), Miner)
+        || !TestNotNull(TEXT("Assembler"), Assembler) || !TestNotNull(TEXT("Water Extractor"), Water)) return false;
 
     const FName PackageName = MakeUniqueObjectName(nullptr, UPackage::StaticClass(), TEXT("/Temp/SmartExtendEligibility"));
     UPackage* Package = CreatePackage(*PackageName.ToString());
-    UBlueprint* Derived = FKismetEditorUtilities::CreateBlueprint(Gift, Package, TEXT("Build_WinterSapling"), BPTYPE_Normal);
+    UBlueprint* Derived = FKismetEditorUtilities::CreateBlueprint(Gift, Package, TEXT("Build_TreeGiftProducer_Child"), BPTYPE_Normal);
     UBlueprint* Impostor = FKismetEditorUtilities::CreateBlueprint(Miner, Package, TEXT("Build_TreeGiftProducer"), BPTYPE_Normal);
-    if (!TestNotNull(TEXT("Seasonal descendant"), Derived) || !TestNotNull(TEXT("Unrelated package namesake"), Impostor)
+    UBlueprint* DerivedFactory = FKismetEditorUtilities::CreateBlueprint(Assembler, Package, TEXT("Build_TestAssembler"), BPTYPE_Normal);
+    if (!TestNotNull(TEXT("Manufacturer descendant"), DerivedFactory)
+        || !TestNotNull(TEXT("Generated manufacturer descendant"), DerivedFactory->GeneratedClass.Get())
+        || !TestNotNull(TEXT("Seasonal descendant"), Derived) || !TestNotNull(TEXT("Unrelated package namesake"), Impostor)
         || !TestNotNull(TEXT("Generated seasonal descendant"), Derived->GeneratedClass.Get())
         || !TestNotNull(TEXT("Generated namesake miner"), Impostor->GeneratedClass.Get())) return false;
 
@@ -54,7 +60,7 @@ bool FSFExtendTargetEligibilityTest::RunTest(const FString& Parameters)
         Spawn.Name = Name;
         return World->SpawnActor<AFGBuildable>(Class, FTransform::Identity, Spawn);
     };
-    AFGBuildable* Previous = SpawnSource(Constructor);
+    AFGBuildable* Previous = SpawnSource(Assembler);
     if (!TestNotNull(TEXT("Previous aim target"), Previous)) return false;
     auto Check = [&](const TCHAR* Label, AFGBuildable* Source, UClass* PreviewClass, bool bEligible, bool bMatches)
     {
@@ -92,14 +98,18 @@ bool FSFExtendTargetEligibilityTest::RunTest(const FString& Parameters)
 
     Check(TEXT("Shipped tree"), SpawnSource(Gift), Gift, true, true);
     Check(TEXT("Renamed shipped tree"), SpawnSource(Gift, TEXT("WinterProduction")), Gift, true, true);
-    Check(TEXT("Derived tree with parent preview"), SpawnSource(Derived->GeneratedClass), Gift, true, true);
+    Check(TEXT("Unqualified derived tree with parent preview"), SpawnSource(Derived->GeneratedClass), Gift, false, true);
     Check(TEXT("Namesake miner"), SpawnSource(Impostor->GeneratedClass), Impostor->GeneratedClass, false, true);
     Check(TEXT("Miner with misleading actor name"), SpawnSource(Miner, TEXT("TreeGiftProducer_TestMiner")), Miner, false, true);
     Check(TEXT("Node-bound miner"), SpawnSource(Miner), Miner, false, true);
     Check(TEXT("Water Extractor"), SpawnSource(Water), Water, true, true);
-    Check(TEXT("Constructor"), SpawnSource(Constructor), Constructor, true, true);
-    Check(TEXT("Mismatched preview"), SpawnSource(Constructor), Gift, true, false);
-    Check(TEXT("Preview without build class"), SpawnSource(Constructor), nullptr, true, false);
+    Check(TEXT("Assembler"), SpawnSource(Assembler), Assembler, true, true);
+    Check(TEXT("Coal Generator"), SpawnSource(Generator), Generator, true, true);
+    Check(TEXT("Giant FICSMAS Tree"), SpawnSource(Decoration), Decoration, false, true);
+    Check(TEXT("Derived manufacturer with parent preview"), SpawnSource(DerivedFactory->GeneratedClass), Assembler, true, true);
+    Check(TEXT("Parent manufacturer with derived preview"), SpawnSource(Assembler), DerivedFactory->GeneratedClass, true, false);
+    Check(TEXT("Mismatched preview"), SpawnSource(Assembler), Gift, true, false);
+    Check(TEXT("Preview without build class"), SpawnSource(Assembler), nullptr, true, false);
     ClassSlot->SetObjectPropertyValue_InContainer(Preview, nullptr);
     return true;
 }
