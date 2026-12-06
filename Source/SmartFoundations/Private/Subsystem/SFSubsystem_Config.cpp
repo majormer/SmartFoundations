@@ -584,24 +584,6 @@ void USFSubsystem::OnRecipeModeChanged(const FInputActionValue& Value)
 			// Try to acquire lock
 			TryAcquireHologramLock();
 
-			// Smart Walking: the enable toggle is moot during a walk, so don't show it as the entry setting — skip to
-			// the first setting that actually shapes the run (belt Tier / pipe Tier).
-			if (USFWalkService* WalkSvc = GetWalkService(); WalkSvc && WalkSvc->IsActive())
-			{
-				if (CurrentAutoConnectSetting == EAutoConnectSetting::StackableBeltEnabled)
-				{
-					CurrentAutoConnectSetting = EAutoConnectSetting::StackableBeltTier;
-				}
-				else if (CurrentAutoConnectSetting == EAutoConnectSetting::Enabled)
-				{
-					CurrentAutoConnectSetting = EAutoConnectSetting::PipeTierMain;
-				}
-				else if (CurrentAutoConnectSetting == EAutoConnectSetting::HypertubeEnabled)
-				{
-					CurrentAutoConnectSetting = EAutoConnectSetting::HypertubeRoutingMode;
-				}
-			}
-
 			// Hypertube poles expose only Enabled + Routing; if the cursor is on a non-hypertube setting
 			// (left over from a belt/pipe pole), seed it onto a hypertube setting so the first U-hold shows the
 			// right control instead of a stale one (parallels the Smart Walking seed above).
@@ -609,12 +591,10 @@ void USFSubsystem::OnRecipeModeChanged(const FInputActionValue& Value)
 				&& CurrentAutoConnectSetting != EAutoConnectSetting::HypertubeEnabled
 				&& CurrentAutoConnectSetting != EAutoConnectSetting::HypertubeRoutingMode)
 			{
-				// During a walk the enable is moot (the run always lays tube): seed onto Routing; otherwise Enabled.
-				const USFWalkService* WalkSvcH = GetWalkService();
-				CurrentAutoConnectSetting = (WalkSvcH && WalkSvcH->IsActive())
-					? EAutoConnectSetting::HypertubeRoutingMode
-					: EAutoConnectSetting::HypertubeEnabled;
+				CurrentAutoConnectSetting = EAutoConnectSetting::HypertubeEnabled;
 			}
+
+			CurrentAutoConnectSetting = ResolveSelectableAutoConnectSetting(CurrentAutoConnectSetting);
 
 			// Update HUD to show current active setting
 			UpdateCounterDisplay();
@@ -1014,6 +994,9 @@ TSubclassOf<UFGRecipe> USFSubsystem::GetPipeRecipeForTier(int32 Tier, bool bWith
 
 int32 USFSubsystem::GetHighestUnlockedPipeTier(AFGPlayerController* PlayerController)
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (HighestPipeTierForTest.IsSet()) return HighestPipeTierForTest.GetValue();
+#endif
 	if (!PlayerController)
 	{
 		UE_LOG(LogSmartFoundations, Verbose, TEXT("GetHighestUnlockedPipeTier: No player controller, defaulting to Mk1"));
@@ -1067,6 +1050,9 @@ int32 USFSubsystem::GetHighestUnlockedPipeTier(AFGPlayerController* PlayerContro
 
 bool USFSubsystem::AreCleanPipesUnlocked(AFGPlayerController* PlayerController)
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (CleanPipesUnlockedForTest.IsSet()) return CleanPipesUnlockedForTest.GetValue();
+#endif
 	if (!PlayerController)
 	{
 		return false;
@@ -1346,24 +1332,7 @@ void USFSubsystem::CycleAutoConnectSetting()
         }
     }
 
-    // Smart Walking: the enable toggle (Auto-Connect ON/OFF) is moot during a walk — the run always lays its own
-    // conveyance — so skip it; while walking the cycle only steps through settings that actually shape the run
-    // (belt: Tier/Routing/Direction; pipe: Tier/Style/Routing).
-    if (USFWalkService* WalkSvc = GetWalkService(); WalkSvc && WalkSvc->IsActive())
-    {
-        if (CurrentAutoConnectSetting == EAutoConnectSetting::StackableBeltEnabled)
-        {
-            CurrentAutoConnectSetting = EAutoConnectSetting::StackableBeltTier;
-        }
-        else if (CurrentAutoConnectSetting == EAutoConnectSetting::Enabled)
-        {
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeTierMain;
-        }
-        else if (CurrentAutoConnectSetting == EAutoConnectSetting::HypertubeEnabled)
-        {
-            CurrentAutoConnectSetting = EAutoConnectSetting::HypertubeRoutingMode;
-        }
-    }
+    CurrentAutoConnectSetting = ResolveSelectableAutoConnectSetting(CurrentAutoConnectSetting);
 
     // [AC-HUD #403 diag] Log-level: shows whether the Num0 cycle actually reaches Pipe Routing Mode on a pipe support
     // (and which type branch was taken) vs belt - the static path is symmetric so this isolates the runtime divergence.
@@ -1372,8 +1341,35 @@ void USFSubsystem::CycleAutoConnectSetting()
     UpdateCounterDisplay();
 }
 
+USFSubsystem::EAutoConnectSetting USFSubsystem::ResolveSelectableAutoConnectSetting(EAutoConnectSetting Setting)
+{
+    if (Setting == EAutoConnectSetting::PipeIndicator && !AreCleanPipesUnlocked(LastController.Get()))
+        return EAutoConnectSetting::PipeRoutingMode;
+
+    // Walking always lays its conveyance; the per-placement enable toggle has no effect here.
+    if (const USFWalkService* Walk = GetWalkService(); Walk && Walk->IsActive())
+    {
+        switch (Setting)
+        {
+        case EAutoConnectSetting::StackableBeltEnabled: return EAutoConnectSetting::StackableBeltTier;
+        case EAutoConnectSetting::Enabled: return EAutoConnectSetting::PipeTierMain;
+        case EAutoConnectSetting::HypertubeEnabled: return EAutoConnectSetting::HypertubeRoutingMode;
+        default: break;
+        }
+    }
+    return Setting;
+}
+
 void USFSubsystem::AdjustAutoConnectSetting(int32 Delta)
 {
+    const EAutoConnectSetting Selectable = ResolveSelectableAutoConnectSetting(CurrentAutoConnectSetting);
+    if (Selectable != CurrentAutoConnectSetting)
+    {
+        CurrentAutoConnectSetting = Selectable;
+        UpdateCounterDisplay();
+        return;
+    }
+
     // Mark settings as modified (initialized) when user makes changes
     AutoConnectRuntimeSettings.bInitialized = true;
 
@@ -1420,13 +1416,12 @@ void USFSubsystem::AdjustAutoConnectSetting(int32 Delta)
 
 
     case EAutoConnectSetting::PipeTierMain:
-        // Cycle through 0 (Auto), 1 (Mk1), 2 (Mk2)
-        AutoConnectRuntimeSettings.PipeTierMain = FMath::Clamp(AutoConnectRuntimeSettings.PipeTierMain + Delta, 0, 2);
-        break;
-
     case EAutoConnectSetting::PipeTierToBuilding:
-        // Cycle through 0 (Auto), 1 (Mk1), 2 (Mk2)
-        AutoConnectRuntimeSettings.PipeTierToBuilding = FMath::Clamp(AutoConnectRuntimeSettings.PipeTierToBuilding + Delta, 0, 2);
+        {
+            int32& Tier = CurrentAutoConnectSetting == EAutoConnectSetting::PipeTierMain
+                ? AutoConnectRuntimeSettings.PipeTierMain : AutoConnectRuntimeSettings.PipeTierToBuilding;
+            Tier = FMath::Clamp(Tier + Delta, 0, GetHighestUnlockedPipeTier(LastController.Get()));
+        }
         break;
 
     case EAutoConnectSetting::PipeIndicator:
