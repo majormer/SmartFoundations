@@ -807,11 +807,13 @@ void USFSubsystem::Deinitialize()
 		World->GetTimerManager().ClearTimer(ContextMonitorTimer);
 		World->GetTimerManager().ClearTimer(HologramPollTimer);
 		World->GetTimerManager().ClearTimer(PowerPoleDeferredTimer);
+		World->GetTimerManager().ClearTimer(DeferredPipeWiringTimer);
 #if SMART_ARROWS_ENABLED
 		World->GetTimerManager().ClearTimer(ArrowTickTimer);
 #endif
 	}
 
+	PendingDeferredPipes.Reset();
 	// Clean up deferred power pole connections
 	PendingPowerPoleConnections.Empty();
 

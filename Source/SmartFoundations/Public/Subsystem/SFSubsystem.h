@@ -613,7 +613,7 @@ public:
 	 * seam wiring (ASFConveyorBeltHologram::Construct's immediate 50cm scan). Both endpoints scan
 	 * for a nearby unconnected, direction-compatible pipe connector on an already-BUILT actor and
 	 * SetConnection, then the joined networks are merged + marked for rebuild so fluid flows.
-	 * Unlike RegisterPipeForDeferredWiring (next-tick timer + static queue, for the junction path's
+	 * Unlike RegisterPipeForDeferredWiring (next-tick queue in the current world, for the junction path's
 	 * unpredictable build order), the seam conduits construct AFTER every blueprint copy, so exact
 	 * in-frame wiring is both safe and more reliable — and it merges networks, which the deferred
 	 * path never does.
@@ -839,6 +839,10 @@ protected:
 
 	/** Timer for debounced recipe regeneration */
 	FTimerHandle RecipeRegenerationTimer;
+
+	void ProcessDeferredPipeWiring();
+	FTimerHandle DeferredPipeWiringTimer;
+	TArray<TWeakObjectPtr<AFGBuildablePipeline>> PendingDeferredPipes;
 
 	/** Timer for deferred power pole connections */
 	FTimerHandle PowerPoleDeferredTimer;

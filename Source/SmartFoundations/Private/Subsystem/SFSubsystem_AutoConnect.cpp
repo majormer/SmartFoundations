@@ -552,189 +552,93 @@ int32 USFSubsystem::WireBlueprintSeamPipe(AFGBuildablePipeBase* Pipe)
 	return Wired;
 }
 
+namespace
+{
+	bool WireDeferredPipeEndpoint(AFGBuildablePipeline* Pipe, UFGPipeConnectionComponent* Endpoint, int32 Index)
+	{
+		if (!Endpoint || Endpoint->IsConnected()) return false;
+
+		const FVector From = Endpoint->GetComponentLocation();
+		double BestDistance = 100.; // Ordinary free ports must be within 1 m.
+		UFGPipeConnectionComponent* BestPeer = nullptr;
+		for (TActorIterator<AFGBuildable> It(Pipe->GetWorld()); It; ++It)
+		{
+			AFGBuildable* Candidate = *It;
+			if (Candidate == Pipe) continue;
+
+			const bool bFloorHole = Candidate->IsA<AFGBuildablePassthrough>();
+			TInlineComponentArray<UFGPipeConnectionComponent*> Ports(Candidate);
+			for (UFGPipeConnectionComponent* Port : Ports)
+			{
+				if (!Port || Port->IsConnected()) continue;
+
+				const FVector To = Port->GetComponentLocation();
+				double Distance = FVector::Dist(From, To);
+				if (bFloorHole)
+				{
+					// Floor-hole ports sit at the foundation center; the pipe ends on its surface.
+					const double PlanarDistance = FVector::Dist2D(From, To);
+					if (PlanarDistance < 10. && FMath::Abs(From.Z - To.Z) <= 450.)
+						Distance = PlanarDistance;
+				}
+				if (Distance < BestDistance)
+				{
+					BestDistance = Distance;
+					BestPeer = Port;
+				}
+			}
+		}
+		if (!BestPeer) return false;
+
+		Endpoint->SetConnection(BestPeer);
+		UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("PIPE AUTO-CONNECT: Wired %s.Conn%d → %s.%s (dist=%.1f)"),
+			*Pipe->GetName(), Index, *BestPeer->GetOwner()->GetName(), *BestPeer->GetName(), BestDistance);
+		return true;
+	}
+}
+
 void USFSubsystem::RegisterPipeForDeferredWiring(AFGBuildablePipeline* Pipe)
 {
-	if (!Pipe)
+	UWorld* World = GetWorld();
+	if (!World || !IsValid(Pipe) || Pipe->GetWorld() != World) return;
+
+	PendingDeferredPipes.AddUnique(Pipe);
+	if (!DeferredPipeWiringTimer.IsValid())
 	{
-		return;
+		// Wait for the rest of this world's junctions to spawn before resolving either endpoint.
+		DeferredPipeWiringTimer = World->GetTimerManager().SetTimerForNextTick(this, &USFSubsystem::ProcessDeferredPipeWiring);
 	}
+}
 
-	// Static tracking arrays - persist across calls within a build operation
-	static TArray<TWeakObjectPtr<AFGBuildablePipeline>> PendingPipes;
-	static FTimerHandle PipeWiringTimerHandle;
-
-	// Track this pipe
-	PendingPipes.Add(Pipe);
-
-	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("🔧 PIPE AUTO-CONNECT REGISTER: %s queued for deferred wiring (%d pending)"),
-		*Pipe->GetName(), PendingPipes.Num());
-
-	// Set/reset timer to wire pipes on next tick (after all junctions are spawned)
-	GetWorld()->GetTimerManager().ClearTimer(PipeWiringTimerHandle);
-	GetWorld()->GetTimerManager().SetTimerForNextTick([this]()
+void USFSubsystem::ProcessDeferredPipeWiring()
+{
+	DeferredPipeWiringTimer.Invalidate();
+	auto Pipes = MoveTemp(PendingDeferredPipes);
+	int32 ConnectionsMade = 0;
+	for (const auto& WeakPipe : Pipes)
 	{
-		UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("🔧 PIPE AUTO-CONNECT DEFERRED WIRING: Processing %d pipe(s)..."), PendingPipes.Num());
-
-		int32 ConnectionsMade = 0;
-		const float ConnectionRadius = 100.0f;  // 1m tolerance for connector matching
-
-		// Collect valid pipes
-		TArray<AFGBuildablePipeline*> ValidPipes;
-		for (const auto& WeakPipe : PendingPipes)
+		if (auto* Pipe = WeakPipe.Get())
 		{
-			if (WeakPipe.IsValid())
+			ConnectionsMade += WireDeferredPipeEndpoint(Pipe, Pipe->GetPipeConnection0(), 0);
+			ConnectionsMade += WireDeferredPipeEndpoint(Pipe, Pipe->GetPipeConnection1(), 1);
+		}
+	}
+	if (ConnectionsMade == 0) return;
+
+	// Mark connected networks after settling the whole batch.
+	if (auto* PipeSubsystem = AFGPipeSubsystem::Get(GetWorld()))
+	{
+		for (const auto& WeakPipe : Pipes)
+		{
+			const auto* Pipe = WeakPipe.Get();
+			auto* Port = Pipe ? Pipe->GetPipeConnection0() : nullptr;
+			if (Port && Port->IsConnected())
 			{
-				ValidPipes.Add(WeakPipe.Get());
+				if (auto* Network = PipeSubsystem->FindPipeNetwork(Port->GetPipeNetworkID()))
+					Network->MarkForFullRebuild();
 			}
 		}
-
-		// Wire each pipe's unconnected endpoints to nearby built connectors
-		for (AFGBuildablePipeline* Pipe : ValidPipes)
-		{
-			UFGPipeConnectionComponent* Conn0 = Pipe->GetPipeConnection0();
-			UFGPipeConnectionComponent* Conn1 = Pipe->GetPipeConnection1();
-
-			// Wire Conn0 to nearby unconnected pipe connector
-			if (Conn0 && !Conn0->IsConnected())
-			{
-				FVector SearchLoc = Conn0->GetComponentLocation();
-				UFGPipeConnectionComponent* BestMatch = nullptr;
-				float BestDist = ConnectionRadius;
-
-				for (TActorIterator<AFGBuildable> It(GetWorld()); It; ++It)
-				{
-					AFGBuildable* Buildable = *It;
-					if (Buildable == Pipe) continue;
-
-					TArray<UFGPipeConnectionComponent*> Connectors;
-					Buildable->GetComponents<UFGPipeConnectionComponent>(Connectors);
-
-					for (UFGPipeConnectionComponent* Conn : Connectors)
-					{
-						if (!Conn || Conn->IsConnected()) continue;
-
-						float Dist = FVector::Dist(SearchLoc, Conn->GetComponentLocation());
-
-						// Special case for floor holes (passthroughs): their connector is at the center,
-						// but the pipe ends at the foundation surface. Allow vertical gap for exact XY matches.
-						if (Buildable->IsA(AFGBuildablePassthrough::StaticClass()))
-						{
-							FVector ConnLoc = Conn->GetComponentLocation();
-							float DistXY = FVector::Dist2D(SearchLoc, ConnLoc);
-							float DistZ = FMath::Abs(SearchLoc.Z - ConnLoc.Z);
-
-							// If perfectly aligned vertically and within typical foundation thickness
-							if (DistXY < 10.0f && DistZ <= 450.0f)
-							{
-								// Treat it as a perfect match (0 distance) so it beats anything else
-								Dist = DistXY;
-							}
-						}
-
-						if (Dist < BestDist)
-						{
-							BestDist = Dist;
-							BestMatch = Conn;
-						}
-					}
-				}
-
-				if (BestMatch)
-				{
-					Conn0->SetConnection(BestMatch);
-					ConnectionsMade++;
-					UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("PIPE AUTO-CONNECT: Wired %s.Conn0 → %s.%s (dist=%.1f)"),
-						*Pipe->GetName(), *BestMatch->GetOwner()->GetName(), *BestMatch->GetName(), BestDist);
-				}
-				else
-				{
-					UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("PIPE AUTO-CONNECT: No connector found for %s.Conn0 @ %s"),
-						*Pipe->GetName(), *SearchLoc.ToString());
-				}
-			}
-
-			// Wire Conn1 to nearby unconnected pipe connector
-			if (Conn1 && !Conn1->IsConnected())
-			{
-				FVector SearchLoc = Conn1->GetComponentLocation();
-				UFGPipeConnectionComponent* BestMatch = nullptr;
-				float BestDist = ConnectionRadius;
-
-				for (TActorIterator<AFGBuildable> It(GetWorld()); It; ++It)
-				{
-					AFGBuildable* Buildable = *It;
-					if (Buildable == Pipe) continue;
-
-					TArray<UFGPipeConnectionComponent*> Connectors;
-					Buildable->GetComponents<UFGPipeConnectionComponent>(Connectors);
-
-					for (UFGPipeConnectionComponent* Conn : Connectors)
-					{
-						if (!Conn || Conn->IsConnected()) continue;
-
-						float Dist = FVector::Dist(SearchLoc, Conn->GetComponentLocation());
-
-						// Special case for floor holes (passthroughs): their connector is at the center,
-						// but the pipe ends at the foundation surface. Allow vertical gap for exact XY matches.
-						if (Buildable->IsA(AFGBuildablePassthrough::StaticClass()))
-						{
-							FVector ConnLoc = Conn->GetComponentLocation();
-							float DistXY = FVector::Dist2D(SearchLoc, ConnLoc);
-							float DistZ = FMath::Abs(SearchLoc.Z - ConnLoc.Z);
-
-							// If perfectly aligned vertically and within typical foundation thickness
-							if (DistXY < 10.0f && DistZ <= 450.0f)
-							{
-								// Treat it as a perfect match (0 distance) so it beats anything else
-								Dist = DistXY;
-							}
-						}
-
-						if (Dist < BestDist)
-						{
-							BestDist = Dist;
-							BestMatch = Conn;
-						}
-					}
-				}
-
-				if (BestMatch)
-				{
-					Conn1->SetConnection(BestMatch);
-					ConnectionsMade++;
-					UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("🔧 PIPE AUTO-CONNECT: ✅ Wired %s.Conn1 → %s.%s (dist=%.1f)"),
-						*Pipe->GetName(), *BestMatch->GetOwner()->GetName(), *BestMatch->GetName(), BestDist);
-				}
-			}
-		}
-
-		// Merge pipe networks for connected pipes
-		if (ConnectionsMade > 0)
-		{
-			AFGPipeSubsystem* PipeSubsystem = AFGPipeSubsystem::Get(GetWorld());
-			if (PipeSubsystem)
-			{
-				for (AFGBuildablePipeline* Pipe : ValidPipes)
-				{
-					if (UFGPipeConnectionComponent* Conn0 = Pipe->GetPipeConnection0())
-					{
-						if (Conn0->IsConnected())
-						{
-							int32 NetworkID = Conn0->GetPipeNetworkID();
-							if (AFGPipeNetwork* Network = PipeSubsystem->FindPipeNetwork(NetworkID))
-							{
-								Network->MarkForFullRebuild();
-							}
-						}
-					}
-				}
-			}
-		}
-
-		UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("🔧 PIPE AUTO-CONNECT DEFERRED WIRING: Made %d connection(s) for %d pipe(s)"),
-			ConnectionsMade, ValidPipes.Num());
-		PendingPipes.Empty();
-	});
+	}
 }
 
 // Chain Actor Rebuild System (Issue #220) removed (dead): QueueChainRebuild / CollectChainBelts /
