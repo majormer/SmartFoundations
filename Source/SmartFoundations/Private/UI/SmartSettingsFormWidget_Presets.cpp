@@ -15,6 +15,13 @@
 
 #define LOCTEXT_NAMESPACE "SmartFoundations"
 
+static TSharedPtr<ISFHologramAdapter> GetPanelGridAdapter(const USFSubsystem* Subsystem)
+{
+    // A draft without a preview has no target constraints. Walking uses route controls.
+    return Subsystem && Subsystem->GetActiveHologram() && !Subsystem->IsWalkModeActive()
+        ? Subsystem->GetCurrentAdapter() : nullptr;
+}
+
 void USmartSettingsFormWidget::OnApplyPresetClicked()
 {
     // #427 Grid Preset "Apply & Build": switch the build gun to the preset's building and apply
@@ -561,11 +568,7 @@ void USmartSettingsFormWidget::PopulateCounterInputsFromState(const FSFCounterSt
     const bool bWasApplyImmediately = bApplyImmediately;
     bApplyImmediately = false;
 
-    // Extend/Walking axes describe their own module/lane workflow. Only ordinary
-    // grids use the active native buildable's per-axis capability declarations.
-    const auto Adapter = CachedSubsystem.IsValid() && CachedSubsystem->GetActiveHologram()
-        && !CachedSubsystem->IsExtendModeActive() && !CachedSubsystem->IsWalkModeActive()
-        ? CachedSubsystem->GetCurrentAdapter() : nullptr;
+    const auto Adapter = GetPanelGridAdapter(CachedSubsystem.Get());
     const bool bX = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::X);
     const bool bY = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Y);
     const bool bZ = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Z);
@@ -899,14 +902,12 @@ FSFCounterState USmartSettingsFormWidget::ReadPanelCounterState() const
 
     // Presets and programmatic widget edits must obey the same axis contract as
     // keyboard/wheel input; a disabled axis cannot introduce hidden grid cells.
-    if (CachedSubsystem.IsValid() && CachedSubsystem->GetActiveHologram()
-        && !CachedSubsystem->IsExtendModeActive() && !CachedSubsystem->IsWalkModeActive())
-        if (const auto Adapter = CachedSubsystem->GetCurrentAdapter())
-        {
-            if (!Adapter->SupportsScalingAxis(ESFScaleAxis::X)) NewState.GridCounters.X = 1;
-            if (!Adapter->SupportsScalingAxis(ESFScaleAxis::Y)) NewState.GridCounters.Y = 1;
-            if (!Adapter->SupportsScalingAxis(ESFScaleAxis::Z)) NewState.GridCounters.Z = 1;
-        }
+    if (const auto Adapter = GetPanelGridAdapter(CachedSubsystem.Get()))
+    {
+        if (!Adapter->SupportsScalingAxis(ESFScaleAxis::X)) NewState.GridCounters.X = 1;
+        if (!Adapter->SupportsScalingAxis(ESFScaleAxis::Y)) NewState.GridCounters.Y = 1;
+        if (!Adapter->SupportsScalingAxis(ESFScaleAxis::Z)) NewState.GridCounters.Z = 1;
+    }
     return NewState;
 }
 

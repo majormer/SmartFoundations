@@ -341,8 +341,6 @@ void USFHintBarService::InjectSmartHints()
 		}
 	}
 
-	// Context: upgrade-capable → Upgrade Panel only, Scaled Extend → hide Scale Z & Stagger,
-	// everything else → full set.
 	const bool bNowUpgrade = Subsystem.IsValid() && Subsystem->IsUpgradeCapableContext();
 	const bool bNowExtend = Subsystem.IsValid() && Subsystem->IsExtendModeActive();
 	// [#209] While Stagger is held, Num0 toggles the Stack/Flat family (not the axis) - the hint
@@ -356,9 +354,9 @@ void USFHintBarService::InjectSmartHints()
     const bool bBus = bNowWalk && Walk->GetConveyanceType() != ESFWalkConveyanceType::Railroad
         && Walk->GetConveyanceType() != ESFWalkConveyanceType::VehiclePath;
     const auto Adapter = Subsystem.IsValid() ? Subsystem->GetCurrentAdapter() : nullptr;
-    const bool bScaleX = bNowExtend || !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::X);
-    const bool bScaleY = bNowExtend || !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Y);
-    const bool bScaleZ = bNowExtend || !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Z);
+    const bool bScaleX = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::X);
+    const bool bScaleY = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Y);
+    const bool bScaleZ = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Z);
     const bool bSpacing = bNowExtend || !Adapter || Adapter->SupportsFeature(ESFFeature::Spacing);
     // Blueprint seams have their own global preference; U does not edit that setting.
     const bool bConnectionSettings = Subsystem.IsValid() && Subsystem->IsCurrentHologramAutoConnectCapable()
