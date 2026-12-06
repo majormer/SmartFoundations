@@ -84,18 +84,13 @@ bool USFSubsystem::ShouldSuppressBuildGunScroll(const AFGHologram* BuildGunHolog
 
 bool USFSubsystem::IsAnyModalFeatureActive() const
 {
-    // Phase 0: Forward to InputHandler module (Task #61.6)
-    if (InputHandler)
-    {
-        // Also check EXTEND mode (ExtendService) and Smart Walking (#356), both top-level modes
-        return InputHandler->IsAnyModalFeatureActive() || IsExtendModeActive() || bWalkModeActive;
-    }
-
-    // Fallback if module not initialized
-    return bModifierScaleXActive || bModifierScaleYActive ||
-           bSpacingModeActive || bStepsModeActive || bStaggerModeActive ||
-           bRecipeModeActive || bAutoConnectSettingsModeActive || bRotationModeActive ||
-           IsExtendModeActive();
+    // The input handler tracks Scaling modifiers. The subsystem owns the U modes,
+    // Extend and Walking regardless of whether that handler is initialized.
+    const bool bScalingModifierActive = InputHandler ? InputHandler->IsAnyModalFeatureActive()
+        : bModifierScaleXActive || bModifierScaleYActive || bSpacingModeActive
+          || bStepsModeActive || bStaggerModeActive || bRotationModeActive;
+    return bScalingModifierActive || bRecipeModeActive || bAutoConnectSettingsModeActive
+        || IsExtendModeActive() || bWalkModeActive;
 }
 
 FVector USFSubsystem::GetFurthestTopHologramPosition() const
