@@ -325,6 +325,7 @@ void USFSubsystem::OnStepsModeChanged(const FInputActionValue& Value)
 
 void USFSubsystem::OnCycleAxis()
 {
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
     // Phase 0: Delegate input processing to InputHandler (Task #61.6)
     if (InputHandler)
     {
@@ -343,11 +344,11 @@ void USFSubsystem::OnCycleAxis()
     // fwd -> side (-> vert for spacing) - the numpad-free selector. STAGGER is the one exception,
     // aligned with classic: Num0 toggles the FAMILY (Z on/off) and the drift direction rides
     // re-tap/Num6/4 - the family is the bigger mental switch and gets the dedicated key.
-    else if ((bSpacingModeActive || bStepsModeActive || bStaggerModeActive || bRotationModeActive)
+    else if (Adjustment != ESFLatchedTransformMode::None
              && IsPlayerRelativeEnabled()
              && !(WalkService && WalkService->IsActive()))  // walk ignores PR target slots - classic below
     {
-        if (bStaggerModeActive)
+        if (Adjustment == ESFLatchedTransformMode::Stagger)
         {
             ToggleStaggerFamilyProjection();
         }
@@ -356,7 +357,7 @@ void USFSubsystem::OnCycleAxis()
             AdvancePlayerRelativeSlot();
         }
     }
-    else if (bSpacingModeActive)
+    else if (Adjustment == ESFLatchedTransformMode::Spacing)
     {
         // Spacing mode: Cycle spacing axis X → Y → Z via service
         if (GridStateService)
@@ -375,7 +376,7 @@ void USFSubsystem::OnCycleAxis()
         UE_LOG(LogSmartFoundations, VeryVerbose, TEXT(" Spacing Axis Cycled: Now adjusting %s-axis"), AxisName);
         UpdateCounterState(CounterState);
     }
-    else if (bStepsModeActive)
+    else if (Adjustment == ESFLatchedTransformMode::Steps)
     {
         // Steps mode: Toggle between X and Y only via service
         if (GridStateService)
@@ -387,7 +388,7 @@ void USFSubsystem::OnCycleAxis()
         UE_LOG(LogSmartFoundations, VeryVerbose, TEXT(" Steps Axis Toggled: Now adjusting %s-axis (columns/rows)"), AxisName);
         UpdateCounterState(CounterState);
     }
-    else if (bStaggerModeActive)
+    else if (Adjustment == ESFLatchedTransformMode::Stagger)
     {
         // [#209] Stagger navigates as FAMILY x AXIS. Classic: Num0 toggles the FAMILY (Z on/off -
         // ZX<->X / ZY<->Y, keeping the direction) and a stagger-key re-tap toggles the direction
@@ -427,7 +428,7 @@ void USFSubsystem::OnCycleAxis()
 		UE_LOG(LogSmartFoundations, VeryVerbose, TEXT(" Stagger Axis Toggled: Now adjusting %s-axis (%s)"), AxisName, AxisDescription);
 		UpdateCounterState(CounterState);
 	}
-	else if (bRotationModeActive)
+	else if (Adjustment == ESFLatchedTransformMode::Rotation)
 	{
 		// Rotation mode: toggle the PROGRESSION axis X <-> Y via service.
 		// Rotation is always yaw (buildings stay upright); this only chooses whether the

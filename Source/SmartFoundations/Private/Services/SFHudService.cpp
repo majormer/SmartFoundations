@@ -696,6 +696,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	// so show that segment's LIVE adjusters here instead of the grid counter — which the walk never touches, so it
 	// sat frozen (the "spacing/rotation/steps not updating" report). Off-walk it's the grid as before. '*' marks the
 	// mode currently being scrolled (renders yellow), matching the grid rows below.
+	const ESFLatchedTransformMode Adjustment = Subsystem->GetEffectiveScalingAdjustment();
 	if (bWalkActive)
 	{
 		USFWalkService* WalkSvc = Subsystem->GetWalkService();
@@ -735,7 +736,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	else
 	{
 	// Spacing lines
-	const bool bSpacingActive = Subsystem->IsSpacingModeActive();
+	const bool bSpacingActive = Adjustment == ESFLatchedTransformMode::Spacing;
 	const ESFScaleAxis SpacingAxis = Subsystem->GetEffectiveSpacingAxis();
 	// [#209] Player Relative: the ACTIVE row is labeled by its ROLE (Forward/Lateral/Vertical -
 	// what the wheel drives; re-tap cycles it). Inactive rows keep absolute axis labels.
@@ -803,7 +804,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	}
 
 	// Steps lines
-	const bool bStepsActive = Subsystem->IsStepsModeActive();
+	const bool bStepsActive = Adjustment == ESFLatchedTransformMode::Steps;
 	const ESFScaleAxis StepsAxis = Subsystem->GetEffectiveStepsAxis();
     // Show when value is non-zero (negatives allowed) or while held on active axis
     const bool bShowStepsX = (State.StepsX != 0) || (bStepsActive && StepsAxis == ESFScaleAxis::X);
@@ -849,7 +850,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	}
 
 	// Stagger lines (suppress entirely during Extend — stagger is blocked)
-	const bool bStaggerActive = !bIsExtendActive && Subsystem->IsStaggerModeActive();
+	const bool bStaggerActive = !bIsExtendActive && Adjustment == ESFLatchedTransformMode::Stagger;
 	const ESFScaleAxis StaggerAxis = Subsystem->GetEffectiveStaggerAxis();
     // Show when value is non-zero (negatives allowed) or while held on active axis
     const bool bShowStaggerX = !bIsExtendActive && ((State.StaggerX != 0) || (bStaggerActive && StaggerAxis == ESFScaleAxis::X));
@@ -939,7 +940,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	// Rotation lines (radial/arc placement). Rotation is ALWAYS yaw; RotationAxis is the
 	// PROGRESSION axis (X-clones vs Y-rows), never Z. Show the row whenever rotation is active
 	// or a non-zero angle is set — NOT gated on a specific axis value.
-	const bool bRotationActive = Subsystem->IsRotationModeActive();
+	const bool bRotationActive = Adjustment == ESFLatchedTransformMode::Rotation;
 	const ESFScaleAxis RotationAxis = Subsystem->GetEffectiveRotationAxis();
 	// [#209] Under PR while held, the label is the ROLE (Forward/Lateral progression); otherwise
 	// the absolute progression axis.
@@ -987,10 +988,10 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	// invent another keybind or duplicate Player Relative axis resolution.
 	const TCHAR* HintAction = nullptr;
 	FText HintLabel;
-	if (Subsystem->IsSpacingModeActive()) {HintAction = TEXT("Spacing_Mode"); HintLabel = LOCTEXT("HUD_Hint_Spacing", "Adjust spacing");}
-	else if (Subsystem->IsStepsModeActive()) {HintAction = TEXT("Steps_Mode"); HintLabel = LOCTEXT("HUD_Hint_Steps", "Adjust steps");}
-	else if (Subsystem->IsStaggerModeActive()) {HintAction = TEXT("Stagger_Mode"); HintLabel = LOCTEXT("HUD_Hint_Stagger", "Adjust stagger");}
-	else if (Subsystem->IsRotationModeActive()) {HintAction = TEXT("Rotation_Mode"); HintLabel = LOCTEXT("HUD_Hint_Rotation", "Adjust rotation");}
+	if (Adjustment == ESFLatchedTransformMode::Spacing) {HintAction = TEXT("Spacing_Mode"); HintLabel = LOCTEXT("HUD_Hint_Spacing", "Adjust spacing");}
+	else if (Adjustment == ESFLatchedTransformMode::Steps) {HintAction = TEXT("Steps_Mode"); HintLabel = LOCTEXT("HUD_Hint_Steps", "Adjust steps");}
+	else if (Adjustment == ESFLatchedTransformMode::Stagger) {HintAction = TEXT("Stagger_Mode"); HintLabel = LOCTEXT("HUD_Hint_Stagger", "Adjust stagger");}
+	else if (Adjustment == ESFLatchedTransformMode::Rotation) {HintAction = TEXT("Rotation_Mode"); HintLabel = LOCTEXT("HUD_Hint_Rotation", "Adjust rotation");}
 	if (HintAction && !bWalkActive)
 	{
 		APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;

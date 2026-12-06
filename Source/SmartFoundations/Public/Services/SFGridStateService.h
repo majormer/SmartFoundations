@@ -5,13 +5,13 @@
 #include "CoreMinimal.h"
 #include "UObject/Object.h"
 #include "HUD/SFHUDTypes.h" // for FSFCounterState
+#include "Input/SFLatchedTransform.h"
 #include "SFGridStateService.generated.h"
 
 /**
  * [#217] Per-transform scroll-wheel increments, resolved from config (quantized/floored/clamped)
- * and cached on the subsystem. Distance fields are centimeters (grid state is integer cm); rotation
- * is degrees. Shared 1:1 by the grid path and the Smart Walking path (Advance=Spacing, Rise=Steps,
- * Shift=Stagger, Turn=Rotation). Defaults mirror the previous hardcoded behavior.
+ * and cached on the subsystem. Scaling and Walking share distances in centimeters and rotation in
+ * degrees (Advance=Spacing, Rise=Steps, Shift=Stagger, Turn=Rotation).
  */
 struct FSFScrollIncrements
 {
@@ -192,11 +192,8 @@ public:
         FSFCounterState& State,
         int32 AccumulatedSteps,
         int32 Direction,
+        ESFLatchedTransformMode Transform,
         bool bRecipeModeActive,
-        bool bSpacingModeActive,
-        bool bStepsModeActive,
-        bool bStaggerModeActive,
-        bool bRotationModeActive,
         const FSFScrollIncrements& Inc,
         // [#209] Player Relative: when set, the transform is applied on OverrideAxis (the player's
         // current target ROLE - Forward/Lateral/Vertical - resolved from facing at input time)
@@ -210,22 +207,22 @@ public:
         int32 OverrideSign = +1)
     {
         const int32 SignedDir = bUseAxisOverride ? Direction * OverrideSign : Direction;
-        if (bSpacingModeActive)
+        if (Transform == ESFLatchedTransformMode::Spacing)
         {
             AdjustSpacing(State, bUseAxisOverride ? OverrideAxis : State.SpacingAxis, AccumulatedSteps, SignedDir, Inc.SpacingCm);
             return EValueAdjustResult::CountersChanged;
         }
-        if (bStepsModeActive)
+        if (Transform == ESFLatchedTransformMode::Steps)
         {
             AdjustSteps(State, bUseAxisOverride ? OverrideAxis : State.StepsAxis, AccumulatedSteps, SignedDir, Inc.StepsCm);
             return EValueAdjustResult::CountersChanged;
         }
-        if (bStaggerModeActive)
+        if (Transform == ESFLatchedTransformMode::Stagger)
         {
             AdjustStagger(State, bUseAxisOverride ? OverrideAxis : State.StaggerAxis, AccumulatedSteps, SignedDir, Inc.StaggerCm);
             return EValueAdjustResult::CountersChanged;
         }
-        if (bRotationModeActive)
+        if (Transform == ESFLatchedTransformMode::Rotation)
         {
             // The resolver's sign composes with AdjustRotation's own Y-negation to keep the curl
             // "away = right". [#209 feel-verify - highest-risk sign]

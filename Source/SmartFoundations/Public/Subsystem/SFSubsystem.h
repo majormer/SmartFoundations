@@ -442,6 +442,8 @@ public:
 
   // Lightweight modal-state accessors for HUD service (implemented in .cpp due to forward declarations)
   bool IsSpacingModeActive() const;
+  /** Transform that owns the Scaling controls when keys overlap or a transform is latched. */
+  ESFLatchedTransformMode GetEffectiveScalingAdjustment() const;
   bool IsStepsModeActive() const;
   bool IsStaggerModeActive() const;
   bool IsRotationModeActive() const;

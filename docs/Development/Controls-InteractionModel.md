@@ -24,6 +24,10 @@ any control, HUD-navigation, or transform-input code.
    Before adding a shortcut, trace the existing adjustment for that value in the
    [input handler](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Input.cpp).
    Identify when the command is available and which build or segment it may edit.
+   For a shortcut that acts on the current Scaling adjustment, use
+   [`GetEffectiveScalingAdjustment()`](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingPlacementEdit.cpp).
+   When several transform keys are held, Spacing wins over Steps, then Stagger, then Rotation.
+   The wheel, axis selection, HUD and shortcut should identify the same adjustment.
    For example, a shortcut for the current Scaling Steps adjustment inherits the held
    and latched Steps routes. The Panel's Steps fields edit its draft independently of
    either input mode. Giving the shortcut a meaning in Walking is a separate player behavior.
@@ -37,6 +41,8 @@ any control, HUD-navigation, or transform-input code.
    including edits already on screen. Apply commits through
    [ApplyPlacementEdit](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingPlacementEdit.cpp).
    Cancel discards the draft and Apply Immediately commits it when permitted.
+   Pass the current editing hologram when applying an existing grid so an unchanged edit
+   can skip the preview refresh. A new or replaced hologram still needs its first refresh.
    If a command requires an expanded grid, use
    [`FSFCounterState::HasExpandedGrid()`](../../Source/SmartFoundations/Public/HUD/SFHUDTypes.h)
    on the state that command edits. A two-cell row qualifies in either direction on any
