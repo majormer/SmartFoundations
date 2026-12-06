@@ -2,11 +2,28 @@
 
 #include "Subsystem/SFSubsystem.h"
 #include "Features/Extend/Net/SFExtendAuthorityScope.h"
+#include "Holograms/Adapters/ISFHologramAdapter.h"
 #include "Services/SFGridSpawnerService.h"
+#include "Subsystem/SFPlacementPanelContext.h"
 
 void USFSubsystem::ApplyPlacementEdit(const FSFCounterState& NewState)
 {
-	CommitCounterState(NewState, NewState.GridCounters != GetCounterState().GridCounters);
+	ApplyPlacementEdit(NewState, GetActiveHologram());
+}
+
+void USFSubsystem::ApplyPlacementEdit(const FSFCounterState& NewState, const AFGHologram* EditingParent)
+{
+	const FSFCounterState& Applied = GetCounterState();
+	// Equals tolerates rounding for display. A player's explicit rotation edit is exact.
+	if (NewState.RotationZ == Applied.RotationZ && NewState.Equals(Applied)
+		&& EditingParent && EditingParent == GetActiveHologram()
+		&& CurrentAdapter && CurrentAdapter->GetHologram().Get() == EditingParent
+		&& !ShouldSuppressNormalGridChildren() && !IsWalkModeActive()
+		&& !FSFExtendAuthorityScope::IsActive(this) && FSFPlacementPanelContext(*this).bScaling)
+	{
+		return;
+	}
+	CommitCounterState(NewState, NewState.GridCounters != Applied.GridCounters);
 }
 
 bool USFSubsystem::ApplyPlacementValueAdjust(int32 Steps, int32 Direction, bool bUseAxisOverride, ESFScaleAxis Axis, int32 AxisSign)

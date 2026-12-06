@@ -6,6 +6,7 @@
 #include "Subsystem/SFHologramDataService.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
 #include "Features/Restore/SFRestoreTypes.h"
+#include "Features/Upgrade/SFUpgradeExecutionService.h"
 #include "Features/AutoConnect/SFAutoConnectOrchestrator.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Holograms/Adapters/SFGenericAdapter.h"
@@ -19,6 +20,9 @@
 #include "InputKeyEventArgs.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "UI/SmartSettingsFormWidget.h"
+#include "UI/SFInterfaceCapabilities.h"
+#include "Hologram/FGConveyorLiftHologram.h"
+#include "Hologram/FGConveyorBeltHologram.h"
 #include "UObject/UnrealType.h"
 #include "Components/SpinBox.h"
 #include "Components/Button.h"
@@ -319,22 +323,76 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     UClass* PanelClass = LoadClass<USmartSettingsFormWidget>(nullptr,
         TEXT("/SmartFoundations/SmartFoundations/UI/Smart_SettingsForm_Widget.Smart_SettingsForm_Widget_C"));
     if (!TestNotNull(TEXT("Authored Smart Panel"), PanelClass)) return false;
-    auto* Panel = NewObject<USmartSettingsFormWidget>(World, PanelClass);
-    Panel->Initialize();
-    Panel->CachedSubsystem = Smart;
-    Panel->PlacementContext = Parent;
-    Panel->NativeConstruct();
+    auto OpenPanel = [&]()
+    {
+        auto* Widget = NewObject<USmartSettingsFormWidget>(World, PanelClass);
+        Widget->Initialize();
+        Widget->CachedSubsystem = Smart;
+        Widget->PlacementContext = Parent;
+        Widget->NativeConstruct();
+        Widget->PopulateCounterInputsFromState(Smart->GetCounterState());
+        Widget->CacheCurrentStateAsApplied();
+        return Widget;
+    };
+    auto* Panel = OpenPanel();
     if (!TestNotNull(TEXT("Authored X spacing field"), Panel->SpacingXInput.Get())
         || !TestNotNull(TEXT("Authored Apply button"), Panel->ApplyBtn.Get())
         || !TestNotNull(TEXT("Authored Apply Immediately checkbox"), Panel->ApplyImmediatelyCheckBox.Get())) return false;
-    Panel->PopulateCounterInputsFromState(Smart->GetCounterState());
-    Panel->CacheCurrentStateAsApplied();
     auto EditMeters = [&](float Meters)
     {
         Panel->SpacingXInput->SetValue(Meters);
         // A user's commit notifies its authored field through this same UMG delegate.
         Panel->SpacingXInput->OnValueChanged.Broadcast(Meters);
     };
+    // Staging and discarding fields must not restart an already-positioned grid.
+    if (!TestNotNull(TEXT("Authored Close button"), Panel->CloseButton.Get())) return false;
+    const FSFCounterState BeforePanel = Smart->GetCounterState();
+    for (float Yaw : {0.f, 37.f})
+    {
+        Parent->SetActorLocationAndRotation(Origin, FRotator(0, Yaw, 0));
+        Smart->UpdateCounterState(BeforePanel);
+        CheckChild(TEXT("Panel starts with the applied row"), 0);
+        Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
+        auto Apply = [&] { Panel->ApplyBtn->OnClicked.Broadcast(); };
+        TestEqual(TEXT("Applying unchanged fields leaves the positioned row alone"), CountGridRefreshes(Apply), 0);
+        TestEqual(TEXT("A draft alone does not position children"), CountGridRefreshes([&] { EditMeters(1.2f); }), 0);
+        TestEqual(TEXT("A genuine spacing edit positions children once"), CountGridRefreshes(Apply), 1);
+        CheckChild(TEXT("A genuine Panel edit moves the previewed child"), 120);
+        TestEqual(TEXT("Repeated Apply leaves the applied row alone"), CountGridRefreshes(Apply), 0);
+        EditMeters(3.6f);
+        TestEqual(TEXT("Closing discards an unapplied edit without positioning children"),
+            CountGridRefreshes([&] { Panel->CloseButton->OnClicked.Broadcast(); }), 0);
+        CheckChild(TEXT("Discard preserves the applied row"), 120);
+
+        TestEqual(TEXT("A deliberate same-state resync still positions children"),
+            CountGridRefreshes([&] { Smart->UpdateCounterState(Smart->GetCounterState()); }), 1);
+        CheckChild(TEXT("Explicit resync reaches the same child"), 120);
+        Smart->UpdateCounterState(BeforePanel);
+        Panel = OpenPanel();
+    }
+    Panel->PlacementContext = OtherParent;
+    TestEqual(TEXT("An Apply from an old Panel retains its explicit refresh"),
+        CountGridRefreshes([&] { Panel->ApplyBtn->OnClicked.Broadcast(); }), 1);
+    TestEqual(TEXT("Closing a stale Panel never restores into the active row"),
+        CountGridRefreshes([&] { Panel->CloseButton->OnClicked.Broadcast(); }), 0);
+    Panel = OpenPanel();
+    FSFCounterState PreciseEdit = BeforePanel;
+    PreciseEdit.RotationZ = 1.e-10f;
+    TestTrue(TEXT("A tiny rotation is within the ordinary comparison tolerance"), BeforePanel.Equals(PreciseEdit));
+    TestEqual(TEXT("A real rotation edit inside tolerance still commits"),
+        CountGridRefreshes([&] { Smart->ApplyPlacementEdit(PreciseEdit); }), 1);
+    TestTrue(TEXT("The exact small rotation reaches placement state"), Smart->GetCounterState().RotationZ == PreciseEdit.RotationZ);
+    PreciseEdit.SpacingAxis = ESFScaleAxis::Z;
+    TestEqual(TEXT("Changing the selected axis alone still commits"),
+        CountGridRefreshes([&] { Smart->ApplyPlacementEdit(PreciseEdit); }), 1);
+    ++PreciseEdit.ValidChildCount;
+    TestEqual(TEXT("A different validation count still commits"),
+        CountGridRefreshes([&] { Smart->ApplyPlacementEdit(PreciseEdit); }), 1);
+    Smart->bWalkModeActive = true;
+    TestEqual(TEXT("An equal edit in Walking retains its refresh"),
+        CountGridRefreshes([&] { Smart->ApplyPlacementEdit(PreciseEdit); }), 1);
+    Smart->bWalkModeActive = false;
+    Smart->UpdateCounterState(BeforePanel);
     Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
     EditMeters(3.6f);
     CheckChild(TEXT("Panel draft"), 0);
@@ -444,6 +502,26 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     Smart->ApplyAxisScaling(ESFScaleAxis::Y, 1, TEXT("Auto-hold forward row"));
     Smart->ApplyAxisScaling(ESFScaleAxis::Y, -1, TEXT("Auto-hold single cell after spacing"));
     TestFalse(TEXT("Single cell releases auto-hold ownership"), Smart->bAutoHoldActive);
+
+    // An ordinary lift offers both Scaling and optional tier replacement. A belt goes
+    // straight to its native Upgrade task. Optional eligibility must not suppress Scaling.
+    auto* Lift = World->SpawnActor<AFGConveyorLiftHologram>();
+    auto* Belt = World->SpawnActor<AFGConveyorBeltHologram>();
+    auto* BuildClass = FindFProperty<FClassProperty>(AFGHologram::StaticClass(), TEXT("mBuildClass"));
+    auto* Upgrade = NewObject<USFUpgradeExecutionService>(World);
+    Upgrade->Initialize(Smart);
+    UClass* LiftMk1 = Upgrade->GetBuildableClass(ESFUpgradeFamily::Lift, 1);
+    if (!TestNotNull(TEXT("Ordinary lift preview"), Lift) || !TestNotNull(TEXT("Belt preview"), Belt)
+        || !TestNotNull(TEXT("Hologram's build class"), BuildClass) || !TestNotNull(TEXT("Mk.1 lift"), LiftMk1)) return false;
+    BuildClass->SetObjectPropertyValue_InContainer(Lift, LiftMk1);
+    Smart->ActiveHologram = Lift;
+    const FSFInterfaceCapabilities LiftTasks = Smart->GetInterfaceCapabilities();
+    TestTrue(TEXT("Lift Scaling and optional Upgrade are both available"),
+        LiftTasks.DefaultTask == 0 && LiftTasks.Tasks[0].bAvailable && LiftTasks.Tasks[2].bAvailable);
+    Smart->ActiveHologram = Belt;
+    const FSFInterfaceCapabilities BeltTasks = Smart->GetInterfaceCapabilities();
+    TestTrue(TEXT("Native belt Upgrade retains priority over Scaling"),
+        BeltTasks.DefaultTask == 2 && !BeltTasks.Tasks[0].bAvailable && BeltTasks.Tasks[2].bAvailable);
     return true;
 }
 #endif

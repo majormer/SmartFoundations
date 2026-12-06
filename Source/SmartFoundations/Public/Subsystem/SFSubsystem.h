@@ -1053,6 +1053,7 @@ public:
 
 	/** Commit a player's resolved local geometry from world controls or the Panel. */
 	void ApplyPlacementEdit(const FSFCounterState& NewState);
+	void ApplyPlacementEdit(const FSFCounterState& NewState, const AFGHologram* EditingParent);
 
     /** Reset all counters to defaults and refresh HUD */
     void ResetCounters();

@@ -930,7 +930,7 @@ void USmartSettingsFormWidget::ApplyCurrentValues()
         NewState.StaggerX, NewState.StaggerY, NewState.StaggerZX, NewState.StaggerZY,
         NewState.RotationZ);
 
-    CachedSubsystem->ApplyPlacementEdit(NewState);
+    CachedSubsystem->ApplyPlacementEdit(NewState, PlacementContext.Get());
     PopulateCounterInputsFromState(NewState);
 
     // Refresh recipe details to update grid totals with new grid size
