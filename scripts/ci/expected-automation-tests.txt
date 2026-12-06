@@ -44,6 +44,7 @@ SmartFoundations.Dismantle.ReplicatedGroupRegistration
 SmartFoundations.Extend.Commit.CostAgreement
 SmartFoundations.Extend.Commit.HostStateIsolation
 SmartFoundations.Extend.Commit.NativeRequestFallback
+SmartFoundations.Extend.Commit.ObservedMaterialBalances
 SmartFoundations.Extend.Commit.RequestIsolation
 SmartFoundations.Extend.ConstructedOwners
 SmartFoundations.Extend.ControlFrame.SignedPlacement
