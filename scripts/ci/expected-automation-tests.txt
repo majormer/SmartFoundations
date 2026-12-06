@@ -105,6 +105,7 @@ SmartFoundations.Network.CompactConduitLossless
 SmartFoundations.Network.ConduitSchemaIdentity
 SmartFoundations.ObserverPreview.BoundedSnapshots
 SmartFoundations.PipeAutoConnect.EmptySearchCleanup
+SmartFoundations.PipeAutoConnect.JunctionGridLifetime
 SmartFoundations.PipeAutoConnect.NativeSnapReservations
 SmartFoundations.Power.BlueprintNetworks
 SmartFoundations.Power.BlueprintSocketTransforms

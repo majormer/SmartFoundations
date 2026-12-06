@@ -4,9 +4,12 @@
 #include "Holograms/Logistics/SFPipelineJunctionChildHologram.h"
 #include "Holograms/Logistics/SFPipelineHologram.h"
 #include "Subsystem/SFSubsystem.h"
+#include "Components/SceneComponent.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "UObject/UnrealType.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFPipeEmptySearchCleanupTest, "SmartFoundations.PipeAutoConnect.EmptySearchCleanup",
@@ -16,6 +19,8 @@ bool FSFPipeEmptySearchCleanupTest::RunTest(const FString& Parameters)
 {
     UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
     if (!TestNotNull(TEXT("Isolated empty world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(World);
+    ON_SCOPE_EXIT { GEngine->DestroyWorldContext(World); World->DestroyWorld(false); };
     ASFPipelineJunctionChildHologram* Junction = World->SpawnActor<ASFPipelineJunctionChildHologram>();
     ASFPipelineJunctionChildHologram* ControlJunction = World->SpawnActor<ASFPipelineJunctionChildHologram>();
     ASFPipelineHologram* A = World->SpawnActor<ASFPipelineHologram>();
@@ -45,7 +50,88 @@ bool FSFPipeEmptySearchCleanupTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Another junction's preview survives"), Manager.BuildingPipeChildren.FindRef(ControlJunction).Get() == Control);
     TestFalse(TEXT("Unrelated preview is not retired"), Control->IsActorBeingDestroyed());
     Manager.BuildingPipeChildren.Empty(); Manager.BuildingPipeChildrenB.Empty();
-    World->DestroyWorld(false);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFPipeJunctionGridLifetimeTest, "SmartFoundations.PipeAutoConnect.JunctionGridLifetime",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFPipeJunctionGridLifetimeTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    if (!TestNotNull(TEXT("Isolated preview world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(World);
+    ON_SCOPE_EXIT { GEngine->DestroyWorldContext(World); World->DestroyWorld(false); };
+    auto CheckRow = [&](double Yaw, FVector Origin)
+    {
+        PushContext(FString::Printf(TEXT("Junction row yaw %.0f at %s"), Yaw, *Origin.ToCompactString()));
+        ON_SCOPE_EXIT { PopContext(); };
+        const FRotator Facing(0, Yaw, 0);
+        auto SpawnJunction = [&](int32 Cell)
+        {
+            auto* Junction = World->SpawnActor<ASFPipelineJunctionChildHologram>();
+            if (!Junction->GetRootComponent())
+            {
+                auto* Root = NewObject<USceneComponent>(Junction);
+                Junction->SetRootComponent(Root);
+                Root->RegisterComponent();
+            }
+            Junction->SetActorLocationAndRotation(Origin + Facing.Vector() * (400.0 * Cell), Facing);
+            return Junction;
+        };
+        auto* Parent = SpawnJunction(0);
+        auto* Middle = SpawnJunction(1);
+        auto* Last = SpawnJunction(2);
+        // Native AddChild is stubbed in the Starter Project. Supply its normal child list
+        // and run the real discovery, steady-frame check, port search and cleanup each time.
+        auto* Property = FindFProperty<FArrayProperty>(AFGHologram::StaticClass(), TEXT("mChildren"));
+        if (!TestNotNull(TEXT("Native child list"), Property)) return;
+        FScriptArrayHelper Children(Property, Property->ContainerPtrToValuePtr<void>(Parent));
+        auto* Entry = CastFieldChecked<FObjectPropertyBase>(Property->Inner);
+        Entry->SetObjectPropertyValue(Children.GetRawPtr(Children.AddValue()), Middle);
+        Entry->SetObjectPropertyValue(Children.GetRawPtr(Children.AddValue()), Last);
+        FSFPipeAutoConnectManager Manager;
+        Manager.Initialize(NewObject<USFSubsystem>(World), NewObject<USFAutoConnectService>(World));
+        auto FindCell = [&](const AFGHologram* Junction)
+        {
+            return Manager.LastEvaluatedJunctions.FindByPredicate([&](const auto& Entry) { return Entry.Junction.Get() == Junction; });
+        };
+        Manager.ProcessAllJunctions(Parent);
+        TestEqual(TEXT("All three unconnected junctions were evaluated"), Manager.LastEvaluatedJunctions.Num(), 3);
+        TestTrue(TEXT("Empty world has no building pipes"), Manager.GetBuildingPipeChildren().IsEmpty());
+
+        // Supply a previously routed child on the middle cell. With no current factory in
+        // range, turning this cell must retire that child from the native construction list.
+        auto* StalePipe = World->SpawnActor<ASFPipelineHologram>();
+        FScriptArrayHelper MiddleChildren(Property, Property->ContainerPtrToValuePtr<void>(Middle));
+        Entry->SetObjectPropertyValue(MiddleChildren.GetRawPtr(MiddleChildren.AddValue()), StalePipe);
+        Manager.BuildingPipeChildren.Add(Middle, StalePipe);
+        Manager.ProcessAllJunctions(Parent);
+        TestTrue(TEXT("A steady frame preserves its current pipe child"),
+            !StalePipe->IsActorBeingDestroyed() && MiddleChildren.Num() == 1);
+        Middle->SetActorRotation(FRotator(0, Yaw + 90, 0));
+        Manager.ProcessAllJunctions(Parent);
+        const auto* SeenMiddle = FindCell(Middle);
+        TestTrue(TEXT("Turning only the middle junction updates its routing transform"),
+            SeenMiddle && SeenMiddle->Pose.GetRotation().Equals(Middle->GetActorQuat()));
+        TestTrue(TEXT("Turning out of range retires the old interior pipe preview"), StalePipe->IsActorBeingDestroyed());
+        TestEqual(TEXT("The stale pipe leaves the middle cell's construction children"), MiddleChildren.Num(), 0);
+
+        auto* Replacement = SpawnJunction(1);
+        Replacement->SetActorTransform(Middle->GetActorTransform());
+        Entry->SetObjectPropertyValue(Children.GetRawPtr(0), Replacement);
+        Manager.ProcessAllJunctions(Parent);
+        TestNotNull(TEXT("A replacement with the identical interior pose is evaluated"), FindCell(Replacement));
+        TestNull(TEXT("Replacing an unconnected cell retires its transform"), FindCell(Middle));
+
+        Children.RemoveValues(0);
+        Manager.ProcessAllJunctions(Parent);
+        TestTrue(TEXT("The parent and remaining junction retain their entries"),
+            FindCell(Parent) && FindCell(Last));
+        TestEqual(TEXT("Shrinking an unconnected grid retains only current junctions"), Manager.LastEvaluatedJunctions.Num(), 2);
+    };
+    for (double Yaw : { 0.0, 90.0, 180.0, 270.0 }) CheckRow(Yaw, FVector(800, -1600, 400));
+    CheckRow(37.0, FVector(937, -1571, 283));
     return true;
 }
 #endif
