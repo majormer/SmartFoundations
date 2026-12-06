@@ -26,6 +26,16 @@ Workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 | `tests/Test-AutomationGate.ps1 -FullSuite` | Check the production runner with an Editor stand-in. CI keeps the four verdicts and their logs. |
 | `SmartCI.psm1` | Shared helpers. |
 
+Before building, CI uses the CSS engine's bundled Python to compare the canonical
+building-size CSV with its generated C++ and verify Mod Settings wiring. The same
+commands work from the repository root with a local Python installation:
+
+```powershell
+python scripts/gen_size_registry.py --check
+python scripts/config_parity_check.py
+python scripts/ci/tests/test_generated_parity.py
+```
+
 The build and Editor runners require the `.sfci-workspace` marker. Run them locally the same way
 the workflow does:
 

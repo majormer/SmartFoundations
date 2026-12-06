@@ -56,11 +56,13 @@ jobs:
       - name: Verify generated registry and Mod Settings wiring
         run: |
           $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts"
-          python (Join-Path $scripts "gen_size_registry.py") --check
+          Import-Module (Join-Path $scripts "ci\SmartCI.psm1")
+          $sfPython = Join-Path (Resolve-EngineRoot) "Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+          & $sfPython (Join-Path $scripts "gen_size_registry.py") --check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python (Join-Path $scripts "config_parity_check.py")
+          & $sfPython (Join-Path $scripts "config_parity_check.py")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python (Join-Path $scripts "ci\tests\test_generated_parity.py")
+          & $sfPython (Join-Path $scripts "ci\tests\test_generated_parity.py")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify automation gate verdicts
