@@ -148,16 +148,7 @@ bool FSFExtendAuthorityScope::ShouldIsolate(USFSubsystem* Subsystem, APawn* Inst
 {
     if (!Subsystem || !Instigator || !BuildClass || Instigator->IsLocallyControlled()) return false;
     APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-    if (!PC || !Subsystem->IsSmartEnabledForPlayer(PC)) return false;
-    const FSFExtendCommitSpec* Spec = Subsystem->StagedExtendCommits.Find(PC);
-    const double* Time = Subsystem->StagedExtendCommitTimes.Find(PC);
-    const FSFWalkCommitSpec* Walk = Subsystem->StagedWalkCommits.Find(PC);
-    const double* WalkTime = Subsystem->StagedWalkCommitTimes.Find(PC);
-    const bool bCurrentWalk = Walk && Walk->bValid && Spec && Walk->BuildClass == Spec->BuildClass
-        && WalkTime && FPlatformTime::Seconds() - *WalkTime <= 10.0;
-    return Spec && Spec->bValid && Spec->BuildClass.Get() == BuildClass
-        && Time && FPlatformTime::Seconds() - *Time <= 10.0
-        && !bCurrentWalk;
+    return Subsystem->IsSmartEnabledForPlayer(PC) && Subsystem->HasStagedExtendWithoutWalk(PC, BuildClass);
 }
 
 void FSFExtendAuthorityScope::BeginReconstruction(USFSubsystem* Subsystem, AFGHologram* Root)
