@@ -116,6 +116,7 @@ SmartFoundations.Restore.Power.ChainPlan
 SmartFoundations.Restore.Power.LegacyPlan
 SmartFoundations.Restore.PresetWrite.ConfirmedReplacement
 SmartFoundations.Restore.PresetWrite.CreateOnly
+SmartFoundations.Restore.SavedFileReplay
 SmartFoundations.Scaling.BeamChildState
 SmartFoundations.Scaling.GridPaymentRequestLifetime
 SmartFoundations.Scaling.HypertubeSupportSelectedState
