@@ -53,6 +53,18 @@ jobs:
           git -C $smart clean -ffd
           Write-Host "CI workspace at $(git -C $smart rev-parse --short HEAD)"
 
+      - name: Verify generated registry and Mod Settings wiring
+        run: |
+          $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts"
+          Import-Module (Join-Path $scripts "ci\SmartCI.psm1")
+          $sfPython = Join-Path (Resolve-EngineRoot) "Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+          & $sfPython (Join-Path $scripts "gen_size_registry.py") --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $sfPython (Join-Path $scripts "ci\check_mod_settings.py")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $sfPython (Join-Path $scripts "ci\tests\test_generated_parity.py")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Verify automation gate verdicts
         run: |
           $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts\ci"
