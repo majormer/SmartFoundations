@@ -43,7 +43,10 @@ function Test-ReportCount($Count) {
 }
 
 try {
-    if ($EditorExitCode -ne 0) { throw "Editor exited with code $EditorExitCode." }
+    if ($EditorExitCode -ne 0) {
+        Write-Host "::error::Editor exited with code $EditorExitCode."
+        Write-StepSummary -Lines @("Editor exited with code $EditorExitCode.", "")
+    }
     $manifest = if ($ExpectedTestsPath) { $ExpectedTestsPath } else { Join-Path $PSScriptRoot "expected-automation-tests.txt" }
     $names = @(Get-Content -LiteralPath $manifest | ForEach-Object { $_.Trim() } | Where-Object { $_ })
     if (@($names | Sort-Object -Unique).Count -ne $names.Count) { throw "Duplicate test name in '$manifest'." }
@@ -102,7 +105,11 @@ try {
     if ($passed -ne $report.tests.Count -or $passed -ne $discovered -or $withWarnings -ne $report.succeededWithWarnings) {
         $problems.Add("Summary, individual results and discovery disagree (passed $passed, rows $($report.tests.Count), discovered $discovered, rows with warnings $withWarnings).")
     }
-    if ($problems.Count) { throw ($problems -join [Environment]::NewLine) }
+    if ($problems.Count) {
+        Write-StepSummary -Lines (@("#### Automation failures", "") + @($problems | ForEach-Object { "- $_" }))
+        throw ($problems -join [Environment]::NewLine)
+    }
+    if ($EditorExitCode -ne 0) { exit 1 }
     Write-Host "Automation gate passed: $passed/$discovered reviewed tests."
     exit 0
 } catch {
