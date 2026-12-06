@@ -343,9 +343,8 @@ void USFHintBarService::InjectSmartHints()
 
 	const bool bNowUpgrade = Subsystem.IsValid() && Subsystem->IsUpgradeCapableContext();
 	const bool bNowExtend = Subsystem.IsValid() && Subsystem->IsExtendModeActive();
-	// [#209] While Stagger is held, Num0 toggles the Stack/Flat family (not the axis) - the hint
-	// reflects that. Held-mode is part of the rebuild fingerprint so the label swaps on Y down/up.
-	const bool bNowStagger = Subsystem.IsValid() && Subsystem->IsStaggerModeActive();
+	// Num0 toggles the family only while Stagger owns the adjustment. The same bit refreshes the hint.
+	const bool bNowStagger = Subsystem.IsValid() && Subsystem->GetEffectiveScalingAdjustment() == ESFLatchedTransformMode::Stagger;
 
 	const bool bNowSign = Subsystem.IsValid() && SFSignSupportMode::IsAvailable(Subsystem->GetActiveHologram());
     const auto* Walk = Subsystem.IsValid() ? Subsystem->GetWalkService() : nullptr;

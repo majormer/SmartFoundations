@@ -49,6 +49,7 @@
 #include "Misc/OutputDeviceRedirector.h"
 #include "Misc/ScopeExit.h"
 #include "SFLogMacros.h"
+#include "Tests/SFBuildHintTestFixture.h"
 
 namespace
 {
@@ -342,6 +343,11 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     PrepareOverlap();
     SendKey(Stagger->Key, IE_Pressed, 1.f);
     TestTrue(TEXT("Spacing and Stagger are both held"), Smart->IsSpacingModeActive() && Smart->IsStaggerModeActive());
+    FSFBuildHintTestFixture BuildHints;
+    if (!BuildHints.Open(*this, Smart)) return false;
+    const auto MixedHints = BuildHints.ReadKeys();
+    TestTrue(TEXT("Vanilla hint bar advertises Spacing's cycle key"),
+        MixedHints.Contains(TEXT("Hint_CycleMode")) && !MixedHints.Contains(TEXT("Hint_StaggerFamily")));
     Tap(Cycle->Key);
     int32 ActualArrowSign;
     TestTrue(TEXT("Cycle advances the same Spacing target while Stagger is held"), Smart->GetSpacingRole() == SpacingRole);
@@ -353,10 +359,16 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     SendKey(Mode->Key, IE_Released, 0.f);
     TestTrue(TEXT("Releasing Spacing hands adjustment back to Stagger"),
         Smart->GetEffectiveScalingAdjustment() == ESFLatchedTransformMode::Stagger);
+    const auto StaggerHints = BuildHints.ReadKeys();
+    TestTrue(TEXT("Vanilla hint bar changes to Stack / Flat on Spacing release"),
+        StaggerHints.Contains(TEXT("Hint_StaggerFamily")) && !StaggerHints.Contains(TEXT("Hint_CycleMode")));
     const auto ReleasedFamily = Smart->GetCounterState().StaggerAxis;
     Tap(Cycle->Key);
     TestTrue(TEXT("Cycle changes the Stagger family after Spacing releases"), Smart->GetCounterState().StaggerAxis != ReleasedFamily);
     SendKey(Mode->Key, IE_Pressed, 1.f);
+    const auto RestoredHints = BuildHints.ReadKeys();
+    TestTrue(TEXT("Vanilla hint bar returns to Spacing without re-pressing Stagger"),
+        RestoredHints.Contains(TEXT("Hint_CycleMode")) && !RestoredHints.Contains(TEXT("Hint_StaggerFamily")));
     PrepareOverlap();
     Tap(Cycle->Key);
     Scroll(1.f);
