@@ -27,6 +27,8 @@ any control, HUD-navigation, or transform-input code.
    For example, a shortcut for the current Scaling Steps adjustment inherits the held
    and latched Steps routes. Giving it a meaning in Walking is a separate player behavior.
    Keep availability with the owning feature so the shortcut and its HUD hint agree.
+   Read native grid axes from [ISFHologramAdapter::SupportsScalingAxis](../../Source/SmartFoundations/Public/Holograms/Adapters/ISFHologramAdapter.h).
+   Water Extractor Extend offers X/Y, ordinary factory Extend also offers Z layers, and Walking owns its segment and bus controls.
 2. Put persistent defaults and per-notch preferences in [Mod Settings](Config-Settings-Guide.md).
    Keep the current build and uncommitted Panel draft separate. For example, a player can
    select a 1.2 m spacing increment. [RefreshScrollIncrements](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Config.cpp)
