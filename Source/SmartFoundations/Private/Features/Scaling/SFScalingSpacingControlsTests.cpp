@@ -5,6 +5,7 @@
 #include "Subsystem/SFHologramHelperService.h"
 #include "Subsystem/SFHologramDataService.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
+#include "Features/Restore/SFRestoreTypes.h"
 #include "Features/AutoConnect/SFAutoConnectOrchestrator.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Holograms/Adapters/SFGenericAdapter.h"
@@ -368,6 +369,34 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
         CountGridRefreshes([&] { Panel->ApplyBtn->OnClicked.Broadcast(); }), 1);
     TestTrue(TEXT("Applied dimension reached the grid"), Smart->GetCounterState().GridCounters == FIntVector(1, 1, 1));
     TestEqual(TEXT("One-cell grid contains only its parent"), Smart->GetHologramHelper()->GetSpawnedChildren().Num(), 0);
+    // Loading another large preset changes both axes. With live Slate fields the first
+    // SetValue can temporarily display a one-cell grid while the other axis is pending.
+    if (!TestNotNull(TEXT("Authored Y count field"), Panel->GridYInput.Get())) return false;
+    const auto LiveGridX = Panel->GridXInput->TakeWidget();
+    const auto LiveGridY = Panel->GridYInput->TakeWidget();
+    const FSFCounterState BeforePreset = Smart->GetCounterState();
+    FSFRestorePreset LargePreset;
+    LargePreset.CaptureFlags.bGrid = true;
+    LargePreset.CaptureFlags.bSpacing = true;
+    LargePreset.GridCounters = FIntVector(600, 1, 1);
+    LargePreset.SpacingX = 250;
+    Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(true);
+    Panel->PopulateSmartPanelFromPreset(LargePreset);
+    TestFalse(TEXT("The first large preset suspends Apply Immediately"), Panel->bApplyImmediately);
+    LargePreset.GridCounters = FIntVector(1, 600, 1);
+    LargePreset.SpacingX = 650;
+    TestEqual(TEXT("Loading the second large preset never refreshes a partial live layout"),
+        CountGridRefreshes([&] { Panel->PopulateSmartPanelFromPreset(LargePreset); }), 0);
+    TestTrue(TEXT("The complete second preset stays in the Panel"),
+        Panel->ReadPanelCounterState().GridCounters == LargePreset.GridCounters
+        && Panel->ReadPanelCounterState().SpacingX == LargePreset.SpacingX);
+    TestTrue(TEXT("The applied preview survives staging both presets"), Smart->GetCounterState().Equals(BeforePreset));
+    TestFalse(TEXT("The final large draft still suspends Apply Immediately"), Panel->bApplyImmediately);
+    LargePreset.GridCounters = FIntVector(1, 1, 1);
+    LargePreset.SpacingX = BeforePreset.SpacingX;
+    Panel->PopulateSmartPanelFromPreset(LargePreset);
+    TestTrue(TEXT("A later small preset restores the user's Apply Immediately preference"), Panel->bApplyImmediately);
+    Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
     EditMeters(4.8f);
     Panel->CloseButton->OnClicked.Broadcast();
     TestEqual(TEXT("Closing discards the unfinished edit"), Smart->GetCounterState().SpacingX, -120);
