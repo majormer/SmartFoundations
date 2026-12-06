@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/AutoConnect/SFBlueprintLiftSeams.h"
 #include "Features/AutoConnect/SFBlueprintLiftValidation.h"
+#include "SFBlueprintSeamWorld.h"
 #include "SmartFoundations.h"
 #include "Features/AutoConnect/SFBlueprintSeamService.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
@@ -126,22 +127,26 @@ bool FSFBlueprintLiftSeams::SamePort(const FSFBlueprintLiftPort& A, const FSFBlu
         && LiftSamePose(A.OwnerPose, B.OwnerPose) && LiftSamePose(A.PortLocalPose, B.PortLocalPose);
 }
 
-void FSFBlueprintLiftSeams::ResetPreview(AFGHologram* Hologram)
+void FSFBlueprintLiftSeams::ReleasePreview(AFGBlueprintHologram* Root)
 {
-    auto* Root = Cast<AFGBlueprintHologram>(Hologram);
     if (auto* State = BlueprintLiftTransactions.Find(Root))
         for (auto& R : State->Routes) if (R.Helper)
         { RetireProbe(Root, R.Helper->GetHologram()); R.Helper->DestroyPreview(); }
-    BlueprintLiftTransactions.Remove(Root);
     FSFBlueprintSeamService::ReleaseLiftTailConnectors(Root);
 }
 
-void FSFBlueprintLiftSeams::ResetAllPreviews()
+void FSFBlueprintLiftSeams::ResetPreview(AFGHologram* Hologram)
 {
-    TArray<TWeakObjectPtr<AFGBlueprintHologram>> Roots;
-    BlueprintLiftTransactions.GetKeys(Roots);
-    for (const auto& Root : Roots) if (Root.IsValid()) ResetPreview(Root.Get());
-    BlueprintLiftTransactions.Reset();
+    auto* Root = Cast<AFGBlueprintHologram>(Hologram);
+    ReleasePreview(Root);
+    BlueprintLiftTransactions.Remove(Root);
+}
+
+void FSFBlueprintLiftSeams::ResetForWorld(const UWorld* World)
+{
+    SFBlueprintSeamWorld::Retire(BlueprintLiftTransactions, World,
+        [](AFGBlueprintHologram* Root, FLiftSeamTransaction&) { if (Root) ReleasePreview(Root); });
+    ResetAlignmentForWorld(World);
 }
 
 void FSFBlueprintLiftSeams::UpdatePreview(AFGBlueprintHologram* Root, USFSubsystem* Subsystem, USFAutoConnectService* Service)
@@ -423,3 +428,52 @@ void FSFBlueprintLiftSeams::Construct(AFGBlueprintHologram* Root, const TArray<A
     UE_LOG(LogSmartFoundations, Log, TEXT("Blueprint lift seams materialized: %d routes, %d actors; exact links retained for native-phase admission, parent payment separate."),
         ExpectedRoutes, Seams.Num());
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "SFBlueprintSeamWorldTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFBlueprintLiftWorldTeardownTest, "SmartFoundations.AutoConnect.BlueprintSeamWorld.Lift",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFBlueprintLiftWorldTeardownTest::RunTest(const FString& Parameters)
+{
+    FSFBlueprintSeamTestWorld A, B;
+    auto Stage = [](AFGBlueprintHologram* Root, int32 Tier)
+    {
+        auto& State = BlueprintLiftTransactions.Add(Root);
+        State.bRequired = State.bValid = State.bPrepared = true;
+        State.Routes.AddDefaulted_GetRef().Entry.Tier = Tier;
+        auto* Mouth = NewObject<UFGFactoryConnectionComponent>(Root);
+        Mouth->ComponentTags.Add(TEXT("SF_BlueprintLiftTail"));
+        Root->AddInstanceComponent(Mouth);
+        Mouth->RegisterComponent();
+        return TWeakObjectPtr<UFGFactoryConnectionComponent>(Mouth);
+    };
+    const auto MouthA = Stage(A.Root, 2);
+    const auto MouthB = Stage(B.Root, 4);
+    auto* Orphan = A.World->SpawnActor<AFGBlueprintHologram>();
+    const TWeakObjectPtr<AFGBlueprintHologram> InvalidKey(Orphan);
+    Stage(Orphan, 1);
+    Orphan->Destroy();
+    TestFalse(TEXT("Stale root is invalid before cleanup"), InvalidKey.IsValid());
+    TestTrue(TEXT("Both lift plans are prepared before shutdown"),
+        FSFBlueprintLiftSeams::IsPrepared(A.Root) && FSFBlueprintLiftSeams::IsPrepared(B.Root));
+
+    A.Service->Shutdown();
+    A.Service->Shutdown();
+    FSFScalingSpec PlanA, PlanB;
+    FSFBlueprintLiftSeams::Capture(A.Root, PlanA);
+    FSFBlueprintLiftSeams::Capture(B.Root, PlanB);
+    TestFalse(TEXT("World A lift plan retired"), PlanA.bBlueprintLiftSeamsRequired);
+    TestFalse(TEXT("World A retired its temporary lift connector"), MouthA.IsValid());
+    TestTrue(TEXT("World B temporary lift connector stays attached"), MouthB.IsValid() && MouthB->IsRegistered());
+    TestFalse(TEXT("A stale lift session was retired"), BlueprintLiftTransactions.Contains(InvalidKey));
+    TestTrue(TEXT("World B lift plan remains prepared"), FSFBlueprintLiftSeams::IsPrepared(B.Root));
+    TestTrue(TEXT("World B can capture its original lift route"),
+        PlanB.bBlueprintLiftSeamsRequired && PlanB.BlueprintLiftSeams.Num() == 1 && PlanB.BlueprintLiftSeams[0].Tier == 4);
+    B.Service->Shutdown();
+    TestFalse(TEXT("World B can retire its own lift plan"), FSFBlueprintLiftSeams::IsPrepared(B.Root));
+    TestFalse(TEXT("World B can retire its own temporary connector"), MouthB.IsValid());
+    return !HasAnyErrors();
+}
+#endif

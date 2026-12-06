@@ -15,7 +15,7 @@ public:
     static void InstallNativeHooks();
     static void Update(AFGBlueprintHologram* Root);
     static void Reset(AFGHologram* Root);
-    static void ResetAll();
+    static void ResetForWorld(const UWorld* World);
     static void Capture(AFGHologram* Root, TArray<FSFBlueprintRailPlanEntry>& Plan, TArray<FItemAmount>& Cost);
     static bool IsBounded(const TArray<FSFBlueprintRailPlanEntry>& Plan);
     static bool SamePortIdentity(const FSFBlueprintRailPort& A, const FSFBlueprintRailPort& B);
@@ -27,6 +27,9 @@ public:
     static void Construct(AFGBlueprintHologram* Root, const TArray<AActor*>& Copies, FNetConstructionID ID, TArray<AActor*>& Seams);
 
 private:
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FSFBlueprintRailWorldTeardownTest;
+#endif
     struct FSession;
     static TMap<TWeakObjectPtr<AFGBlueprintHologram>, TSharedPtr<FSession>>& Sessions();
     static FSFBlueprintRailPort CapturePort(class UFGRailroadTrackConnectionComponent* Port, const TMap<AFGBlueprintHologram*, FIntVector>& Cells);
