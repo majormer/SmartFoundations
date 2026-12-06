@@ -6,6 +6,7 @@
  */
 
 #include "Subsystem/SFSubsystemImpl.h"
+#include "Constants/SFAssetPaths.h"
 
 
 // ========================================
@@ -348,13 +349,7 @@ UClass* USFSubsystem::GetBeltClassForTier(int32 Tier, AFGPlayerController* Playe
 		return nullptr;
 	}
 
-	// Build belt class path
-	FString BeltPath = FString::Printf(
-		TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorBeltMk%d/Build_ConveyorBeltMk%d.Build_ConveyorBeltMk%d_C"),
-		Tier, Tier, Tier);
-
-	UClass* BeltClass = LoadObject<UClass>(nullptr, *BeltPath);
-
+	UClass* BeltClass = LoadObject<UClass>(nullptr, *SFAssetPaths::ConveyorBuildClassPath(/*bLift*/ false, Tier));
 	if (!BeltClass)
 	{
 		UE_LOG(LogSmartFoundations, Verbose, TEXT("GetBeltClassForTier: Failed to load belt class for tier %d"), Tier);
@@ -409,11 +404,7 @@ int32 USFSubsystem::GetHighestUnlockedBeltTier(AFGPlayerController* PlayerContro
 	// Check belt tiers from highest (Mk6) to lowest (Mk1) to find highest unlocked
 	for (int32 Tier = 6; Tier >= 1; Tier--)
 	{
-		FString BeltPath = FString::Printf(
-			TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorBeltMk%d/Build_ConveyorBeltMk%d.Build_ConveyorBeltMk%d_C"),
-			Tier, Tier, Tier);
-
-		UClass* BeltClass = LoadObject<UClass>(nullptr, *BeltPath);
+		UClass* BeltClass = GetBeltClassForTier(Tier);
 		if (BeltClass)
 		{
 			TSubclassOf<AFGBuildable> BeltBuildableClass = BeltClass;
