@@ -55,6 +55,7 @@ SmartFoundations.Extend.Commit.RequestIsolation
 SmartFoundations.Extend.ConstructedOwners
 SmartFoundations.Extend.ControlFrame.SignedPlacement
 SmartFoundations.Extend.Direction.OccupiedCell
+SmartFoundations.Extend.Direction.UnregisteredFootprint
 SmartFoundations.Extend.DistributorRoles.NativeConstructSerialization
 SmartFoundations.Extend.DistributorSettingsMergedCopies
 SmartFoundations.Extend.Grid3D
