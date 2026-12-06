@@ -1010,8 +1010,8 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 			const FKey Modifier = KeyFor(HintAction), Adjust = KeyFor(TEXT("MouseWheel"));
 			if (Modifier.IsValid() && Adjust.IsValid())
 			{
-				const FText Adjustment = Adjust == EKeys::MouseWheelAxis ? LOCTEXT("HUD_Hint_Scroll", "Scroll") : Adjust.GetDisplayName();
-				const FText Binding = FText::Format(LOCTEXT("HUD_Hint_Chord", "{0} + {1}"), Modifier.GetDisplayName(), Adjustment);
+				const FText AdjustKeyLabel = Adjust == EKeys::MouseWheelAxis ? LOCTEXT("HUD_Hint_Scroll", "Scroll") : Adjust.GetDisplayName();
+				const FText Binding = FText::Format(LOCTEXT("HUD_Hint_Chord", "{0} + {1}"), Modifier.GetDisplayName(), AdjustKeyLabel);
 				Lines.Add(FString(SFHud::HintLinePrefix) + HintLabel.ToString() + TEXT("\t") + Binding.ToString());
 			}
 		}
