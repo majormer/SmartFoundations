@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Subsystem/SFSubsystem.h"
 #include "Subsystem/SFHologramHelperService.h"
+#include "Subsystem/SFHologramDataService.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
 #include "Features/AutoConnect/SFAutoConnectOrchestrator.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
@@ -22,6 +23,7 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Buildables/FGBuildable.h"
+#include "FGRecipe.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Misc/AutomationTest.h"
@@ -286,11 +288,14 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     if (!TestNotNull(TEXT("Authored X count field"), Panel->GridXInput.Get())
         || !TestNotNull(TEXT("Authored X direction toggle"), Panel->GridXDirToggle.Get())
         || !TestNotNull(TEXT("Authored close button"), Panel->CloseButton.Get())) return false;
+    USFHologramDataService::StoreRecipe(Parent, UFGRecipe::StaticClass());
     Panel->GridXDirToggle->OnClicked.Broadcast();
     TestEqual(TEXT("One reversed row edit starts one positioning batch"),
         CountGridRefreshes([&] { Panel->ApplyBtn->OnClicked.Broadcast(); }), 1);
     auto* Helper = Smart->GetHologramHelper();
     TestTrue(TEXT("Reversed row has a pending position update"), Helper->IsProgressiveBatchActive());
+    TestTrue(TEXT("The retained child inherits the parent's recipe during regeneration"),
+        USFHologramDataService::GetStoredRecipe(Child).Get() == UFGRecipe::StaticClass());
     Helper->TickProgressiveBatchReposition(1.f / 60.f);
     TestTrue(TEXT("The same child reaches the opposite side of the rotated parent"),
         Child->GetActorLocation().Equals(Origin + Parent->GetActorForwardVector() * (800.0 - 120.0), .15));
