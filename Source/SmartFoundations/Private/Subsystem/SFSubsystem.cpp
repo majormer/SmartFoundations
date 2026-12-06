@@ -1267,6 +1267,12 @@ void USFSubsystem::CheckForPlayerController()
 	}
 }
 
+bool USFSubsystem::VisitDetachedBuildPreviews(const AFGHologram* Root, TFunctionRef<bool(AFGHologram*)> Visit) const
+{
+	if (!Root || !WalkService || WalkService->GetSeedHologram() != Root) return true;
+	return WalkService->VisitPreviewHolograms(Visit);
+}
+
 void USFSubsystem::EnterWalkMode()
 {
 	UE_LOG(LogSmartFoundations, Verbose, TEXT(">>> [Walk] EnterWalkMode ENTER: bWalkModeActive=%d active=%s"),
