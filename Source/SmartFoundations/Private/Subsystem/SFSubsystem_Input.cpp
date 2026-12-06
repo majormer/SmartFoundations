@@ -6,6 +6,7 @@
  */
 
 #include "Subsystem/SFSubsystemImpl.h"
+#include "Services/RadarPulse/SFRadarPulseService.h"
 #include "Shared/SFSupportGridFrame.h"
 #include "Hologram/FGPipelineHologram.h"
 #include "Hologram/FGConveyorLiftHologram.h"

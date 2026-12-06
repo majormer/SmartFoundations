@@ -104,5 +104,6 @@ give independent examples of builder state and request identity.
 - A feature → its `Features/<Feature>/` folder and, when available, its `docs/Features/` reference.
 - Placement behavior → the relevant `Holograms/` subclass.
 - Panel/HUD → `UI/` + `HUD/`.
+- For a player-triggered radar scan, follow [the diagnostic input](../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Input.cpp) into [Radar Pulse](../Source/SmartFoundations/Private/Services/RadarPulse/SFRadarPulseService.cpp). Extend owns its own [before-and-after build snapshots](../Source/SmartFoundations/Private/Features/Extend/SFExtendDiagnosticsService.cpp).
 - Networking → `Core/Net/`, then any feature-local `Net/` folder and `[MP-*]` divergence map.
 - Ownership and lifecycle → `Subsystem/SFSubsystem.h` and its concern-named implementation files.

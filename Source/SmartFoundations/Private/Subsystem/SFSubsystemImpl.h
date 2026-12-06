@@ -27,7 +27,6 @@
 #include "Subsystem/SFHologramHelperService.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Features/AutoConnect/SFAutoConnectOrchestrator.h"
-#include "Services/RadarPulse/SFRadarPulseService.h"
 #include "Services/SFHudService.h"
 #include "Services/SFHintBarService.h"
 #include "Services/SFChainActorService.h"

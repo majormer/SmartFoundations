@@ -62,7 +62,6 @@
 #include "Core/Net/SFRCO.h"                          // [EXTEND-MP] Server_RequestExtendTopology
 #include "FGPlayerController.h"
 // NOTE: SFRecipeCostInjector.h removed - child holograms automatically aggregate costs via GetCost()
-#include "Services/RadarPulse/SFRadarPulseService.h"
 #include "SmartFoundations.h"  // For LogSmartExtend
 #include "Holograms/Core/SFFactoryHologram.h"
 #include "Holograms/Logistics/SFConveyorAttachmentChildHologram.h"
