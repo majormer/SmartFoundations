@@ -990,6 +990,7 @@ void USmartSettingsFormWidget::OnSpinBoxValueChanged(float Value)
 
 void USmartSettingsFormWidget::OnGridSpinBoxValueChanged(float Value)
 {
+    if (bRestoringSpinBoxValues) return;
     // Update warning display whenever grid values change
     UpdateGridWarningDisplay();
 

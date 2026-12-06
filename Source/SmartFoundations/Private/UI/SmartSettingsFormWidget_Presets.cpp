@@ -555,6 +555,9 @@ FSFCounterState USmartSettingsFormWidget::BuildPendingCounterStateFromPreset(con
 
 void USmartSettingsFormWidget::PopulateCounterInputsFromState(const FSFCounterState& State)
 {
+    // A preset writes all three counts. Evaluate the immediate-apply threshold
+    // once the complete draft is visible, even when two large layouts cross at 1x1.
+    TGuardValue<bool> RestoringFields(bRestoringSpinBoxValues, true);
     const bool bWasApplyImmediately = bApplyImmediately;
     bApplyImmediately = false;
 
