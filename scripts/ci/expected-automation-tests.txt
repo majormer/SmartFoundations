@@ -24,6 +24,7 @@ SmartFoundations.AutoConnect.BlueprintSeamWorld.Vehicle
 SmartFoundations.AutoConnect.BlueprintVehicleNativeFrame
 SmartFoundations.AutoConnect.BlueprintVehiclePlanBounds
 SmartFoundations.AutoConnect.ConveyorPlanEndpointRoles
+SmartFoundations.AutoConnect.DeferredPipeWiring
 SmartFoundations.AutoConnect.DirectLiftDocking
 SmartFoundations.AutoConnect.FactoryBranchSides
 SmartFoundations.AutoConnect.LiftModeSettings
