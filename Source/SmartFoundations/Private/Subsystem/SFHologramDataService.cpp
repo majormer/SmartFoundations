@@ -82,7 +82,7 @@ void USFHologramDataService::StoreRecipe(AFGHologram* Hologram, TSubclassOf<UFGR
         Data->StoredRecipe = Recipe;
         
         UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("StoreRecipe: Stored recipe %s in hologram %s"), 
-            *Recipe->GetName(), *Hologram->GetName());
+            *GetNameSafe(Recipe.Get()), *Hologram->GetName());
     }
 }
 
