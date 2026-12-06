@@ -77,6 +77,8 @@ bool FSFExtendUnregisteredFootprintTest::RunTest(const FString& Parameters)
         TestFalse(Label + TEXT(" refuses an obstacle in its actual preview"), Extend->IsDirectionValid(Side));
         Junction->SetActorLocation(PlacedCell + Axis * 1600);
         TestTrue(Label + TEXT(" allows an obstacle beyond the preview"), Extend->IsDirectionValid(Side));
+        Junction->SetActorLocation(PlacedCell + Rotation.RotateVector(FVector(0, 1000, 0)));
+        TestFalse(Label + TEXT(" checks the actual 24m wide body"), Extend->IsDirectionValid(Side));
     }
 
     // A junction can be physically in the destination but already belong to the source's manifold.
