@@ -15,6 +15,29 @@ any control, HUD-navigation, or transform-input code.
 > HUD aligned to the *current PR mode*. PR forks behavior — but you never fork one surface without the
 > others, and the HUD must always report the state the input surfaces are actually in.**
 
+### Adding a configurable control
+
+1. Name the feature function that changes the current build and the state it owns.
+   Route equivalent key, wheel and Panel edits through it. Resolve player-relative input
+   against the current facing before applying the building-local edit. The Panel uses
+   absolute axes. Extend keeps its Chain/Rows interpretation and Walking edits its active segment.
+2. Put persistent defaults and per-notch preferences in [Mod Settings](Config-Settings-Guide.md).
+   Keep the current build and uncommitted Panel draft separate. For example, a player can
+   select a 1.2 m spacing increment. [RefreshScrollIncrements](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Config.cpp)
+   normalizes distance increments to 0.1 m steps within 0.1–8 m before converting to centimetres.
+3. Check the [authored actions and mapping contexts](../../Content/SmartFoundations/Input)
+   and [BindInputActionsToSubsystem](../../Source/SmartFoundations/Private/Input/SFInputRegistry.cpp).
+   Wire the control into the [authored Panel widget](../../Content/SmartFoundations/UI/Smart_SettingsForm_Widget.uasset)
+   and its [callbacks](../../Source/SmartFoundations/Private/UI/SmartSettingsFormWidget_Controls.cpp).
+   Have the HUD read the applied state.
+4. Test the [registered settings asset](../../Source/SmartFoundations/Private/Config/SmartConfigAssetTests.cpp)
+   and a reloaded non-default preference. Exercise a rebound key, wheel-only input and the actual Panel's draft, Apply and Cancel.
+   Compare the resulting preview at two headings in both coordinate modes. For a placement change,
+   check the built result and its charge. The [Scaling spacing regression from #664](https://github.com/majormer/SmartFoundations/blob/022b09bbc9cc20fc3417c1441d911194ffce662b/Source/SmartFoundations/Private/Features/Scaling/SFScalingSpacingControlsTests.cpp)
+   shows how to register the authored context, rebind and unbind a key, load the Panel class and
+   inspect the child poses. Register new automation names in the [CI manifest](../../scripts/ci/expected-automation-tests.txt)
+   and confirm that disconnecting a required binding in a disposable checkout makes a test fail.
+
 ---
 
 ## 1. The three surfaces (+ the settings layer)

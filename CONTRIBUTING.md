@@ -28,6 +28,9 @@ negative row directions, and an explicit player override.
 [Row eligibility](Source/SmartFoundations/Private/Holograms/Core/SFScalingSpecExpansion.cpp) ·
 [HUD regression](Source/SmartFoundations/Private/Services/SFHudDaisyChainTests.cpp)
 
+For a configurable gameplay feature, start with [Adding a configurable control](docs/Development/Controls-InteractionModel.md#adding-a-configurable-control).
+It traces a saved preference, a rebound key, the wheel and the authored Smart Panel to the feature's decision and its tests.
+
 ### World-grid alignment checks
 
 For changes to placement, guides, previews, connections, or copies of building settings, repeat the same layout at world yaws of 0°, 90°, 180°, and 270°. Add two separate comparisons. Translate the layout by a measured offset that the native snap grid cannot absorb, then rotate the layout by a supported non-cardinal angle. Use the same surface, settings, and relative positions for each comparison.
