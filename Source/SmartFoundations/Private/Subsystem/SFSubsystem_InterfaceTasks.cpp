@@ -71,23 +71,21 @@ FSFInterfaceCapabilities USFSubsystem::GetInterfaceCapabilities() const
     return Result;
 }
 
+FText USFSubsystem::GetInterfaceNavigationBlockReason() const
+{
+    if (!SettingsFormWidget.IsValid() || !SettingsFormWidget->IsVisible()) return FText::GetEmpty();
+    if (SettingsFormWidget->HasPendingPresetLoad())
+        return LOCTEXT("Task_PresetLoading", "The build gun is switching to the preset's building. Please wait.");
+    if (SettingsFormWidget->HasPendingConfirmation())
+        return LOCTEXT("Task_ConfirmationPending", "Finish or cancel the current confirmation before changing tasks.");
+    return FText::GetEmpty();
+}
+
 bool USFSubsystem::CanNavigateInterfaceTask(int32 Task, FText* Reason) const
 {
-    if (SettingsFormWidget.IsValid() && SettingsFormWidget->IsVisible() && SettingsFormWidget->HasPendingPresetLoad())
-    {
-        if (Reason) *Reason = LOCTEXT("Task_PresetLoading", "The build gun is switching to the preset's building. Please wait.");
-        return false;
-    }
-    if (SettingsFormWidget.IsValid() && SettingsFormWidget->IsVisible() && SettingsFormWidget->HasPendingConfirmation())
-    {
-        if (Reason) *Reason = LOCTEXT("Task_ConfirmationPending", "Finish or cancel the current confirmation before changing tasks.");
-        return false;
-    }
-    const auto Capabilities = GetInterfaceCapabilities();
-    if (!Capabilities.Tasks.IsValidIndex(Task)) return false;
-    const auto& Capability = Capabilities.Tasks[Task];
-    if (Reason) *Reason = Capability.bAvailable && Task != 0 && Task != 3 ? FText::GetEmpty() : Capability.Reason;
-    return Capability.bAvailable && Capability.bVisible;
+    const FText BlockReason = GetInterfaceNavigationBlockReason();
+    const auto Capabilities = BlockReason.IsEmpty() ? GetInterfaceCapabilities() : FSFInterfaceCapabilities();
+    return Capabilities.CanNavigate(Task, BlockReason, Reason);
 }
 
 void USFSubsystem::NavigateInterfaceTask(int32 Task)

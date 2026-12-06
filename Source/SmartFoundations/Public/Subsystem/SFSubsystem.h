@@ -119,6 +119,7 @@ class SMARTFOUNDATIONS_API USFSubsystem : public UWorldSubsystem, public FTickab
     friend class FSFScalingSpacingControlsTest;
     friend class FSFPipeControlUnlocksTest;
 	GENERATED_BODY()
+    friend class FSFPanelToggleCloseTest;
 #if WITH_DEV_AUTOMATION_TESTS
     friend class FSFSupportPipeTierTest;
     // An isolated Editor world has no SML settings store. Exercise both live input policies.
@@ -351,8 +352,9 @@ public:
 	UFUNCTION()
 	void OnToggleUpgradePanel();
 
-    /** Local interface tasks: 0 placement, 1 Walking, 2 Upgrade, 3 docked Restore. */
+    /** Local interface tasks: 0 Scaling, 1 Walking, 2 Upgrade, 3 Restore, 4 Extend. */
     bool CanNavigateInterfaceTask(int32 Task, FText* Reason = nullptr) const;
+    FText GetInterfaceNavigationBlockReason() const;
     FSFInterfaceCapabilities GetInterfaceCapabilities() const;
     bool IsWalkingOnlyContext() const;
     void NavigateInterfaceTask(int32 Task);
