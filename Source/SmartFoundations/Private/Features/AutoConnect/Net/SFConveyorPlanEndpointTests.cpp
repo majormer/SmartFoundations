@@ -7,12 +7,24 @@
 #include "FGRecipe.h"
 #include "Resources/FGItemDescriptor.h"
 #include "Features/Scaling/SFScalingSpec.h"
+#include "UObject/UnrealType.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFConveyorPlanEndpointRolesTest, "SmartFoundations.AutoConnect.ConveyorPlanEndpointRoles",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
 bool FSFConveyorPlanEndpointRolesTest::RunTest(const FString& Parameters)
 {
+    // Published Scaling requests contain this reflected struct at both ends of a belt.
+    UScriptStruct* Endpoint = FSFConveyorPlanEndpoint::StaticStruct();
+    TestEqual(TEXT("Released endpoint type remains addressable"), Endpoint->GetPathName(),
+        FString(TEXT("/Script/SmartFoundations.SFConveyorPlanEndpoint")));
+    for (const FName Field : {FName(TEXT("ConveyorFrom")), FName(TEXT("ConveyorTo"))})
+    {
+        const auto* Property = FindFProperty<FStructProperty>(FSFConduitPlanEntry::StaticStruct(), Field);
+        TestTrue(*FString::Printf(TEXT("%s retains the shared endpoint type"), *Field.ToString()),
+            Property && Property->Struct == Endpoint);
+    }
+
     FSFConduitPlanEntry Entry;
     Entry.Kind = ESFConduitPlanKind::StackableBelt;
     Entry.bExactConveyorEndpoints = true;

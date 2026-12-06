@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/Construction/SFConveyorPlanEndpoint.h"
 #include "Core/Construction/SFFactorySettingsSnapshot.h"
 #include "Core/Construction/SFPipeColorSnapshot.h"
 #include "HUD/SFHUDTypes.h"   // FSFCounterState (grid + transform counters)
@@ -11,7 +12,6 @@
 #include "ItemAmount.h"                    // FItemAmount (belt plan cost)
 #include "Features/PowerAutoConnect/Net/SFPowerWireEndpoint.h"
 #include "Features/AutoConnect/Net/SFLiftRoutePlan.h"
-#include "Features/AutoConnect/Net/SFConveyorPlanEndpoint.h"
 #include "Features/AutoConnect/Net/SFBlueprintRailPlan.h"
 #include "Features/AutoConnect/Net/SFBlueprintVehiclePlan.h"
 #include "Features/AutoConnect/Net/SFBlueprintLiftPlan.h"
