@@ -24,7 +24,7 @@ Every setting (a "leaf key", e.g. `bShowHUD`) must appear, spelled identically, 
 | D | `Smart_ConfigStruct.h` → flat `FSmart_ConfigStruct` | flat field (consumers read this) |
 | E | `Smart_Config` Blueprint (editor) | re-skinned `BP_ConfigProperty*` for the same key — gives the menu its widget |
 
-CI runs `python scripts/config_parity_check.py` for points A–D. It checks the section, key,
+CI runs `python scripts/ci/check_mod_settings.py` for points A–D. It checks the section, key,
 native type, and destination field of each assignment, including clamped settings.
 The Editor automation test `SmartFoundations.Config.AssetParity` loads the actual Blueprint
 and compares its sections, property types and reset values with the C++ archetype.
@@ -49,7 +49,7 @@ consumer deliberately uses it, that consumer must explicitly own its schema sync
 5. **C — copy-down**: add `ConfigStruct.Key = Sections.<Section>.Key;` in `GetActiveConfig()`.
 6. **Run the static check** (no cook needed):
    ```
-   python scripts/config_parity_check.py
+   python scripts/ci/check_mod_settings.py
    ```
    Fix any DRIFT before going further.
 7. **E — editor**: mirror the key in the `Smart_Config` Blueprint using the matching
@@ -81,7 +81,7 @@ directory. After SML writes `FactoryGame/Configs/SmartFoundations.cfg`, compare 
 result with the source for that exact build:
 
 ```
-python scripts/config_parity_check.py --fresh-packaged-config PATH/TO/SmartFoundations.cfg
+python scripts/ci/check_mod_settings.py --fresh-packaged-config PATH/TO/SmartFoundations.cfg
 ```
 
 Use a fresh file for this comparison because player preferences intentionally override

@@ -32,7 +32,7 @@ commands work from the repository root with a local Python installation:
 
 ```powershell
 python scripts/gen_size_registry.py --check
-python scripts/config_parity_check.py
+python scripts/ci/check_mod_settings.py
 python scripts/ci/tests/test_generated_parity.py
 ```
 

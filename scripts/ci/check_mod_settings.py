@@ -7,7 +7,7 @@ import re
 import struct
 import sys
 
-SOURCE = Path(__file__).resolve().parents[1] / "Source/SmartFoundations"
+SOURCE = Path(__file__).resolve().parents[2] / "Source/SmartFoundations"
 FACTORY_TYPES = {"Bool": "bool", "Integer": "int32", "Float": "float"}
 FLAT_ONLY = {"AutoConnectMode", *(f"PowerPoleMk{tier}MaxConnections" for tier in range(1, 5))}
 

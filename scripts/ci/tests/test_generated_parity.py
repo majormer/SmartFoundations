@@ -14,7 +14,7 @@ CTOR = Path("Source/SmartFoundations/Private/Config/SmartFoundationsModConfigura
 HEADER = Path("Source/SmartFoundations/Public/Config/Smart_ConfigStruct.h")
 GEN = Path("scripts/gen_size_registry.py")
 OLD_CHECK = Path("scripts/extract_size_registry.py")
-CONFIG = Path("scripts/config_parity_check.py")
+CONFIG = Path("scripts/ci/check_mod_settings.py")
 
 
 class GeneratedParityTests(unittest.TestCase):
