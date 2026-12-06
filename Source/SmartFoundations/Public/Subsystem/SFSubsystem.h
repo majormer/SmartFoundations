@@ -8,7 +8,7 @@
 #include "InputActionValue.h"
 #include "Math/IntVector.h"
 
-// Type includes - needed for inline members (enums, structs used by value)
+#include "Core/Construction/SFStagedBuildCommits.h"
 #include "Features/Spacing/SFSpacingTypes.h"
 #include "Features/Scaling/SFScalingTypes.h"
 #include "Features/Arrows/FSFArrowTypes.h"
@@ -114,6 +114,8 @@ class SMARTFOUNDATIONS_API USFSubsystem : public UWorldSubsystem, public FTickab
     friend class FSFExtendAuthorityIsolationTest;
     friend class FSFWalkInputCleanupTest;
     friend class FSFWalkPanelRefreshTest;
+    friend class FSFWalkDetachedPreviewTest;
+    friend class FSFHudDaisyChainTest;
 	GENERATED_BODY()
 
 public:
@@ -491,6 +493,9 @@ public:
 
 	/** Get Smart Walking service (#356) */
 	USFWalkService* GetWalkService() const { return WalkService; }
+
+	/** Visit preview actors owned by this build outside the native hologram child tree. */
+	bool VisitDetachedBuildPreviews(const AFGHologram* Root, TFunctionRef<bool(AFGHologram*)> Visit) const;
 
 	/** True while a Smart Walking Path is being steered. */
 	UFUNCTION(BlueprintCallable, Category = "Smart Walking")
@@ -1112,19 +1117,10 @@ private:
 
     TMap<TWeakObjectPtr<APlayerController>, FSFScalingSpec> StagedScalingSpecs;
 
-    /** Server-only: pending Extend commit per player controller (transient, never saved). */
-    TMap<TWeakObjectPtr<APlayerController>, FSFExtendCommitSpec> StagedExtendCommits;
-
-    /** Server-only: staging time per commit ([EXTEND-MP] freshness TTL - commits are PRE-staged
-     *  continuously while the preview is active, so a live session refreshes every ~250ms; an
-     *  entry older than the TTL is an abandoned session and must not be consumed). */
-    TMap<TWeakObjectPtr<APlayerController>, double> StagedExtendCommitTimes;
-
-    /** Server-only: pending walk commit per player controller (transient, never saved). */
-    TMap<TWeakObjectPtr<APlayerController>, FSFWalkCommitSpec> StagedWalkCommits;
-
-    /** Server-only: staging time per walk commit (freshness TTL, same model as the Extend commit). */
-    TMap<TWeakObjectPtr<APlayerController>, double> StagedWalkCommitTimes;
+    /** Transient server intents. Walk takes precedence over a matching Extend preview. */
+    TSFStagedBuildCommits<FSFExtendCommitSpec> StagedExtendCommits;
+    TSFStagedBuildCommits<FSFWalkCommitSpec> StagedWalkCommits;
+    bool HasStagedExtendWithoutWalk(APlayerController* Player, UClass* BuildClass) const;
 
 public:
 
@@ -1387,7 +1383,7 @@ public:
 	// Auto-Connect Settings Mode (Context-Aware U Button)
 	// ========================================
 	
-	/** Auto-connect settings available for navigation with U button on distributors/junctions */
+	/** Identities shared by the Auto-Connect HUD and settings navigation. */
 	enum class EAutoConnectSetting
 	{
 		Enabled,                 // Global on/off toggle
@@ -1407,7 +1403,8 @@ public:
 		StackableBeltDirection, // Stackable Pole: Belt direction (Forward/Backward)
 		PowerEnabled,           // Power: Global on/off toggle for power
 		PowerReserved,          // Power: Reserved connections per pole (0-5)
-		PowerGridAxis           // Power: Grid connection axis (Auto, X, Y, X+Y)
+		PowerGridAxis,          // Power: Grid connection axis (Auto, X, Y, X+Y)
+		PowerBuildingRange      // Passive HUD readout for the configuration-only range
 	};
 	
 	/** Whether auto-connect settings mode is active (U held on distributor or pipe junction) */
@@ -1538,9 +1535,11 @@ public:
 	
 	/** Get display string for current auto-connect setting */
 	FString GetAutoConnectSettingDisplayString() const;
+	FString GetAutoConnectSettingDisplayString(EAutoConnectSetting Setting) const;
 	
-	/** Get display strings for settings that differ from global config */
+	/** Settings that differ from global config, in HUD display order. */
 	TArray<FString> GetDirtyAutoConnectSettings() const;
+	TArray<EAutoConnectSetting> GetDirtyAutoConnectSettingIds() const;
 	
 	/** Check if current hologram is an auto-connect capable type (distributor, pipe junction, power pole, stackable support) */
 	bool IsCurrentHologramAutoConnectCapable() const;

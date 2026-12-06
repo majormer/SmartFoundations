@@ -48,9 +48,7 @@ void SFExtendCommitValidation::IsolateAuthority(USFSubsystem* Subsystem, AFGHolo
     if (!ActiveRequest || !Root || !Root->HasAuthority() || Root->GetParentHologram()
         || FSFExtendAuthorityScope::IsActive(Subsystem)
         || !FSFExtendAuthorityScope::ShouldIsolate(Subsystem, Root->GetConstructionInstigator(), Root->GetBuildClass())) return;
-    FSFExtendCommitSpec Commit;
-    if (Subsystem->PeekExtendCommitForInstigator(Root->GetConstructionInstigator(), Root->GetBuildClass(), Commit))
-        ActiveRequest->Authority = MakeUnique<FSFExtendAuthorityScope>(Subsystem, Root);
+    ActiveRequest->Authority = MakeUnique<FSFExtendAuthorityScope>(Subsystem, Root);
 }
 
 bool SFExtendCommitValidation::SameCost(const TArray<FItemAmount>& Preview, const TArray<FItemAmount>& Authoritative)

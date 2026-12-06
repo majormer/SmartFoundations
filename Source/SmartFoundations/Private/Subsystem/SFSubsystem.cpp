@@ -480,122 +480,48 @@ bool USFSubsystem::ConsumeScalingSpecForInstigator(APawn* Instigator, UClass* Bu
 	return true;
 }
 
-// [EXTEND-MP] Extend commit staging - identical model to the scaling spec above.
+namespace
+{
+APlayerController* StagedCommitPlayer(APawn* Instigator)
+{
+    return Instigator ? Cast<APlayerController>(Instigator->GetController()) : nullptr;
+}
+}
 
 void USFSubsystem::StageExtendCommitForPlayer(APlayerController* PC, const FSFExtendCommitSpec& Spec)
 {
-	if (!PC)
-	{
-		return;
-	}
-	if (Spec.bValid && IsSmartEnabledForPlayer(PC))
-	{
-		StagedExtendCommits.Add(PC, Spec);
-		StagedExtendCommitTimes.Add(PC, FPlatformTime::Seconds());
-	}
-	else
-	{
-		StagedExtendCommits.Remove(PC);
-		StagedExtendCommitTimes.Remove(PC);
-	}
+    StagedExtendCommits.Stage(PC, Spec, IsSmartEnabledForPlayer(PC), FPlatformTime::Seconds());
 }
 
 bool USFSubsystem::PeekExtendCommitForInstigator(APawn* Instigator, UClass* BuildClass, FSFExtendCommitSpec& OutSpec) const
 {
-	if (!Instigator || !BuildClass)
-	{
-		return false;
-	}
-	APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-	if (!PC)
-	{
-		return false;
-	}
-	const FSFExtendCommitSpec* Staged = StagedExtendCommits.Find(PC);
-	if (!Staged || !Staged->bValid || Staged->BuildClass != BuildClass)
-	{
-		return false;
-	}
-	// Freshness TTL: a live session pre-stages every ~250ms; an entry older than this belongs to
-	// an abandoned session whose CLEAR was lost - never consume it into an unrelated construct.
-	const double* StagedAt = StagedExtendCommitTimes.Find(PC);
-	if (!StagedAt || FPlatformTime::Seconds() - *StagedAt > 10.0)
-	{
-		return false;
-	}
-	OutSpec = *Staged;
-	return true;
+    return StagedExtendCommits.Peek(StagedCommitPlayer(Instigator), BuildClass, FPlatformTime::Seconds(), &OutSpec);
 }
 
 bool USFSubsystem::ConsumeExtendCommitForInstigator(APawn* Instigator, UClass* BuildClass, FSFExtendCommitSpec& OutSpec)
 {
-	if (!PeekExtendCommitForInstigator(Instigator, BuildClass, OutSpec))
-	{
-		return false;
-	}
-	APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-	StagedExtendCommits.Remove(PC);
-	StagedExtendCommitTimes.Remove(PC);
-	return true;
+    return StagedExtendCommits.Consume(StagedCommitPlayer(Instigator), BuildClass, FPlatformTime::Seconds(), OutSpec);
 }
 
-// Smart Walking (#356 Slice 3): walk commit staging - identical model to the Extend commit above.
+bool USFSubsystem::HasStagedExtendWithoutWalk(APlayerController* Player, UClass* BuildClass) const
+{
+    const double Now = FPlatformTime::Seconds();
+    return StagedExtendCommits.Peek(Player, BuildClass, Now) && !StagedWalkCommits.Peek(Player, BuildClass, Now);
+}
 
 void USFSubsystem::StageWalkCommitForPlayer(APlayerController* PC, const FSFWalkCommitSpec& Spec)
 {
-	if (!PC)
-	{
-		return;
-	}
-	if (Spec.bValid && IsSmartEnabledForPlayer(PC))
-	{
-		StagedWalkCommits.Add(PC, Spec);
-		StagedWalkCommitTimes.Add(PC, FPlatformTime::Seconds());
-	}
-	else
-	{
-		StagedWalkCommits.Remove(PC);
-		StagedWalkCommitTimes.Remove(PC);
-	}
+    StagedWalkCommits.Stage(PC, Spec, IsSmartEnabledForPlayer(PC), FPlatformTime::Seconds());
 }
 
 bool USFSubsystem::PeekWalkCommitForInstigator(APawn* Instigator, UClass* BuildClass, FSFWalkCommitSpec& OutSpec) const
 {
-	if (!Instigator || !BuildClass)
-	{
-		return false;
-	}
-	APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-	if (!PC)
-	{
-		return false;
-	}
-	const FSFWalkCommitSpec* Staged = StagedWalkCommits.Find(PC);
-	if (!Staged || !Staged->bValid || Staged->BuildClass != BuildClass)
-	{
-		return false;
-	}
-	// Freshness TTL: the walk stages its commit at fire time and the construct consumes it in the same
-	// fire, so anything older than this belongs to an abandoned commit - never consume it.
-	const double* StagedAt = StagedWalkCommitTimes.Find(PC);
-	if (!StagedAt || FPlatformTime::Seconds() - *StagedAt > 10.0)
-	{
-		return false;
-	}
-	OutSpec = *Staged;
-	return true;
+    return StagedWalkCommits.Peek(StagedCommitPlayer(Instigator), BuildClass, FPlatformTime::Seconds(), &OutSpec);
 }
 
 bool USFSubsystem::ConsumeWalkCommitForInstigator(APawn* Instigator, UClass* BuildClass, FSFWalkCommitSpec& OutSpec)
 {
-	if (!PeekWalkCommitForInstigator(Instigator, BuildClass, OutSpec))
-	{
-		return false;
-	}
-	APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-	StagedWalkCommits.Remove(PC);
-	StagedWalkCommitTimes.Remove(PC);
-	return true;
+    return StagedWalkCommits.Consume(StagedCommitPlayer(Instigator), BuildClass, FPlatformTime::Seconds(), OutSpec);
 }
 
 void USFSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -1339,6 +1265,12 @@ void USFSubsystem::CheckForPlayerController()
 			}
 		}
 	}
+}
+
+bool USFSubsystem::VisitDetachedBuildPreviews(const AFGHologram* Root, TFunctionRef<bool(AFGHologram*)> Visit) const
+{
+	if (!Root || !WalkService || WalkService->GetSeedHologram() != Root) return true;
+	return WalkService->VisitPreviewHolograms(Visit);
 }
 
 void USFSubsystem::EnterWalkMode()

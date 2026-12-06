@@ -1,3 +1,4 @@
+SmartFoundations.Arrows.DeferredDetach
 SmartFoundations.AutoConnect.BlueprintHypertubePortKinds
 SmartFoundations.AutoConnect.BlueprintHypertubeTransforms
 SmartFoundations.AutoConnect.BlueprintLiftAnyFlow
@@ -16,6 +17,10 @@ SmartFoundations.AutoConnect.BlueprintRailCanonicalFrame
 SmartFoundations.AutoConnect.BlueprintRailPlanBounds
 SmartFoundations.AutoConnect.BlueprintRailPortIdentity
 SmartFoundations.AutoConnect.BlueprintSeamFingerprint
+SmartFoundations.AutoConnect.BlueprintSeamWorld.Lift
+SmartFoundations.AutoConnect.BlueprintSeamWorld.LiftAlignment
+SmartFoundations.AutoConnect.BlueprintSeamWorld.Rail
+SmartFoundations.AutoConnect.BlueprintSeamWorld.Vehicle
 SmartFoundations.AutoConnect.BlueprintVehicleNativeFrame
 SmartFoundations.AutoConnect.BlueprintVehiclePlanBounds
 SmartFoundations.AutoConnect.ConveyorPlanEndpointRoles
@@ -25,9 +30,13 @@ SmartFoundations.AutoConnect.LiftModeSettings
 SmartFoundations.AutoConnect.LiftRoutePlanBounds
 SmartFoundations.AutoConnect.NativeSupportLength
 SmartFoundations.Camera.ExtendRestoreRunFrame
+SmartFoundations.Camera.OptionalProviderLifecycle
 SmartFoundations.Camera.RestoreMaterializedFrame
+SmartFoundations.Config.AssetParity
+SmartFoundations.Config.ShippedFallbacks
 SmartFoundations.Construction.ConveyorCargoLayout
 SmartFoundations.Construction.ConveyorCohort
+SmartFoundations.Construction.ExtendRetryDisposition
 SmartFoundations.Construction.FactorySettings.ApplyPolicy
 SmartFoundations.Construction.OperationRecord
 SmartFoundations.Construction.OperationRegistry
@@ -41,6 +50,7 @@ SmartFoundations.Dismantle.ReplicatedGroupRegistration
 SmartFoundations.Extend.Commit.CostAgreement
 SmartFoundations.Extend.Commit.HostStateIsolation
 SmartFoundations.Extend.Commit.NativeRequestFallback
+SmartFoundations.Extend.Commit.ObservedMaterialBalances
 SmartFoundations.Extend.Commit.RequestIsolation
 SmartFoundations.Extend.ConstructedOwners
 SmartFoundations.Extend.ControlFrame.SignedPlacement
@@ -71,6 +81,8 @@ SmartFoundations.Extend.TopologyReply.NativeNetworkMaps
 SmartFoundations.Extend.TopologyReply.UnreplicatedConveyors
 SmartFoundations.Extend.WaterExtractorDestinations
 SmartFoundations.Extend.WaterRootSerialization
+SmartFoundations.HUD.LocalizedBeltTierRows
+SmartFoundations.HUD.ScaleDaisyChainIndicator
 SmartFoundations.Input.LatchedTransform.DecideInput
 SmartFoundations.Input.LatchedTransform.Transition
 SmartFoundations.Interface.AppearanceValidation
@@ -108,6 +120,7 @@ SmartFoundations.Restore.Power.ChainPlan
 SmartFoundations.Restore.Power.LegacyPlan
 SmartFoundations.Restore.PresetWrite.ConfirmedReplacement
 SmartFoundations.Restore.PresetWrite.CreateOnly
+SmartFoundations.Restore.SavedFileReplay
 SmartFoundations.Scaling.BeamChildState
 SmartFoundations.Scaling.GridPaymentRequestLifetime
 SmartFoundations.Scaling.HypertubeSupportSelectedState
@@ -124,6 +137,7 @@ SmartFoundations.Scaling.SignSupportEdge
 SmartFoundations.Scaling.SignSupportHeight
 SmartFoundations.Scaling.StructuralProfiles
 SmartFoundations.Scaling.TiltFootprint
+SmartFoundations.Scaling.UnprofiledFactoryPitch
 SmartFoundations.Scaling.WallOutletPlacement
 SmartFoundations.Scaling.WallOutlets
 SmartFoundations.Session.PlayerIsolation
@@ -131,10 +145,12 @@ SmartFoundations.Shared.DistributorTopology
 SmartFoundations.Spacing.BlueprintDefaults
 SmartFoundations.Upgrade.ConveyorDeclaredSelection
 SmartFoundations.Upgrade.ConveyorGeometry.Policy
+SmartFoundations.Upgrade.ConveyorRecognition
 SmartFoundations.Upgrade.ConveyorRequestOwner
 SmartFoundations.Upgrade.GroupTransfer
 SmartFoundations.Upgrade.TierSelection
 SmartFoundations.Walking.BusExpansion
+SmartFoundations.Walking.DetachedPreviewOwnership
 SmartFoundations.Walking.ExistingAnchorState
 SmartFoundations.Walking.ExistingEndpointGrid
 SmartFoundations.Walking.ExistingOriginContract

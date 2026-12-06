@@ -53,6 +53,30 @@ jobs:
           git -C $smart clean -ffd
           Write-Host "CI workspace at $(git -C $smart rev-parse --short HEAD)"
 
+      - name: Verify generated registry and Mod Settings wiring
+        run: |
+          $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts"
+          Import-Module (Join-Path $scripts "ci\SmartCI.psm1")
+          $sfPython = Join-Path (Resolve-EngineRoot) "Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+          & $sfPython (Join-Path $scripts "gen_size_registry.py") --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $sfPython (Join-Path $scripts "ci\check_mod_settings.py")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $sfPython (Join-Path $scripts "ci\tests\test_generated_parity.py")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify Smart! compiled translations and wiki coverage
+        run: |
+          $smart = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations"
+          Import-Module (Join-Path $smart "scripts\ci\SmartCI.psm1")
+          $sfPython = Join-Path (Resolve-EngineRoot) "Engine\Binaries\ThirdParty\Python3\Win64\python.exe"
+          $localization = Join-Path $smart "scripts\localization"
+          & $sfPython -B -m unittest discover -s $localization
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $report = Join-Path $env:RUNNER_TEMP "localization-${{ github.run_id }}-${{ github.run_attempt }}.json"
+          & $sfPython -B (Join-Path $localization "verify_all.py") --root $smart --scope repository --compiled --report $report
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Verify automation gate verdicts
         run: |
           $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts\ci"
@@ -77,6 +101,7 @@ jobs:
         with:
           name: smart-ci-${{ github.sha }}
           path: |
+            ${{ runner.temp }}/localization-${{ github.run_id }}-${{ github.run_attempt }}.json
             ${{ runner.temp }}/gate-${{ github.run_id }}-${{ github.run_attempt }}/verdicts.json
             ${{ runner.temp }}/gate-${{ github.run_id }}-${{ github.run_attempt }}/*/runner*.log
             ${{ runner.temp }}/build-logs

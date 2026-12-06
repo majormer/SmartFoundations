@@ -54,7 +54,7 @@ void USmartUpgradePanel::InitializeTargetSelection()
         if (auto* Gun = Character->GetBuildGun())
         {
             auto* Target = Cast<AFGBuildable>(SFNativeHit::ResolveActor(Gun->GetHitResult()));
-            if (Target && USFUpgradeTraversalService::GetUpgradeFamily(Target) != ESFUpgradeFamily::None) SetNetworkTarget(Target);
+            if (Target && USFUpgradeTraversalService::GetNetworkAnchorFamily(Target) != ESFUpgradeFamily::None) SetNetworkTarget(Target);
         }
     if (!TraversalAnchor.IsValid() && TraversalAnchorText)
         TraversalAnchorText->SetText(LOCTEXT("Upgrade_SelectTargetHint", "No network target. Use Select Target."));
@@ -102,7 +102,7 @@ bool USmartUpgradePanel::PickNetworkTarget(const FVector2D& AbsolutePosition)
         if (GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Direction * 5000.f, ECC_WorldStatic, Query))
             Target = Cast<AFGBuildable>(SFNativeHit::ResolveActor(Hit));
     }
-    if (Target && USFUpgradeTraversalService::GetUpgradeFamily(Target) != ESFUpgradeFamily::None)
+    if (Target && USFUpgradeTraversalService::GetNetworkAnchorFamily(Target) != ESFUpgradeFamily::None)
     {
         SetNetworkTarget(Target);
         if (SharedStatusText) SharedStatusText->SetText(LOCTEXT("Upgrade_TargetSelected", "Network target selected. Press Scan to inspect its network."));
@@ -138,8 +138,16 @@ void USmartUpgradePanel::SetNetworkTarget(AFGBuildable* Target)
         if (TraversalCostDetailsText) TraversalCostDetailsText->SetText(LOCTEXT("Upgrade_TargetNeedsScan", "Scan this target to review its network and materials."));
     }
     TraversalAnchor = Target; TraversalAnchorLocation = Target->GetActorLocation();
-    if (TraversalAnchorText)
-        TraversalAnchorText->SetText(FText::Format(LOCTEXT("Upgrade_TargetName", "Target: {0} (Mk.{1})"), Target->mDisplayName, FText::AsNumber(USFUpgradeTraversalService::GetBuildableTier(Target))));
+    UpdateNetworkTargetLabel(Target);
+}
+
+void USmartUpgradePanel::UpdateNetworkTargetLabel(AFGBuildable* Target)
+{
+    if (!TraversalAnchorText || !Target) return;
+    const int32 Tier = USFUpgradeTraversalService::GetBuildableTier(Target);
+    TraversalAnchorText->SetText(Tier > 0
+        ? FText::Format(LOCTEXT("Upgrade_TargetName", "Target: {0} (Mk.{1})"), Target->mDisplayName, FText::AsNumber(Tier))
+        : Target->mDisplayName);
 }
 
 FReply USmartUpgradePanel::NativeOnPreviewKeyDown(const FGeometry& Geometry, const FKeyEvent& Event)

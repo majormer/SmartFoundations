@@ -103,8 +103,34 @@ bool FSFObserverPreviewSnapshotTest::RunTest(const FString& Parameters)
         Part.WirePrimitiveData.Reset();
         Part.Spline = Source.Parts[0].Spline;
     }
-    TestEqual(TEXT("Every curved part fits across the bounded fragment count"),
-        AllCurved.Split().Num(), FSFObserverPreviewSnapshot::MaxFragments);
+    const auto CurvedFragments = AllCurved.Split();
+    if (!TestEqual(TEXT("Every curved part fits across the bounded fragment count"),
+        CurvedFragments.Num(), FSFObserverPreviewSnapshot::MaxFragments)) return false;
+
+    // The sender drains at most one fragment per tick. A 20 Hz client delivers the last of 12
+    // after 0.55 s even with no loss. Check the resulting geometry as well as completion.
+    for (int32 TicksPerSecond : {40, 20})
+    {
+        FSFObserverPreviewAssembly Paced;
+        FSFObserverPreviewSnapshot Result;
+        for (int32 Index = 0; Index < CurvedFragments.Num(); ++Index)
+        {
+            const bool bComplete = Paced.Add(CurvedFragments[Index], 0, double(Index) / TicksPerSecond, Result);
+            TestEqual(FString::Printf(TEXT("%d Hz tick %d publishes only the complete frame"), TicksPerSecond, Index),
+                bComplete, Index == CurvedFragments.Num() - 1);
+        }
+        TestTrue(FString::Printf(TEXT("%d Hz preserves every curved part"), TicksPerSecond),
+            Result.Parts == AllCurved.Parts && Result.MeshPaths == AllCurved.MeshPaths);
+    }
+
+    FSFObserverPreviewAssembly Stalled;
+    FSFObserverPreviewSnapshot Unused;
+    Stalled.Add(CurvedFragments[0], 0, 5.0, Unused);
+    Stalled.Add(CurvedFragments[0], 0, 5.4, Unused);
+    Stalled.Expire(5.6);
+    TestEqual(TEXT("Duplicate traffic cannot keep stalled geometry alive"), Stalled.GetPendingRevision(), 0u);
+    Stalled.Add(CurvedFragments[1], 0, 5.7, Unused);
+    TestEqual(TEXT("A late fragment cannot restart the expired frame"), Stalled.GetPendingRevision(), 0u);
 
     auto LargestMessage = Fragments.Last();
     LargestMessage.Revision = MAX_uint32;

@@ -58,8 +58,13 @@ UE split: `Public/` (headers other code includes) and `Private/` (implementation
    `SFRCO` carries explicit client-to-server requests, while vanilla construction messages and
    replicated state cover placement paths. Multiplayer support shipped in v32.0.0.
 - **Naming and logging.** C++ types use the `SF`/`USF`/`ASF`/`FSF` prefix; assets use
-   `Smart_`/`SF`. Logs use `LogSmartFoundations` plus runtime-filtered categories declared in
-   `Config/SmartFoundationsLogging.ini` and implemented by `FSFLogRegistry`.
+   `Smart_`/`SF`. For a UE feature category, use the native console command, for example
+   `Log LogSmartExtend Verbose`. Calls to `SF_LOG_*` use the separate
+   [Smart! registry](../Source/SmartFoundations/Private/Logging/SFLogRegistry.cpp).
+   Use `Log LogSmartFoundations Verbose` to see registry command output, then `SF.Log.List`
+   to list its categories. To persist an override, copy the relevant section and keys
+   from the [example](../Config/SmartFoundationsLogging.ini) to the active Game.ini before startup.
+   `SF.Log.ResetToConfig` restores the defaults and reapplies the cached Game.ini overrides.
 - **Access to private engine members** is granted via SML AccessTransformers (`Config/AccessTransformers.ini`), not engine edits.
 - **Localization.** `.po` → `.archive` → `.locres` via
    `scripts/compile_localization.ps1`; localization audit and export helpers live in `scripts/`.
@@ -74,6 +79,27 @@ UE split: `Public/` (headers other code includes) and `Private/` (implementation
    and smoke-test helpers.
 
 ## Where to start reading
+
+### A preview appears, but the build click places nothing
+
+Trace the same click on the builder and the authority. Record the actor class, operation
+and first refusal. A local preview can be correct while the authority refuses a request
+before construction.
+
+| Observation | Where to look |
+| --- | --- |
+| A local build click or a dedicated client request reaches Smart! | Find `InternalConstructHologram` and `Server_ConstructHologram_Implementation` in the [native hook registration](../Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp). Follow the active operation. Walking, Scaling and Extend have separate staged inputs. |
+| Extend or Restore refuses the request before payment | In the [Extend native input owner](../Source/SmartFoundations/Private/Features/Extend/Net/SFExtendService_NativeInput.cpp), follow `QueueRemoteBuildInput` for a remote builder, then `PrepareRemoteNativeInput`, `ValidateCapturedConstructionPlan` and `PrepareOwnedNativePayment` as applicable. Record the first failed check and the actual inventory and depot counts. |
+| A building appears but the result or charge is wrong | At the hook, find `MarkOwnedNativeConstructionInvoked`, the native call, and `ObserveOwnedNativePayment`. Follow `FinishOwnedNativeInputDispatch` in the [Extend owner](../Source/SmartFoundations/Private/Features/Extend/Net/SFExtendService_NativeInput.cpp) and the [construction coordinator](../Source/SmartFoundations/Private/Core/Construction/SFConstructionOperationCoordinator.cpp) for settlement. Keep the same request identity when investigating a retry or quarantine. |
+| The placed object is a native Blueprint | Follow the separate `AFGBlueprintHologram::Construct` hook in the [registration file](../Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp). For dismantle grouping, compare with the [native Blueprint group tests](../Source/SmartFoundations/Private/Features/Dismantle/Net/SFBlueprintGroupRegistrationTests.cpp). |
+
+For a refusal, capture the material balance before and after the click. For a successful
+retry, compare the quoted cost with the charge and inspect the placed connections.
+The [authority isolation tests](../Source/SmartFoundations/Private/Features/Extend/Net/SFExtendAuthorityScopeTests.cpp)
+and [operation registry tests](../Source/SmartFoundations/Private/Core/Construction/SFConstructionOperationRegistryTests.cpp)
+give independent examples of builder state and request identity.
+
+### Other entry points
 
 - A feature → its `Features/<Feature>/` folder and, when available, its `docs/Features/` reference.
 - Placement behavior → the relevant `Holograms/` subclass.

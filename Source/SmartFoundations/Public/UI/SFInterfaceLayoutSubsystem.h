@@ -34,6 +34,7 @@ public:
     void TrackPanel(class UUserWidget* Panel);
     bool HasBlockingPanel() const;
 private:
+    friend class FSFCameraOptionalIntegrationTest;
     UPROPERTY(Transient) TObjectPtr<USFHudLayoutEditorWidget> Editor;
     UPROPERTY(Transient) TObjectPtr<UFGInputMappingContext> EditContext;
     TWeakObjectPtr<UFGEnhancedInputComponent> BoundInput;

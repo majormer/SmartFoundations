@@ -202,6 +202,9 @@ bool FSFArrowModule_StaticMesh::AttachToHologram(USceneComponent* HologramRootCo
 		return false;
 	}
 
+	// A new target supersedes every outstanding request, even before components attach.
+	ClearDeferredAttachment();
+
 	// Only create new components if they don't exist or are from a different hologram
 	// This avoids recreating components unnecessarily
 	// CRITICAL: Check ALL three arrow components, not just ArrowX
@@ -293,8 +296,8 @@ bool FSFArrowModule_StaticMesh::AttachToHologram(USceneComponent* HologramRootCo
 				if (PendingAttachTarget.IsValid())
 				{
 					SF_LOG_WARNING(Arrows, TEXT("Deferred attachment TIMEOUT (5s) - arrows will not appear"));
-					PendingAttachTarget.Reset();
 				}
+				ClearDeferredAttachment();
 				UE_LOG(LogSmartArrows, Verbose, TEXT("Deferred attachment timer completed and cleaned up"));
 			},
 			5.0f,  // 5 second timeout
@@ -310,6 +313,7 @@ bool FSFArrowModule_StaticMesh::AttachToHologram(USceneComponent* HologramRootCo
 
 void FSFArrowModule_StaticMesh::DetachFromHologram()
 {
+	ClearDeferredAttachment();
 	if (!bInitialized)
 	{
 		return;
@@ -362,35 +366,29 @@ void FSFArrowModule_StaticMesh::DetachFromHologram()
 	UE_LOG(LogSmartArrows, Verbose, TEXT("Arrows + shafts + labels detached from hologram"));
 }
 
+void FSFArrowModule_StaticMesh::ClearDeferredAttachment()
+{
+	PendingAttachTarget.Reset();
+	// The timer belongs to the world that armed it, even after the target is gone.
+	if (DeferredAttachTimerHandle.IsValid())
+	{
+		if (UWorld* TimerWorld = DeferredAttachTimerWorld.Get())
+		{
+			TimerWorld->GetTimerManager().ClearTimer(DeferredAttachTimerHandle);
+		}
+		DeferredAttachTimerHandle.Invalidate();
+	}
+	DeferredAttachTimerWorld.Reset();
+}
+
 void FSFArrowModule_StaticMesh::Cleanup()
 {
 	UE_LOG(LogSmartArrows, Verbose, TEXT("Cleanup: Starting arrow module cleanup"));
 	
 	// Task #58: Cancel any pending asset loads and deferred attachments
 	AssetManager.CancelPendingLoads();
-	PendingAttachTarget.Reset();
-	
-	// [CHAIN-FIX] Clear the deferred-attach timer UNCONDITIONALLY via the world cached when it
-	// was armed. The old path resolved the world through ArrowX's outer - the HOLOGRAM - which
-	// usually dies before this module, so the clear was silently skipped and only the LOCAL
-	// handle was invalidated ("timer will be cleaned up by engine anyway" was wrong: the armed
-	// raw-`this` lambda still fires; if this module is ever destroyed first, that is a
-	// write-after-free into recycled heap - the 2026-06-10 dedi corruption suspect class).
-	if (DeferredAttachTimerHandle.IsValid())
-	{
-		if (UWorld* TimerWorld = DeferredAttachTimerWorld.Get())
-		{
-			TimerWorld->GetTimerManager().ClearTimer(DeferredAttachTimerHandle);
-			UE_LOG(LogSmartArrows, Verbose, TEXT("Cleanup: ✅ Cleared deferred attachment timer (cached world)"));
-		}
-		else
-		{
-			UE_LOG(LogSmartArrows, Verbose, TEXT("Cleanup: timer was armed but its world is gone (world teardown) - timer died with the world"));
-		}
-		DeferredAttachTimerHandle.Invalidate();
-	}
-	DeferredAttachTimerWorld.Reset();
-	
+	ClearDeferredAttachment();
+
 	// Early exit if arrows were never initialized (never attached to a hologram)
 	// This happens during world transitions when no build gun was ever equipped
 	if (!ArrowX.IsValid() && !ArrowY.IsValid() && !ArrowZ.IsValid())
@@ -867,7 +865,7 @@ void FSFArrowModule_StaticMesh::CompleteDeferredAttachment()
 	if (!World || World->bIsTearingDown)
 	{
 		UE_LOG(LogSmartArrows, Verbose, TEXT("CompleteDeferredAttachment: World is tearing down, aborting"));
-		PendingAttachTarget.Reset();
+		ClearDeferredAttachment();
 		return;
 	}
 
@@ -883,7 +881,7 @@ void FSFArrowModule_StaticMesh::CompleteDeferredAttachment()
 	if (!ApplyMeshAndMaterials(ArrowMesh.Get(), ShaftMesh.Get(), MaterialX.Get()))
 	{
 		SF_LOG_ERROR(Arrows, TEXT("CompleteDeferredAttachment: Failed to apply mesh and materials"));
-		PendingAttachTarget.Reset();
+		ClearDeferredAttachment();
 		return;
 	}
 
@@ -900,13 +898,7 @@ void FSFArrowModule_StaticMesh::CompleteDeferredAttachment()
 	AttachAndRegister(ShaftX.Get()); AttachAndRegister(ShaftY.Get()); AttachAndRegister(ShaftZ.Get());
 	AttachAndRegister(LabelX.Get()); AttachAndRegister(LabelY.Get()); AttachAndRegister(LabelZ.Get());
 
-	// Clear timer
-	if (World->GetTimerManager().IsTimerActive(DeferredAttachTimerHandle))
-	{
-		World->GetTimerManager().ClearTimer(DeferredAttachTimerHandle);
-	}
-
-	PendingAttachTarget.Reset();
+	ClearDeferredAttachment();
 }
 
 bool FSFArrowModule_StaticMesh::ApplyMeshAndMaterials(UStaticMesh* HeadMesh, UStaticMesh* CylinderMesh, UMaterialInterface* Material)

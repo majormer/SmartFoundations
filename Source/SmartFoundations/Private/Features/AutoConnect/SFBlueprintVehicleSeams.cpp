@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/AutoConnect/SFBlueprintVehicleSeams.h"
+#include "SFBlueprintSeamWorld.h"
 #include "SmartFoundations.h"
 #include "Features/AutoConnect/SFBlueprintVehicleAdapter.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
@@ -149,7 +150,11 @@ void FSFBlueprintVehicleSeams::Reset(AFGHologram* Root)
 {
     SFBlueprintVehicleState::Sessions.Remove(Cast<AFGBlueprintHologram>(Root));
 }
-void FSFBlueprintVehicleSeams::ResetAll() { SFBlueprintVehicleState::Sessions.Reset(); }
+void FSFBlueprintVehicleSeams::ResetForWorld(const UWorld* World)
+{
+    SFBlueprintSeamWorld::Retire(SFBlueprintVehicleState::Sessions, World);
+    SFBlueprintSeamWorld::Retire(SFBlueprintVehicleState::ReplacementOwners, World);
+}
 
 void FSFBlueprintVehicleSeams::Update(AFGBlueprintHologram* Root)
 {
@@ -518,3 +523,58 @@ void FSFBlueprintVehicleSeams::Construct(AFGBlueprintHologram* Root, FNetConstru
         });
     });
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "SFBlueprintSeamWorldTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFBlueprintVehicleWorldTeardownTest, "SmartFoundations.AutoConnect.BlueprintSeamWorld.Vehicle",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFBlueprintVehicleWorldTeardownTest::RunTest(const FString& Parameters)
+{
+    using namespace SFBlueprintVehicleState;
+    FSFBlueprintSeamTestWorld A, B;
+    auto Stage = [](AFGBlueprintHologram* Root, int32 Cell)
+    {
+        auto Session = MakeShared<FSession>();
+        Session->bPrepared = true;
+        Session->Records.AddDefaulted_GetRef().Plan.Tail.Cell = FIntVector(Cell, 0, 0);
+        Sessions.Add(Root, Session);
+    };
+    Stage(A.Root, 1);
+    Stage(B.Root, 2);
+    // A world can shut down before the native replacement's second-tick callback.
+    auto* PathA = A.World->SpawnActor<AFGVehiclePathSegment>();
+    auto* PathB = B.World->SpawnActor<AFGVehiclePathSegment>();
+    const auto OwnerA = MakeShared<FReplacementOwnership>();
+    const auto OwnerB = MakeShared<FReplacementOwnership>();
+    ReplacementOwners.Add(PathA, OwnerA);
+    ReplacementOwners.Add(PathB, OwnerB);
+    auto* Orphan = A.World->SpawnActor<AFGBlueprintHologram>();
+    const TWeakObjectPtr<AFGBlueprintHologram> InvalidKey(Orphan);
+    Stage(Orphan, 3);
+    Orphan->Destroy();
+    TestFalse(TEXT("Stale root is invalid before cleanup"), InvalidKey.IsValid());
+    TestTrue(TEXT("Both vehicle plans are prepared before shutdown"),
+        FSFBlueprintVehicleSeams::IsPrepared(A.Root) && FSFBlueprintVehicleSeams::IsPrepared(B.Root));
+
+    A.Service->Shutdown();
+    A.Service->Shutdown();
+    TArray<FSFBlueprintVehiclePlanEntry> PlanA, PlanB;
+    FSFBlueprintVehicleSeams::Capture(A.Root, PlanA);
+    FSFBlueprintVehicleSeams::Capture(B.Root, PlanB);
+    TestTrue(TEXT("World A vehicle plan retired"), PlanA.IsEmpty());
+    TestFalse(TEXT("World A retired its outstanding path replacement"), ReplacementOwners.Contains(PathA));
+    TestTrue(TEXT("World B retains its own outstanding path replacement"), ReplacementOwners.FindRef(PathB) == OwnerB);
+    TestFalse(TEXT("A stale vehicle session was retired"), Sessions.Contains(InvalidKey));
+    TestTrue(TEXT("World B vehicle plan remains prepared"), FSFBlueprintVehicleSeams::IsPrepared(B.Root));
+    TestTrue(TEXT("World B can capture its original vehicle endpoint"),
+        PlanB.Num() == 1 && PlanB[0].Tail.Cell == FIntVector(2, 0, 0));
+    B.Service->Shutdown();
+    TestFalse(TEXT("World B can retire its own vehicle plan"), FSFBlueprintVehicleSeams::IsPrepared(B.Root));
+    TestFalse(TEXT("World B can retire its own outstanding replacement"), ReplacementOwners.Contains(PathB));
+    ReplacementOwners.Remove(PathA);
+    ReplacementOwners.Remove(PathB);
+    return !HasAnyErrors();
+}
+#endif

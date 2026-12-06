@@ -36,7 +36,7 @@ USmartFoundationsModConfiguration::USmartFoundationsModConfiguration()
 	Belt->SectionProperties.Add(TEXT("LiftUsageMode"), CreateIntegerProperty(TEXT("LiftUsageMode"), LOCTEXT("P.LiftUsageMode", "Factory Connection"),
 		LOCTEXT("P.LiftUsageMode.TT", "Belts Only keeps ordinary belt routing. Lift at Distributor keeps the belt at machine height; Lift at Building keeps it at distributor height. Native costs and placement restrictions apply."), 0));
 	Belt->SectionProperties.Add(TEXT("bStackableBeltEnabled"),   CreateBoolProperty(TEXT("bStackableBeltEnabled"),     LOCTEXT("P.bStackableBeltEnabled", "Stackable Belt Auto-Connect"),
-		LOCTEXT("P.bStackableBeltEnabled.TT", "Allow auto-connected belts to stack vertically where they overlap."), false));
+		LOCTEXT("P.bStackableBeltEnabled.TT", "Allow auto-connected belts to stack vertically where they overlap."), true));
 	RootSection->SectionProperties.Add(TEXT("BeltAutoConnect"), Belt);
 
 	// ── Pipe Auto-Connect ──
@@ -75,7 +75,7 @@ USmartFoundationsModConfiguration::USmartFoundationsModConfiguration()
 	Power->SectionProperties.Add(TEXT("PowerConnectRange"),       CreateIntegerProperty(TEXT("PowerConnectRange"),      LOCTEXT("P.PowerConnectRange", "Connection Range"),
 		LOCTEXT("P.PowerConnectRange.TT", "Maximum distance, in meters, to search for a power connection."), 50));
 	Power->SectionProperties.Add(TEXT("PowerConnectReserved"),    CreateIntegerProperty(TEXT("PowerConnectReserved"),   LOCTEXT("P.PowerConnectReserved", "Connections to Keep Free"),
-		LOCTEXT("P.PowerConnectReserved.TT", "Number of pole connection slots to leave free for your own manual wiring."), 2));
+		LOCTEXT("P.PowerConnectReserved.TT", "Number of pole connection slots to leave free for your own manual wiring."), 1));
 	RootSection->SectionProperties.Add(TEXT("PowerAutoConnect"), Power);
 
 	// ── Blueprint Auto-Connect ──
@@ -109,7 +109,7 @@ USmartFoundationsModConfiguration::USmartFoundationsModConfiguration()
 	Building->SectionProperties.Add(TEXT("bExtendEnabled"),        CreateBoolProperty(TEXT("bExtendEnabled"),        LOCTEXT("P.bExtendEnabled", "Extend Enabled"),
 		LOCTEXT("P.bExtendEnabled.TT", "Enable Extend - repeat a building or grid outward in one direction."), true));
 	Building->SectionProperties.Add(TEXT("bExtendPowerEnabled"),   CreateBoolProperty(TEXT("bExtendPowerEnabled"),   LOCTEXT("P.bExtendPowerEnabled", "Extend Power Poles"),
-		LOCTEXT("P.bExtendPowerEnabled.TT", "Include power poles when using Extend."), false));
+		LOCTEXT("P.bExtendPowerEnabled.TT", "Include power poles when using Extend."), true));
 	Building->SectionProperties.Add(TEXT("bExtendDaisyChainPower"), CreateBoolProperty(TEXT("bExtendDaisyChainPower"), LOCTEXT("P.bExtendDaisyChainPower", "Extend Daisy-Chain Power"),
 		LOCTEXT("P.bExtendDaisyChainPower.TT", "Once Upgraded Power Connectors is unlocked, Extend wires power directly building-to-building along the lane instead of running a pole to each building."), true));
 	Building->SectionProperties.Add(TEXT("bExtendDaisyChainPoleless"), CreateBoolProperty(TEXT("bExtendDaisyChainPoleless"), LOCTEXT("P.bExtendDaisyChainPoleless", "Daisy-Chain Pole-less Factories"),
@@ -185,6 +185,7 @@ UConfigPropertyBool* USmartFoundationsModConfiguration::CreateBoolProperty(const
 	Property->DisplayName = InDisplayName;
 	Property->Tooltip = Tooltip;
 	Property->Value = Value;
+	Property->DefaultValue = Value;
 	Property->bRequiresWorldReload = false;
 	Property->bHidden = false;
 	return Property;
@@ -196,6 +197,7 @@ UConfigPropertyInteger* USmartFoundationsModConfiguration::CreateIntegerProperty
 	Property->DisplayName = InDisplayName;
 	Property->Tooltip = Tooltip;
 	Property->Value = Value;
+	Property->DefaultValue = Value;
 	Property->bRequiresWorldReload = false;
 	Property->bHidden = false;
 	return Property;
