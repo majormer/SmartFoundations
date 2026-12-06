@@ -41,6 +41,18 @@ without exposing those storage axes in the runtime HUD. So:
 - The Panel keeps absolute **X/Y/Z** labels everywhere (one vocabulary, no translation).
 - PR only changes *what your scroll/keys do*, never *what the HUD calls things*.
 
+### Tracing a Scaling spacing change
+
+| Player action | Decision point | Observable result |
+|---|---|---|
+| Change the Spacing Increment under Building Behavior in Mod Settings | `USFSubsystem::RefreshScrollIncrements` converts meters to centimeters when settings refresh. | Each wheel notch or increase/decrease press uses the configured increment. |
+| Hold or latch Spacing, then use a bound key or the wheel | `USFInputRegistry::BindInputActionsToSubsystem` binds actions. The input handler resolves the target before `ApplyPlacementValueAdjust` adjusts geometry. | Building Relative uses the selected building axis. Player Relative resolves Forward or Side from the current facing, including a rotated building. |
+| Edit X, Y or Z in the Smart Panel | `ReadPanelCounterState` converts signed meters to building-local centimeters. Apply and Apply Immediately both call `ApplyPlacementEdit`. | A draft leaves the preview in place until Apply. Cancel restores the last applied geometry. Apply Immediately updates the preview as a value changes. |
+
+`Features/Scaling/SFScalingPlacementEdit.cpp` owns the local edit. Changing spacing moves existing child holograms. Changing grid dimensions also reconciles the set of cells. The grid spawner notifies the edited parent's applicable connection handlers once the new positions are available. A settings change such as pipe tier can still force a routing refresh. Walking routes its inputs to the active segment before grid dispatch. A remote build consumes the owning player's staged scaling spec.
+
+`SmartFoundations.Scaling.SpacingControls` exercises both coordinate modes, the authored key and wheel bindings, the Smart Panel controls, an off-grid origin and a 37-degree rotation alongside the four cardinal headings. It checks child world transforms and unrelated parent and player state. The in-game complement is a scaled row of supports with Auto-Connect enabled. Compare the placed row to its preview, verify flow across each connection and check the dedicated client's material charge.
+
 ### Explicit Extend entry
 
 Compatible factory and Water Extractor recipes expose **Extend** in the task strip. **Select Source** arms one world click outside the window; matching native targets receive a temporary outline. Escape cancels selection, panel clicks stay in the interface, and a miss retains the current preview. Source acceptance uses the same eligibility, topology capture and staged authority construction as automatic hover activation. The UI never constructs or charges materials.

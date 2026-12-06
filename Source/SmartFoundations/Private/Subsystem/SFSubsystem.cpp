@@ -385,47 +385,7 @@ void USFSubsystem::AddPlannedPoleConnection(const FVector& PoleA, const FVector&
 
 void USFSubsystem::UpdateCounterState(const FSFCounterState& NewState)
 {
-	// Push to service if available
-	if (GridStateService)
-	{
-		GridStateService->UpdateCounterState(NewState);
-	}
-
-	// Keep local state in sync (Phase 1 source for getters and HUD)
-	CounterState = NewState;
-
-	// Mirror GridCounters for legacy API compatibility (non-const ref accessor required)
-	GridCounters = CounterState.GridCounters;  // Sync deprecated mirror
-
-    // [MP-AUTH] Transaction counters never rebuild the host's preview or change its HUD/latch.
-    if (FSFExtendAuthorityScope::IsActive(this)) return;
-
-	// Refresh HUD immediately
-	UpdateCounterDisplay();
-
-	// Scaled Extend (Issue #265): Notify extend service when modal values change
-	// This handles spacing, steps, rotation adjustments via DispatchValueAdjust path
-	if (IsExtendModeActive() && ExtendService)
-	{
-		// [#482] Stagger has no meaning during Extend (its hold path is gated off); a stagger
-		// latch engaged BEFORE Extend activated must not survive into the Extend session.
-		if (LatchedTransformMode == ESFLatchedTransformMode::Stagger)
-		{
-			ClearLatchedTransformMode(TEXT("Extend activated"));
-		}
-		ExtendService->SynchronizeDirectionFromCounterState(NewState);
-		ExtendService->OnScaledExtendStateChanged();
-	}
-	else if (ExtendService)
-	{
-		ExtendService->OnRestoredCloneTopologyStateChanged();
-	}
-
-	// Ensure grid children reposition immediately on counter updates
-	if (USFGridSpawnerService* Spawner = GetGridSpawnerService())
-	{
-		Spawner->UpdateChildPositions();
-	}
+	CommitCounterState(NewState, false);
 }
 
 // ========================================
@@ -2584,14 +2544,7 @@ void USFSubsystem::OnScaleYChanged(const FInputActionValue& Value)
 		ESFScaleAxis OvAxis; int32 OvSign;
 		if (ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Side, OvAxis, OvSign))
 		{
-			const auto Result = GridStateService->DispatchValueAdjust(
-				CounterState, /*AccumulatedSteps*/ 1, Direction,
-				bRecipeModeActive, bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive,
-				CachedScrollIncrements, /*bUseAxisOverride*/ true, OvAxis, OvSign);
-			if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
-			{
-				UpdateCounterState(CounterState);
-			}
+			ApplyPlacementValueAdjust(1, Direction, true, OvAxis, OvSign);
 			return;
 		}
 	}
@@ -2681,14 +2634,7 @@ void USFSubsystem::OnScaleZChanged(const FInputActionValue& Value)
             ESFScaleAxis OvAxis; int32 OvSign;
             if (ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Vertical, OvAxis, OvSign))
             {
-                const auto Result = GridStateService->DispatchValueAdjust(
-                    CounterState, /*AccumulatedSteps*/ 1, Direction,
-                    bRecipeModeActive, bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive,
-                    CachedScrollIncrements, /*bUseAxisOverride*/ true, OvAxis, OvSign);
-                if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
-                {
-                    UpdateCounterState(CounterState);
-                }
+                ApplyPlacementValueAdjust(1, Direction, true, OvAxis, OvSign);
             }
         }
         return;
@@ -2721,11 +2667,6 @@ void USFSubsystem::OnValueIncreased(const FInputActionValue& Value)
         return;
     }
 
-    // Support for fast input accumulation (e.g., high-speed mouse wheels)
-    const int32 AccumulatedSteps = (int32)FMath::Abs(AxisValue);
-    const int32 Direction = +1; // Always increase in OnValueIncreased
-
-
     // Auto-Connect Settings Mode takes priority
     if (bAutoConnectSettingsModeActive)
     {
@@ -2745,26 +2686,8 @@ void USFSubsystem::OnValueIncreased(const FInputActionValue& Value)
         ESFScaleAxis OvAxis = ESFScaleAxis::X; int32 OvSign = +1;
         const bool bPR = ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Forward, OvAxis, OvSign);
 
-        const auto Result = GridStateService->DispatchValueAdjust(
-            CounterState,
-            /*AccumulatedSteps*/ 1,
-            /*Direction*/ +1,
-            bRecipeModeActive,
-            bSpacingModeActive,
-            bStepsModeActive,
-            bStaggerModeActive,
-            bRotationModeActive,
-            CachedScrollIncrements,  // [#217] config-driven per-notch increments
-            /*bUseAxisOverride*/ bPR, OvAxis, OvSign);
-
-        if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
+        if (ApplyPlacementValueAdjust(1, +1, bPR, OvAxis, OvSign))
         {
-            UpdateCounterState(CounterState);
-            return;
-        }
-        if (Result == USFGridStateService::EValueAdjustResult::RecipeChanged)
-        {
-            CycleRecipeForward(1);
             return;
         }
     }
@@ -2825,27 +2748,8 @@ void USFSubsystem::OnMouseWheelChanged(const FInputActionValue& Value)
         ESFScaleAxis OvAxis = ESFScaleAxis::X; int32 OvSign = +1;
         const bool bPR = ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ false, ESFPlayerRelativeSlot::Forward, OvAxis, OvSign);
 
-        const auto Result = GridStateService->DispatchValueAdjust(
-            CounterState,
-            AccumulatedSteps,
-            Direction,
-            bRecipeModeActive,
-            bSpacingModeActive,
-            bStepsModeActive,
-            bStaggerModeActive,
-            bRotationModeActive,
-            CachedScrollIncrements,  // [#217] config-driven per-notch increments
-            /*bUseAxisOverride*/ bPR, OvAxis, OvSign);
-
-        if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
+        if (ApplyPlacementValueAdjust(AccumulatedSteps, Direction, bPR, OvAxis, OvSign))
         {
-            UpdateCounterState(CounterState);
-            return;
-        }
-        if (Result == USFGridStateService::EValueAdjustResult::RecipeChanged)
-        {
-            if (Direction > 0) { CycleRecipeForward(AccumulatedSteps); }
-            else { CycleRecipeBackward(AccumulatedSteps); }
             return;
         }
     }
@@ -2880,8 +2784,6 @@ void USFSubsystem::OnValueDecreased(const FInputActionValue& Value)
 
     // Support for fast input accumulation (e.g., high-speed mouse wheels)
     const int32 AccumulatedSteps = (int32)FMath::Abs(AxisValue);
-    const int32 Direction = -1; // Always decrease in OnValueDecreased
-
 
     // Auto-Connect Settings Mode takes priority
     if (bAutoConnectSettingsModeActive)
@@ -2901,26 +2803,8 @@ void USFSubsystem::OnValueDecreased(const FInputActionValue& Value)
         ESFScaleAxis OvAxis = ESFScaleAxis::X; int32 OvSign = +1;
         const bool bPR = ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Forward, OvAxis, OvSign);
 
-        const auto Result = GridStateService->DispatchValueAdjust(
-            CounterState,
-            /*AccumulatedSteps*/ 1,
-            /*Direction*/ -1,
-            bRecipeModeActive,
-            bSpacingModeActive,
-            bStepsModeActive,
-            bStaggerModeActive,
-            bRotationModeActive,
-            CachedScrollIncrements,  // [#217] config-driven per-notch increments
-            /*bUseAxisOverride*/ bPR, OvAxis, OvSign);
-
-        if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
+        if (ApplyPlacementValueAdjust(1, -1, bPR, OvAxis, OvSign))
         {
-            UpdateCounterState(CounterState);
-            return;
-        }
-        if (Result == USFGridStateService::EValueAdjustResult::RecipeChanged)
-        {
-            CycleRecipeBackward(1);
             return;
         }
         // If Result == None, fall through to default scaling fallback

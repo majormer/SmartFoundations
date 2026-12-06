@@ -926,17 +926,8 @@ void USmartSettingsFormWidget::ApplyCurrentValues()
         NewState.StaggerX, NewState.StaggerY, NewState.StaggerZX, NewState.StaggerZY,
         NewState.RotationZ);
 
-    // Apply the new state (updates GridStateService, local CounterState, and triggers HUD refresh)
-    CachedSubsystem->UpdateCounterState(NewState);
+    CachedSubsystem->ApplyPlacementEdit(NewState);
     PopulateCounterInputsFromState(NewState);
-
-    // Regenerate child holograms to reflect new grid counts and reposition with new spacing/steps/stagger
-    // During Extend mode, UpdateCounterState already triggers OnScaledExtendStateChanged which handles regeneration
-    if (!CachedSubsystem->IsExtendModeActive())
-    {
-        CachedSubsystem->RegenerateChildHologramGrid();
-        CachedSubsystem->TriggerAutoConnectRefresh();
-    }
 
     // Refresh recipe details to update grid totals with new grid size
     if (RecipeDetailsContainer && RecipeComboBox)
@@ -956,7 +947,7 @@ void USmartSettingsFormWidget::ApplyCurrentValues()
     // Cache the applied state for cancel/revert
     CacheCurrentStateAsApplied();
 
-    UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("Settings Form: State applied and grid regenerated"));
+    UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("Settings Form: Placement values applied"));
 }
 
 FReply USmartSettingsFormWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
