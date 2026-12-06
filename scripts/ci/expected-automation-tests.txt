@@ -83,6 +83,7 @@ SmartFoundations.Extend.WaterExtractorDestinations
 SmartFoundations.Extend.WaterRootSerialization
 SmartFoundations.HUD.LocalizedBeltTierRows
 SmartFoundations.HUD.ScaleDaisyChainIndicator
+SmartFoundations.HologramData.StoredRecipe
 SmartFoundations.Input.LatchedTransform.DecideInput
 SmartFoundations.Input.LatchedTransform.Transition
 SmartFoundations.Interface.AppearanceValidation
