@@ -77,6 +77,7 @@ public class SmartFoundations : ModuleRules
 		});
 
 		if (Target.Type == TargetRules.TargetType.Editor) {
+			PrivateDependencyModuleNames.Add("UnrealEd"); // Transient derived Blueprint fixtures in automation.
 			PublicDependencyModuleNames.AddRange(new string[] {/*"OnlineBlueprintSupport",*/ "AnimGraph"});
 		}
 		PublicDependencyModuleNames.AddRange(new string[] {"FactoryGame", "SML"});
