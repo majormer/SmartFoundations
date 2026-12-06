@@ -94,11 +94,19 @@ bool FSFPipeJunctionGridLifetimeTest::RunTest(const FString& Parameters)
     Manager.ProcessAllJunctions(Parent);
     TestEqual(TEXT("Steady evaluation preserves the three cells"), Manager.LastJunctionTransforms.Num(), 3);
 
+    // Supply a previously routed child on the middle cell. With no current factory in
+    // range, turning this cell must retire that child from the native construction list.
+    auto* StalePipe = World->SpawnActor<ASFPipelineHologram>();
+    FScriptArrayHelper MiddleChildren(Property, Property->ContainerPtrToValuePtr<void>(Middle));
+    Entry->SetObjectPropertyValue(MiddleChildren.GetRawPtr(MiddleChildren.AddValue()), StalePipe);
+    Manager.BuildingPipeChildren.Add(Middle, StalePipe);
     Middle->SetActorRotation(FRotator(0, 127, 0));
     Manager.ProcessAllJunctions(Parent);
     const FTransform* SeenMiddle = Manager.LastJunctionTransforms.Find(Middle);
     TestTrue(TEXT("Turning only the middle junction updates its routing transform"),
         SeenMiddle && SeenMiddle->GetRotation().Equals(Middle->GetActorQuat()));
+    TestTrue(TEXT("Turning out of range retires the old interior pipe preview"), StalePipe->IsActorBeingDestroyed());
+    TestEqual(TEXT("The stale pipe leaves the middle cell's construction children"), MiddleChildren.Num(), 0);
 
     auto* Replacement = SpawnJunction(1);
     Entry->SetObjectPropertyValue(Children.GetRawPtr(0), Replacement);
