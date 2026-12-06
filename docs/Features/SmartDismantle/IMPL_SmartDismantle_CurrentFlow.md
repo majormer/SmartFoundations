@@ -1,7 +1,7 @@
 ---
 title: Smart Dismantle Current Flow
 type: IMPL
-date: 2026-04-24
+date: 2026-12-05
 status: Active
 category: Features
 tags: [smart_dismantle, blueprint_proxy, dismantle, grouping]
@@ -71,8 +71,32 @@ The implementation uses the vanilla grouping pattern because Satisfactory alread
 
 - The code dynamically spawns a proxy rather than placing a saved blueprint descriptor. Save/load behavior should be retested whenever this path changes.
 - The implementation groups actors at spawn time. If a build flow spawns supporting actors outside the active hologram/proxy window, those actors may not join the group.
-- Lightweight instances and special vanilla blueprint descriptor behavior were researched in older docs but are not represented as a separate Smart dismantle service.
-- There is no Smart-specific refund UI or confirmation panel for dismantling.
+- Completed native Blueprint construction may reassign a member to its own proxy. Group reconciliation removes stale registrations and preserves the member’s final native owner.
+- Smart supplies qualifying refund previews to the vanilla dismantle HUD. The native dismantle action owns removal, refunds and overflow delivery.
+
+## Refund preview ownership
+
+| Selection | Who computes the HUD preview | Membership and price |
+|---|---|---|
+| Actor-only Smart group | Server, in the vanilla refund query | Validate authoritative group members, follow native dismantle dependencies and child actors once, collect each native refund stack, then use native stack consolidation. The response keeps the vanilla acknowledgement. |
+| Lightweight-only Smart group | Owning client, in the vanilla refund getter | Resolve each instance by class and runtime index, confirm its proxy and built-with recipe, and use its native type-specific refund. Temporary highlight actors represent the same instances and contribute no additional price. |
+| Named Blueprint, descriptor-backed group, incomplete membership, mixed actor/lightweight selection or individual selection | Vanilla | Each Smart preview hook declines the selection. The native price and dismantle action remain authoritative. |
+
+Both hooks require an empty proxy name, an absent Blueprint descriptor, and registered, valid members. Keep these checks at the native hook entries until changes can be verified through both entries. The actor hook needs authority and dependency traversal. The lightweight hook needs local player state, instance identity, paid-mode checks and deduplication. Neither hook sets the amount delivered to inventory. [Actor preview](../../../Source/SmartFoundations/Private/Features/Dismantle/Net/SFActorGroupRefundPreview.cpp) · [Lightweight preview](../../../Source/SmartFoundations/Private/Features/Dismantle/SFLightweightGroupRefund.cpp)
+
+### Verification boundary for #654
+
+The matched Editor SDK hardcodes `AFGBlueprintProxy::AreProxyBuildingsRegisteredAndValid()` to false and `GetBlueprintDescriptor()` to null. Both production preview hooks register only in Shipping/game builds. Changing reflected fields in an Editor proxy cannot exercise a successful preview or a descriptor-backed refusal through either hook. The Editor tests for group registration, reassignment and ownership cover different operations.
+
+The retained Windows Shipping receipts under the local validation archive distinguish preview samples from an actual native dismantle hold.
+
+| Receipt | Observed action and control |
+|---|---|
+| `mixed-refund-consolidated-20261010/delivery-result.json` | A remote client dismantled an actor group on dedicated. All 104 members disappeared and 21 neighboring members kept their transforms. The HUD quote matched inventory gains for five item types, including carried contents. |
+| `refund-preview-20261010/delivery-fixed-results.json` | A remote client dismantled eight frame pillar lightweight instances on dedicated. The HUD quoted 40 Steel Beams and the player received 40. The other 120 pillars and 216 foundations survived. The separate 16-group lightweight regression sampled previews without issuing a dismantle hold. |
+| `3515-616-candidate-20261116` and `3515-616-dedi-20261116`, `grid-{lift,pipe}-blueprint-remove-result.json` | In 35.1.5 candidate runs, each two-hole group was removed and its empty proxy retired. Each hold returned four Iron Rods, four Iron Plates and four Concrete. Separate single placements remained intact in single-player. |
+
+Before consolidating the hooks, capture a current Shipping positive for each representation and the native fallback for named, descriptor-backed and partially registered proxies. Record the loaded build, selected identities and HUD quote. For one ordinary paid hold per representation, compare the actual inventory delta and verify that unrelated objects survive. Mixed selection should retain vanilla pricing. The 35.1.7 observer tests exercised switching to Dismantle for preview cleanup. Those checks did not perform grouped refunds.
 
 ## Archived Inputs
 
