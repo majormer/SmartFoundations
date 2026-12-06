@@ -53,7 +53,7 @@ jobs:
           git -C $smart clean -ffd
           Write-Host "CI workspace at $(git -C $smart rev-parse --short HEAD)"
 
-      - name: Verify generated registry and Mod Settings wiring
+      - name: Verify generated registry, Mod Settings wiring and input assets
         run: |
           $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts"
           Import-Module (Join-Path $scripts "ci\SmartCI.psm1")
@@ -62,7 +62,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           & $sfPython (Join-Path $scripts "ci\check_mod_settings.py")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          & $sfPython (Join-Path $scripts "ci\tests\test_generated_parity.py")
+          & $sfPython (Join-Path $scripts "ci\check_input_assets.py")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          & $sfPython -B -m unittest discover -s (Join-Path $scripts "ci\tests")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Verify Smart! compiled translations and wiki coverage

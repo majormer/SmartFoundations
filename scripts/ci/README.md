@@ -27,13 +27,15 @@ Workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 | `SmartCI.psm1` | Shared helpers. |
 
 Before building, CI uses the CSS engine's bundled Python to compare the canonical
-building-size CSV with its generated C++ and verify Mod Settings wiring. The same
+building-size CSV with its generated C++, verify Mod Settings wiring, and check
+that literal input action and context paths resolve to files with the correct casing. The same
 commands work from the repository root with a local Python installation:
 
 ```powershell
 python scripts/gen_size_registry.py --check
 python scripts/ci/check_mod_settings.py
-python scripts/ci/tests/test_generated_parity.py
+python scripts/ci/check_input_assets.py
+python -B -m unittest discover -s scripts/ci/tests
 ```
 
 The build and Editor runners require the `.sfci-workspace` marker. Run them locally the same way
