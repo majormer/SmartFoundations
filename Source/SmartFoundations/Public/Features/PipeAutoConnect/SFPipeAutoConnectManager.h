@@ -101,6 +101,7 @@ public:
 
 private:
 	friend class FSFPipeEmptySearchCleanupTest;
+	friend class FSFPipeJunctionGridLifetimeTest;
 	/** [#500] Route signature of the last completed junction evaluation (#497 L1 analog) —
 	 * see the belt orchestrator's twin for the covered inputs. */
 	bool bHasLastEvalSignature = false;
