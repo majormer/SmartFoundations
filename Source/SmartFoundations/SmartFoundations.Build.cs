@@ -78,7 +78,7 @@ public class SmartFoundations : ModuleRules
 
 		if (Target.Type == TargetRules.TargetType.Editor) {
 			PublicDependencyModuleNames.AddRange(new string[] {/*"OnlineBlueprintSupport",*/ "AnimGraph"});
-			PrivateDependencyModuleNames.Add("UnrealEd"); // Transient Blueprint subclasses in Upgrade automation.
+			PrivateDependencyModuleNames.Add("UnrealEd"); // Transient Blueprint subclasses in automation.
 		}
 		PublicDependencyModuleNames.AddRange(new string[] {"FactoryGame", "SML"});
 		

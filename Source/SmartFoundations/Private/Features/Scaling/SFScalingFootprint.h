@@ -5,6 +5,8 @@ class AFGHologram;
 
 namespace SFScalingFootprint
 {
+	/** Native local pitch for an unprofiled production machine with qualified clearance or mesh bounds. */
+	TOptional<FVector> MeasureUnprofiledFactory(const AFGHologram* Hologram);
 	/** Project local geometry into Smart's yaw-relative horizontal axes and world vertical axis. */
 	FVector FromLocalDimensions(const FVector& LocalDimensions, const FRotator& ParentRotation);
 	/** Round projected horizontal pitches upward without changing physical/functional height. */

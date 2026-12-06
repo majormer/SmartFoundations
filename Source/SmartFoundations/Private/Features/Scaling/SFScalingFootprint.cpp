@@ -8,6 +8,9 @@
 #include "Features/Scaling/SFHypertubeSupportHologramState.h"
 #include "Features/Scaling/SFSnowCannonHologramState.h"
 #include "Data/SFBuildableSizeRegistry.h"
+#include "Buildables/FGBuildableGenerator.h"
+#include "Buildables/FGBuildableManufacturer.h"
+#include "Hologram/FGFactoryHologram.h"
 #include "Hologram/FGHologram.h"
 #include "Hologram/FGPillarHologram.h"
 #include "Hologram/FGStandaloneSignHologram.h"
@@ -69,6 +72,18 @@ namespace
             OutDimensions.Z = SFScalingFootprint::RoundHeightToNudge(Height, Hologram->GetNudgeDistance());
         return true;
     }
+}
+
+TOptional<FVector> SFScalingFootprint::MeasureUnprofiledFactory(const AFGHologram* Hologram)
+{
+	if (!IsValid(Hologram) || !Hologram->IsA<AFGFactoryHologram>()) return {};
+	UClass* Building = Hologram->GetBuildClass();
+	if (!Building || USFBuildableSizeRegistry::HasProfile(Building)
+		|| (!Building->IsChildOf(AFGBuildableManufacturer::StaticClass()) && !Building->IsChildOf(AFGBuildableGenerator::StaticClass()))) return {};
+	FVector Size;
+	FString Source;
+	if (!USFBuildableSizeRegistry::GetSizeWithFallback(Building, Size, Source)) return {};
+	return Size;
 }
 
 FVector SFScalingFootprint::FromLocalDimensions(const FVector& LocalDimensions, const FRotator& ParentRotation)

@@ -567,9 +567,14 @@ void USFSubsystem::RegisterActiveHologram(AFGHologram* Hologram)
 				CachedAnchorOffset = FVector::ZeroVector;
 			}
 		}
+		else if (const TOptional<FVector> Size = SFScalingFootprint::MeasureUnprofiledFactory(Hologram); Size.IsSet())
+		{
+			CachedBuildingSize = Size.GetValue();
+			CachedAnchorOffset = FVector::ZeroVector;
+		}
 		else
 		{
-			// Fallback: Use adapter bounds for unknown/modded buildables
+			// Fallback for buildables without a profile or qualified native factory bounds.
 			const FBoxSphereBounds AdapterBounds = CurrentAdapter->GetBuildingBounds();
 			CachedBuildingSize = AdapterBounds.BoxExtent * 2.0f;
 			CachedAnchorOffset = FVector::ZeroVector;

@@ -132,6 +132,7 @@ SmartFoundations.Scaling.SignSupportEdge
 SmartFoundations.Scaling.SignSupportHeight
 SmartFoundations.Scaling.StructuralProfiles
 SmartFoundations.Scaling.TiltFootprint
+SmartFoundations.Scaling.UnprofiledFactoryPitch
 SmartFoundations.Scaling.WallOutletPlacement
 SmartFoundations.Scaling.WallOutlets
 SmartFoundations.Session.PlayerIsolation
