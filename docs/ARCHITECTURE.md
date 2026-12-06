@@ -75,6 +75,27 @@ UE split: `Public/` (headers other code includes) and `Private/` (implementation
 
 ## Where to start reading
 
+### A preview appears, but the build click places nothing
+
+Trace the same click on the builder and the authority. Record the actor class, operation
+and first refusal. A local preview can be correct while the authority refuses a request
+before construction.
+
+| Observation | Where to look |
+| --- | --- |
+| A local build click or a dedicated client request reaches Smart! | Find `InternalConstructHologram` and `Server_ConstructHologram_Implementation` in the [native hook registration](../Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp). Follow the active operation. Walking, Scaling and Extend have separate staged inputs. |
+| Extend or Restore refuses the request before payment | In the [Extend native input owner](../Source/SmartFoundations/Private/Features/Extend/Net/SFExtendService_NativeInput.cpp), follow `QueueRemoteBuildInput` for a remote builder, then `PrepareRemoteNativeInput`, `ValidateCapturedConstructionPlan` and `PrepareOwnedNativePayment` as applicable. Record the first failed check and the actual inventory and depot counts. |
+| A building appears but the result or charge is wrong | At the hook, find `MarkOwnedNativeConstructionInvoked`, the native call, and `ObserveOwnedNativePayment`. Follow `FinishOwnedNativeInputDispatch` in the [Extend owner](../Source/SmartFoundations/Private/Features/Extend/Net/SFExtendService_NativeInput.cpp) and the [construction coordinator](../Source/SmartFoundations/Private/Core/Construction/SFConstructionOperationCoordinator.cpp) for settlement. Keep the same request identity when investigating a retry or quarantine. |
+| The placed object is a native Blueprint | Follow the separate `AFGBlueprintHologram::Construct` hook in the [registration file](../Source/SmartFoundations/Private/Core/Net/SFGameInstanceModule_SpecHooks.cpp). For dismantle grouping, compare with the [native Blueprint group tests](../Source/SmartFoundations/Private/Features/Dismantle/Net/SFBlueprintGroupRegistrationTests.cpp). |
+
+For a refusal, capture the material balance before and after the click. For a successful
+retry, compare the quoted cost with the charge and inspect the placed connections.
+The [authority isolation tests](../Source/SmartFoundations/Private/Features/Extend/Net/SFExtendAuthorityScopeTests.cpp)
+and [operation registry tests](../Source/SmartFoundations/Private/Core/Construction/SFConstructionOperationRegistryTests.cpp)
+give independent examples of builder state and request identity.
+
+### Other entry points
+
 - A feature → its `Features/<Feature>/` folder and, when available, its `docs/Features/` reference.
 - Placement behavior → the relevant `Holograms/` subclass.
 - Panel/HUD → `UI/` + `HUD/`.
