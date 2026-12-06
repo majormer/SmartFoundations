@@ -12,7 +12,11 @@
 #include "Input/SFInputRegistry.h"
 #include "Input/FGEnhancedInputComponent.h"
 #include "Input/FGInputMappingContext.h"
+#include "EnhancedInputSubsystems.h"
+#include "EnhancedPlayerInput.h"
+#include "Engine/LocalPlayer.h"
 #include "InputAction.h"
+#include "InputKeyEventArgs.h"
 #include "UserSettings/EnhancedInputUserSettings.h"
 #include "UI/SmartSettingsFormWidget.h"
 #include "UObject/UnrealType.h"
@@ -97,28 +101,6 @@ bool ReadSavedIncrements(FAutomationTestBase& Test, FSmart_ConfigStruct& Config)
     return true;
 }
 
-// Enhanced Input has already evaluated modifiers and triggers when it dispatches a binding.
-struct FDispatchedAction : FInputActionInstance
-{
-    FDispatchedAction(const UInputAction* Action, FInputActionValue Input) : FInputActionInstance(Action)
-    {
-        TriggerEvent = ETriggerEvent::Triggered;
-        Value = Input;
-    }
-};
-
-bool Dispatch(UFGEnhancedInputComponent* Input, const UInputAction* Action, ETriggerEvent Event, FInputActionValue Value)
-{
-    for (const auto& Binding : Input->GetActionEventBindings())
-    {
-        if (Action && Binding->GetAction() == Action && Binding->GetTriggerEvent() == Event)
-        {
-            Binding->Execute(FDispatchedAction(Action, Value));
-            return true;
-        }
-    }
-    return false;
-}
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFScalingSpacingControlsTest, "SmartFoundations.Scaling.SpacingControls",
@@ -196,25 +178,37 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     if (!TestTrue(TEXT("Independent belt evaluation in its normal cooldown"), Other->IsEvaluating())) return false;
 
     auto* Input = NewObject<UFGEnhancedInputComponent>(Player);
+    Player->InputComponent = Input;
+    Player->PlayerInput = NewObject<UEnhancedPlayerInput>(Player);
+    Player->InitInputSystem();
+    auto* LocalPlayer = NewObject<ULocalPlayer>(GEngine);
+    LocalPlayer->PlayerController = Player;
+    Player->Player = LocalPlayer;
+    auto* InputSubsystem = NewObject<UEnhancedInputLocalPlayerSubsystem>(LocalPlayer);
     USFInputRegistry::BindInputActionsToSubsystem(Smart, Input);
     UFGInputMappingContext* Authored = USFInputRegistry::GetSmartInputMappingContext();
     if (!TestNotNull(TEXT("Authored build-gun input mapping"), Authored)) return false;
-    auto FindAction = [&](FName Name) -> const UInputAction*
+    auto FindMapping = [&](FName Name)
     {
-        for (const auto& Mapping : Authored->GetMappings())
-            if (Mapping.Action && Mapping.Action->GetFName() == Name) return Mapping.Action;
-        return nullptr;
+        return Authored->GetMappings().FindByPredicate([Name](const FEnhancedActionKeyMapping& Mapping)
+        {
+            return Mapping.Action && Mapping.Action->GetFName() == Name;
+        });
     };
-    const auto* Mode = FindAction(TEXT("IA_Smart_Spacing_Mode"));
-    const auto* Increase = FindAction(TEXT("IA_Smart_IncreaseValue"));
-    const auto* Decrease = FindAction(TEXT("IA_Smart_DecreaseValue"));
-    const auto* Wheel = FindAction(TEXT("IA_Smart_MouseWheel"));
-    const auto* Cycle = FindAction(TEXT("IA_Smart_CycleAxis"));
+    const auto* Mode = FindMapping(TEXT("IA_Smart_Spacing_Mode"));
+    const auto* Increase = FindMapping(TEXT("IA_Smart_IncreaseValue"));
+    const auto* Decrease = FindMapping(TEXT("IA_Smart_DecreaseValue"));
+    const auto* Wheel = FindMapping(TEXT("IA_Smart_MouseWheel"));
+    const auto* Cycle = FindMapping(TEXT("IA_Smart_CycleAxis"));
     if (!TestNotNull(TEXT("Spacing hold mapping"), Mode) || !TestNotNull(TEXT("Increase mapping"), Increase)
         || !TestNotNull(TEXT("Decrease mapping"), Decrease) || !TestNotNull(TEXT("Wheel mapping"), Wheel)
         || !TestNotNull(TEXT("Cycle Axis mapping"), Cycle)) return false;
-    // The same profile API used to rebuild player bindings. This profile exists only in this test.
-    auto* Settings = NewObject<UEnhancedInputUserSettings>();
+    // The default local-player initialization loads saved settings. Give this transient player
+    // its own settings so rebuilding the real input mappings never opens a player's saved profile.
+    auto* Settings = NewObject<UEnhancedInputUserSettings>(LocalPlayer);
+    auto* SettingsProperty = FindFProperty<FObjectPropertyBase>(InputSubsystem->GetClass(), TEXT("UserSettings"));
+    if (!TestNotNull(TEXT("Local player input settings property"), SettingsProperty)) return false;
+    SettingsProperty->SetObjectPropertyValue_InContainer(InputSubsystem, Settings);
     FPlayerMappableKeyProfileCreationArgs NewProfile;
     NewProfile.ProfileType = UEnhancedPlayerMappableKeyProfile::StaticClass();
     NewProfile.ProfileStringIdentifier = TEXT("SpacingFixture");
@@ -222,23 +216,32 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     auto* Profile = Settings->CreateNewKeyProfile(NewProfile);
     if (!TestNotNull(TEXT("Transient user key profile"), Profile)
         || !TestTrue(TEXT("Authored context can register in user settings"), Settings->RegisterInputMappingContext(Authored))) return false;
-    const auto* IncreaseMapping = Authored->GetMappings().FindByPredicate([Increase](const FEnhancedActionKeyMapping& Mapping)
-    {
-        return Mapping.Action == Increase && Mapping.IsPlayerMappable();
-    });
-    if (!TestNotNull(TEXT("Increase has a player-remappable settings entry"), IncreaseMapping)) return false;
+    if (!TestTrue(TEXT("Increase has a player-remappable settings entry"), Increase->IsPlayerMappable())) return false;
     FMapPlayerKeyArgs Remap;
-    Remap.MappingName = IncreaseMapping->GetMappingName();
+    Remap.MappingName = Increase->GetMappingName();
     Remap.Slot = EPlayerMappableKeySlot::First;
     Remap.NewKey = EKeys::F11;
     FGameplayTagContainer Failures;
     Settings->MapPlayerKey(Remap, Failures);
     if (!TestTrue(TEXT("User profile accepted the alternative key"), Failures.IsEmpty())) return false;
-    auto SendRemappedKey = [&]()
+    FModifyContextOptions Rebuild;
+    Rebuild.bForceImmediately = true;
+    Rebuild.bIgnoreAllPressedKeysUntilRelease = false;
+    InputSubsystem->AddMappingContext(Authored, 10, Rebuild);
+    auto SendKey = [&](FKey Key, EInputEvent Event, float Value)
     {
-        TArray<FKey> Keys;
-        Profile->GetPlayerMappedKeysForRebuildControlMappings(*IncreaseMapping, Keys);
-        return Keys.Contains(EKeys::F11) && Dispatch(Input, Increase, ETriggerEvent::Started, FInputActionValue(1.f));
+        Player->InputKey(FInputKeyEventArgs::CreateSimulated(Key, Event, Value));
+        Player->PlayerTick(1.f / 60.f);
+    };
+    auto Tap = [&](FKey Key)
+    {
+        SendKey(Key, IE_Pressed, 1.f);
+        SendKey(Key, IE_Released, 0.f);
+    };
+    auto Scroll = [&](float Delta)
+    {
+        SendKey(Wheel->Key, IE_Axis, Delta);
+        SendKey(Wheel->Key, IE_Axis, 0.f);
     };
 
     const FVector Origin(783.75, -196.5, 423.25);
@@ -263,7 +266,8 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     TestEqual(TEXT("Independent saved step-height increment in centimeters"), Smart->CachedScrollIncrements.StepsCm, 70);
     Smart->PlayerRelativeControlsForTest = false;
     const float Yaws[] = {0.f, 90.f, 180.f, 270.f, 37.f};
-    if (!TestTrue(TEXT("Authored spacing action dispatches"), Dispatch(Input, Mode, ETriggerEvent::Started, FInputActionValue(true)))) return false;
+    SendKey(Mode->Key, IE_Pressed, 1.f);
+    if (!TestTrue(TEXT("Holding the mapped key activates Spacing"), Smart->IsSpacingModeActive())) return false;
     FSFCounterState AxisSelection = Initial;
     const FIntVector OriginalGaps(30, -40, 80);
     AxisSelection.SpacingX = OriginalGaps.X;
@@ -273,7 +277,7 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Classic spacing starts on X"), Smart->GetCounterState().SpacingAxis == ESFScaleAxis::X);
     for (ESFScaleAxis ExpectedAxis : { ESFScaleAxis::Y, ESFScaleAxis::Z, ESFScaleAxis::X })
     {
-        TestTrue(TEXT("Cycle Axis dispatches"), Dispatch(Input, Cycle, ETriggerEvent::Started, FInputActionValue(true)));
+        Tap(Cycle->Key);
         const FSFCounterState& Current = Smart->GetCounterState();
         TestTrue(TEXT("Classic spacing cycles X, Y, Z, X"), Current.SpacingAxis == ExpectedAxis);
         TestTrue(TEXT("Choosing a spacing axis preserves all gaps"), FIntVector(Current.SpacingX, Current.SpacingY, Current.SpacingZ) == OriginalGaps);
@@ -283,31 +287,34 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
         Parent->SetActorLocationAndRotation(Origin, FRotator(0, Yaw, 0));
         Player->SetControlRotation(FRotator(0, Yaw + 90.f, 0));
         Smart->UpdateCounterState(Initial);
-        TestTrue(TEXT("Remapped increase reaches bound action"), SendRemappedKey());
+        Tap(EKeys::F11);
         CheckChild(FString::Printf(TEXT("Building-relative remapped key at %.0f degrees"), Yaw), 120);
-        TestTrue(TEXT("Wheel bound"), Dispatch(Input, Wheel, ETriggerEvent::Triggered, FInputActionValue(2.f)));
+        Scroll(2.f);
         CheckChild(TEXT("Two wheel notches"), 360);
-        TestTrue(TEXT("Decrease bound"), Dispatch(Input, Decrease, ETriggerEvent::Started, FInputActionValue(1.f)));
+        Tap(Decrease->Key);
         CheckChild(TEXT("Decrease key"), 240);
     }
-    // Deliberately disconnect only the fixture profile. The now-unbound key must not move the child.
-    Settings->UnMapPlayerKey(Remap, Failures);
-    TestTrue(TEXT("User profile accepted the unbind"), Failures.IsEmpty());
-    TestFalse(TEXT("Remapped key ceases to drive a disconnected action"), SendRemappedKey());
-    CheckChild(TEXT("Disconnected key"), 240);
+    Tap(Increase->Key);
+    CheckChild(TEXT("The original increase key no longer moves the child"), 240);
 
     Smart->PlayerRelativeControlsForTest = true;
     Player->SetControlRotation(Parent->GetActorRotation());
     Smart->UpdateCounterState(Initial);
-    Dispatch(Input, Increase, ETriggerEvent::Started, FInputActionValue(1.f));
+    Tap(EKeys::F11);
     CheckChild(TEXT("Forward when facing the parent's forward vector"), -120);
     Player->SetControlRotation(Parent->GetActorRotation() + FRotator(0, 180, 0));
-    Dispatch(Input, Wheel, ETriggerEvent::Triggered, FInputActionValue(1.f));
+    Scroll(1.f);
     CheckChild(TEXT("Wheel resolves the new opposite facing"), 0);
     Player->SetControlRotation(Parent->GetActorRotation() + FRotator(0, 90, 0));
-    Dispatch(Input, Increase, ETriggerEvent::Started, FInputActionValue(1.f));
+    Tap(EKeys::F11);
     TestEqual(TEXT("Forward resolves to building Y when looking across the row"), Smart->GetCounterState().SpacingY, -120);
     CheckChild(TEXT("Changing Y leaves the X-only row in place"), 0);
+    Settings->UnMapPlayerKey(Remap, Failures);
+    if (!TestTrue(TEXT("User profile accepted the unbind"), Failures.IsEmpty())) return false;
+    InputSubsystem->RequestRebuildControlMappings(Rebuild);
+    Tap(EKeys::F11);
+    TestEqual(TEXT("Unbound F11 preserves the selected Y gap"), Smart->GetCounterState().SpacingY, -120);
+    CheckChild(TEXT("Unbound F11 preserves the preview"), 0);
 
     UClass* PanelClass = LoadClass<USmartSettingsFormWidget>(nullptr,
         TEXT("/SmartFoundations/SmartFoundations/UI/Smart_SettingsForm_Widget.Smart_SettingsForm_Widget_C"));
@@ -432,7 +439,8 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     Smart->ApplyAxisScaling(ESFScaleAxis::Y, 1, TEXT("Auto-hold single cell"));
     TestEqual(TEXT("Reverse row returns to one cell"), Smart->GetCounterState().GridCounters.Y, 1);
     TestTrue(TEXT("Holding Spacing preserves auto-hold on a single cell"), Smart->bAutoHoldActive);
-    TestTrue(TEXT("Release the held spacing action"), Dispatch(Input, Mode, ETriggerEvent::Completed, FInputActionValue(false)));
+    SendKey(Mode->Key, IE_Released, 0.f);
+    TestFalse(TEXT("Releasing the mapped key ends Spacing"), Smart->IsSpacingModeActive());
     Smart->ApplyAxisScaling(ESFScaleAxis::Y, 1, TEXT("Auto-hold forward row"));
     Smart->ApplyAxisScaling(ESFScaleAxis::Y, -1, TEXT("Auto-hold single cell after spacing"));
     TestFalse(TEXT("Single cell releases auto-hold ownership"), Smart->bAutoHoldActive);

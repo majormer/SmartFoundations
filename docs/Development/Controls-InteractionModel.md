@@ -359,6 +359,9 @@ composes with the classic Y-negation — **feel-verify** remains the gate for st
 
 ## 6. Alignment invariant (the checklist)
 
+For a remappable world control, follow the [SpacingControls test](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingSpacingControlsTests.cpp).
+It sends a simulated key or wheel event through the player controller, ticks Enhanced Input, and checks the grid and child position after the authored mapping and Smart handler run. The original key and the unbound key are controls for the remap. Hardware input and the rendered Controls menu need a gameplay check.
+
 When adding or changing a control, verify:
 
 - [ ] **Panel** still absolute X/Y/Z (untouched by the change).
