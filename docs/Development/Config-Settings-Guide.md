@@ -24,8 +24,10 @@ Every setting (a "leaf key", e.g. `bShowHUD`) must appear, spelled identically, 
 | D | `Smart_ConfigStruct.h` → flat `FSmart_ConfigStruct` | flat field (consumers read this) |
 | E | `Smart_Config` Blueprint (editor) | re-skinned `BP_ConfigProperty*` for the same key — gives the menu its widget |
 
-Points **A–D are plain C++** and are verified statically by `Scripts/config_parity_check.py`.
-Point **E lives in the editor** and is verified there (see below).
+CI runs `python scripts/config_parity_check.py` for points A–D. It checks the section, key,
+native type, and destination field of each assignment, including clamped settings.
+The Editor automation test `SmartFoundations.Config.AssetParity` loads the actual Blueprint
+and compares its sections, property types and reset values with the C++ archetype.
 
 The legacy `Smart_ConfigStruct` user-defined Blueprint struct is not the runtime mirror.
 `GetActiveConfig()` passes the native `FSmart_ConfigStruct_Sections::StaticStruct()` to SML and
@@ -47,7 +49,7 @@ consumer deliberately uses it, that consumer must explicitly own its schema sync
 5. **C — copy-down**: add `ConfigStruct.Key = Sections.<Section>.Key;` in `GetActiveConfig()`.
 6. **Run the static check** (no cook needed):
    ```
-   python Scripts/config_parity_check.py
+   python scripts/config_parity_check.py
    ```
    Fix any DRIFT before going further.
 7. **E — editor**: mirror the key in the `Smart_Config` Blueprint using the matching
@@ -73,6 +75,18 @@ With the editor open:
   default and widget type. Compare against the pre-edit asset; size alone is not a schema check.
 
 ## One-cook verification checklist
+
+Start the newly packaged mod in a disposable installation with an empty SML configuration
+directory. After SML writes `FactoryGame/Configs/SmartFoundations.cfg`, compare the
+result with the source for that exact build:
+
+```
+python scripts/config_parity_check.py --fresh-packaged-config PATH/TO/SmartFoundations.cfg
+```
+
+Use a fresh file for this comparison because player preferences intentionally override
+defaults. The packaged check covers serialized keys and default values. Inspect the
+actual menu for widget layout and interaction.
 
 To avoid burning multiple cooks, confirm all of this in a single in-game pass:
 

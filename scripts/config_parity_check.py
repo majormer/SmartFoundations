@@ -1,0 +1,110 @@
+"""Check Mod Settings wiring, and optionally a fresh configuration written by a cooked build."""
+import argparse
+from collections import Counter
+import json
+from pathlib import Path
+import re
+import struct
+import sys
+
+SOURCE = Path(__file__).resolve().parents[1] / "Source/SmartFoundations"
+FACTORY_TYPES = {"Bool": "bool", "Integer": "int32", "Float": "float"}
+FLAT_ONLY = {"AutoConnectMode", *(f"PowerPoleMk{tier}MaxConnections" for tier in range(1, 5))}
+
+
+def code(path):
+    # Ignore obsolete or explanatory statements inside comments. Preserve C++ strings.
+    return re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/',
+                  lambda m: m[0] if m[0].startswith('"') else " ", path.read_text(encoding="utf-8"), flags=re.S)
+
+
+def matching(label, expected, actual):
+    left, right = Counter(expected), Counter(actual)
+    if left != right:
+        raise ValueError(f"{label}: missing {list((left - right).elements())}, unexpected {list((right - left).elements())}")
+
+
+def struct_fields(header, name):
+    match = re.search(r"\bstruct\s+" + re.escape(name) + r"\s*\{(.*?)\n\};", header, re.S)
+    if not match:
+        raise ValueError(f"no declaration for {name}")
+    return re.findall(r"UPROPERTY\([^)]*\)\s*(\w+)\s+(\w+)", match[1])
+
+
+def check_sources(cpp, header):
+    sections = dict(re.findall(r'(\w+)\s*=\s*CreateSection\(\s*TEXT\("(\w+)"\)', cpp))
+    del sections["RootSection"]
+    roots = re.findall(r'RootSection->SectionProperties\.Add\(\s*TEXT\("(\w+)"\)\s*,\s*(\w+)\s*\)', cpp)
+    matching("root registrations", [(name, local) for local, name in sections.items()], roots)
+    section_types = struct_fields(header, "FSmart_ConfigStruct_Sections")
+    matching("nested sections", sections.values(), [name for _, name in section_types])
+
+    # This is the constructor convention used for all menu entries. Count every Add
+    # statement separately so an unfamiliar factory or changed spelling fails closed.
+    leaves = re.findall(r'(\w+)->SectionProperties\.Add\(\s*TEXT\("(\w+)"\)\s*,\s*'
+                        r'Create(\w+)Property\(\s*TEXT\("(\w+)"\).*?,\s*(true|false|-?\d+(?:\.\d+)?f?)\s*\)\s*\);', cpp, re.S)
+    if not leaves or len(roots) + len(leaves) != len(re.findall(r"->SectionProperties\.Add\(", cpp)):
+        raise ValueError("unrecognized or empty constructor registration; check each SectionProperties.Add")
+    schema = {section: {} for section in sections.values()}
+    for local, name, factory, object_name, literal in leaves:
+        if name != object_name or name in schema[sections[local]]:
+            raise ValueError(f"{local}.{name}: mismatched or duplicate property name '{object_name}'")
+        kind = FACTORY_TYPES[factory]
+        if kind == "bool":
+            value = {"true": True, "false": False}[literal]
+        elif kind == "int32":
+            value = int(literal)
+        else:
+            value = struct.unpack("f", struct.pack("f", float(literal.rstrip("f"))))[0]
+        schema[sections[local]][name] = (kind, value)
+
+    flat = struct_fields(header, "FSmart_ConfigStruct")
+    for struct_name, section in section_types:
+        matching(f"{section} nested fields", [(kind, key) for key, (kind, _) in schema[section].items()], struct_fields(header, struct_name))
+    expected = [(section, key, kind) for section, props in schema.items() for key, (kind, _) in props.items()]
+    matching("flat fields", [(kind, key) for _, key, kind in expected], [(kind, key) for kind, key in flat if key not in FLAT_ONLY])
+
+    assignments = re.findall(r"\bConfigStruct\.(\w+)\s*=\s*([^;]+);", header)
+    actual = []
+    for target, expression in assignments:
+        source = re.findall(r"\bSections\.(\w+)\.(\w+)", expression)
+        if len(source) != 1:
+            raise ValueError(f"{target}: expected one source in {expression}")
+        section, leaf = source[0]
+        actual.append((section, leaf, target))
+    matching("copy into gameplay settings", [(section, key, key) for section, key, _ in expected], actual)
+    return schema
+
+
+def check_runtime_defaults(schema, config):
+    # SML records its own version metadata beside the sections.
+    config = {key: value for key, value in config.items() if key != "SML_ModVersion_DoNotChange"}
+    matching("packaged settings sections", schema.keys(), config.keys())
+    for section, expected in schema.items():
+        matching(f"{section} packaged keys", expected.keys(), config[section].keys())
+        for name, (kind, default) in expected.items():
+            value = config[section][name]
+            correct_type = type(value) is bool if kind == "bool" else type(value) in (int, float)
+            if not correct_type or value != default:
+                raise ValueError(f"{section}.{name}: packaged default {value!r} differs from {kind} {default!r}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--fresh-packaged-config", type=Path, help="SmartFoundations.cfg newly generated by SML in a disposable packaged installation")
+    args = parser.parse_args()
+    try:
+        schema = check_sources(code(SOURCE / "Private/Config/SmartFoundationsModConfiguration.cpp"),
+                               code(SOURCE / "Public/Config/Smart_ConfigStruct.h"))
+        if args.fresh_packaged_config:
+            check_runtime_defaults(schema, json.loads(args.fresh_packaged_config.read_text(encoding="utf-8-sig")))
+    except (ValueError, KeyError, OSError, TypeError) as problem:
+        print(f"Config parity failed: {problem}", file=sys.stderr)
+        return 1
+    print(f"Verified native definitions and gameplay wiring for {sum(map(len, schema.values()))} settings in {len(schema)} sections"
+          + (" including fresh packaged defaults" if args.fresh_packaged_config else ""))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
