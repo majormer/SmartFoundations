@@ -116,7 +116,12 @@ class SMARTFOUNDATIONS_API USFSubsystem : public UWorldSubsystem, public FTickab
     friend class FSFWalkPanelRefreshTest;
     friend class FSFWalkDetachedPreviewTest;
     friend class FSFHudDaisyChainTest;
+    friend class FSFScalingSpacingControlsTest;
 	GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    // An isolated Editor world has no SML settings store. Exercise both live input policies.
+    TOptional<bool> PlayerRelativeControlsForTest;
+#endif
 
 public:
     /** Ensure GridSpawnerService exists (lazy init) */
@@ -1006,6 +1011,8 @@ private:
 	 * DO NOT access individual counter variables directly!
 	 */
 	FSFCounterState CounterState;
+	void CommitCounterState(const FSFCounterState& NewState, bool bReconcileGridSize);
+	bool ApplyPlacementValueAdjust(int32 Steps, int32 Direction, bool bUseAxisOverride, ESFScaleAxis Axis, int32 AxisSign);
 
 public:
 	/** Get current counter state (read-only)
@@ -1035,6 +1042,9 @@ public:
 	
 	/** Update counter state and trigger HUD refresh */
 	void UpdateCounterState(const FSFCounterState& NewState);
+
+	/** Commit a player's resolved local geometry from world controls or the Panel. */
+	void ApplyPlacementEdit(const FSFCounterState& NewState);
 
     /** Reset all counters to defaults and refresh HUD */
     void ResetCounters();

@@ -1047,8 +1047,7 @@ void USmartSettingsFormWidget::RevertToLastAppliedState()
     }
 
     // Restore the last applied state
-    CachedSubsystem->UpdateCounterState(LastAppliedState);
-    CachedSubsystem->RegenerateChildHologramGrid();
+    CachedSubsystem->ApplyPlacementEdit(LastAppliedState);
 
     // Restore direction state
     bGridXPositive = bLastAppliedGridXPositive;

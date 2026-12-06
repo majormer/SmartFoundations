@@ -1,0 +1,277 @@
+// Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Subsystem/SFSubsystem.h"
+#include "Subsystem/SFHologramHelperService.h"
+#include "Features/Scaling/SFGridCoordComponent.h"
+#include "Features/AutoConnect/SFAutoConnectOrchestrator.h"
+#include "Features/AutoConnect/SFAutoConnectService.h"
+#include "Holograms/Adapters/SFGenericAdapter.h"
+#include "Input/SFInputRegistry.h"
+#include "Input/FGEnhancedInputComponent.h"
+#include "Input/FGInputMappingContext.h"
+#include "InputAction.h"
+#include "UserSettings/EnhancedInputUserSettings.h"
+#include "UI/SmartSettingsFormWidget.h"
+#include "UObject/UnrealType.h"
+#include "Components/SpinBox.h"
+#include "Components/Button.h"
+#include "Components/CheckBox.h"
+#include "Components/SceneComponent.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/Pawn.h"
+#include "Buildables/FGBuildable.h"
+#include "Engine/World.h"
+#include "Engine/Engine.h"
+#include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+
+namespace
+{
+// Enhanced Input has already evaluated modifiers and triggers when it dispatches a binding.
+struct FDispatchedAction : FInputActionInstance
+{
+    FDispatchedAction(const UInputAction* Action, FInputActionValue Input) : FInputActionInstance(Action)
+    {
+        TriggerEvent = ETriggerEvent::Triggered;
+        Value = Input;
+    }
+};
+
+bool Dispatch(UFGEnhancedInputComponent* Input, const UInputAction* Action, ETriggerEvent Event, FInputActionValue Value)
+{
+    for (const auto& Binding : Input->GetActionEventBindings())
+    {
+        if (Action && Binding->GetAction() == Action && Binding->GetTriggerEvent() == Event)
+        {
+            Binding->Execute(FDispatchedAction(Action, Value));
+            return true;
+        }
+    }
+    return false;
+}
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFScalingSpacingControlsTest, "SmartFoundations.Scaling.SpacingControls",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
+{
+    if (!TestNotNull(TEXT("Engine"), GEngine)) return false;
+    UWorld* World = UWorld::CreateWorld(EWorldType::Game, false);
+    if (!TestNotNull(TEXT("Isolated world"), World)) return false;
+    GEngine->CreateNewWorldContext(EWorldType::Game).SetCurrentWorld(World);
+    USFSubsystem* Smart = NewObject<USFSubsystem>(World);
+    ON_SCOPE_EXIT
+    {
+        Smart->GetRecipeManagementService()->Cleanup();
+        World->DestroyWorld(false);
+        GEngine->DestroyWorldContext(World);
+    };
+    APlayerController* Player = World->SpawnActor<APlayerController>();
+    if (!TestNotNull(TEXT("Local input controller"), Player)) return false;
+    if (!World->GetFirstPlayerController()) World->AddController(Player);
+    if (!TestTrue(TEXT("Isolated controller supplies local facing"), World->GetFirstPlayerController() == Player)) return false;
+    auto* RemotePlayer = World->SpawnActor<APlayerController>();
+    auto* RemotePawn = World->SpawnActor<APawn>();
+    if (!TestNotNull(TEXT("Remote controller"), RemotePlayer) || !TestNotNull(TEXT("Remote pawn"), RemotePawn)) return false;
+    RemotePlayer->Possess(RemotePawn);
+    FSFScalingSpec Remote;
+    Remote.bValid = true;
+    Remote.BuildClass = AFGBuildable::StaticClass();
+    Remote.Counters.GridCounters = FIntVector(-3, 1, 1);
+    Remote.Counters.SpacingX = -75;
+    Smart->StageScalingSpecForPlayer(RemotePlayer, Remote);
+    auto SpawnPreview = [World]()
+    {
+        auto* Actor = World->SpawnActor<AFGHologram>();
+        if (Actor && !Actor->GetRootComponent())
+        {
+            auto* Root = NewObject<USceneComponent>(Actor);
+            Actor->SetRootComponent(Root);
+            Root->RegisterComponent();
+        }
+        return Actor;
+    };
+    AFGHologram* Parent = SpawnPreview();
+    AFGHologram* Child = SpawnPreview();
+    AFGHologram* OtherParent = SpawnPreview();
+    if (!TestNotNull(TEXT("Parent"), Parent) || !TestNotNull(TEXT("Child"), Child)
+        || !TestNotNull(TEXT("Unrelated parent"), OtherParent)) return false;
+    Smart->GetHologramHelper()->Initialize(World);
+    FSFCounterState Initial;
+    Initial.GridCounters = FIntVector(2, 1, 1);
+    Smart->UpdateCounterState(Initial);
+    Smart->ActiveHologram = Parent;
+    Smart->CurrentAdapter = MakeShared<FSFGenericAdapter>(Parent, TEXT("SpacingFixture"));
+    Smart->CachedBuildingSize = FVector(800, 400, 100);
+    USFGridCoordComponent::AssignCell(Child, FIntVector(1, 0, 0));
+    Child->Tags.Add(TEXT("SF_GridChild"));
+    Parent->AddChild(Child, Child->GetFName());
+    if (!Parent->GetHologramChildren().Contains(Child))
+    {
+        // The distributed Editor SDK stubs AFGHologram::AddChild. Seed the same existing
+        // native membership a game-created grid has, before exercising Smart's update.
+        auto* Children = FindFProperty<FArrayProperty>(AFGHologram::StaticClass(), TEXT("mChildren"));
+        auto* ChildType = Children ? CastField<FObjectPropertyBase>(Children->Inner) : nullptr;
+        if (!TestNotNull(TEXT("Native hologram children"), ChildType)) return false;
+        FScriptArrayHelper NativeChildren(Children, Children->ContainerPtrToValuePtr<void>(Parent));
+        ChildType->SetObjectPropertyValue(NativeChildren.GetRawPtr(NativeChildren.AddValue()), Child);
+    }
+    Smart->GetHologramHelper()->SpawnedChildren.Add(Child);
+    Smart->AutoConnectService = NewObject<USFAutoConnectService>(Smart);
+    Smart->AutoConnectService->Init(Smart);
+    auto* Other = Smart->GetOrCreateOrchestrator(OtherParent);
+    if (!TestNotNull(TEXT("Independent parent connection owner"), Other)) return false;
+    Other->EvaluateGrid(false);
+    if (!TestTrue(TEXT("Independent belt evaluation in its normal cooldown"), Other->IsEvaluating())) return false;
+
+    auto* Input = NewObject<UFGEnhancedInputComponent>(Player);
+    USFInputRegistry::BindInputActionsToSubsystem(Smart, Input);
+    UFGInputMappingContext* Authored = USFInputRegistry::GetSmartInputMappingContext();
+    if (!TestNotNull(TEXT("Authored build-gun input mapping"), Authored)) return false;
+    auto FindAction = [&](FName Name) -> const UInputAction*
+    {
+        for (const auto& Mapping : Authored->GetMappings())
+            if (Mapping.Action && Mapping.Action->GetFName() == Name) return Mapping.Action;
+        return nullptr;
+    };
+    const auto* Mode = FindAction(TEXT("IA_Smart_Spacing_Mode"));
+    const auto* Increase = FindAction(TEXT("IA_Smart_IncreaseValue"));
+    const auto* Decrease = FindAction(TEXT("IA_Smart_DecreaseValue"));
+    const auto* Wheel = FindAction(TEXT("IA_Smart_MouseWheel"));
+    if (!TestNotNull(TEXT("Spacing hold mapping"), Mode) || !TestNotNull(TEXT("Increase mapping"), Increase)
+        || !TestNotNull(TEXT("Decrease mapping"), Decrease) || !TestNotNull(TEXT("Wheel mapping"), Wheel)) return false;
+    // The same profile API used to rebuild player bindings. This profile exists only in this test.
+    auto* Settings = NewObject<UEnhancedInputUserSettings>();
+    FPlayerMappableKeyProfileCreationArgs NewProfile;
+    NewProfile.ProfileType = UEnhancedPlayerMappableKeyProfile::StaticClass();
+    NewProfile.ProfileStringIdentifier = TEXT("SpacingFixture");
+    NewProfile.bSetAsCurrentProfile = true;
+    auto* Profile = Settings->CreateNewKeyProfile(NewProfile);
+    if (!TestNotNull(TEXT("Transient user key profile"), Profile)
+        || !TestTrue(TEXT("Authored context can register in user settings"), Settings->RegisterInputMappingContext(Authored))) return false;
+    const auto* IncreaseMapping = Authored->GetMappings().FindByPredicate([Increase](const FEnhancedActionKeyMapping& Mapping)
+    {
+        return Mapping.Action == Increase && Mapping.IsPlayerMappable();
+    });
+    if (!TestNotNull(TEXT("Increase has a player-remappable settings entry"), IncreaseMapping)) return false;
+    FMapPlayerKeyArgs Remap;
+    Remap.MappingName = IncreaseMapping->GetMappingName();
+    Remap.Slot = EPlayerMappableKeySlot::First;
+    Remap.NewKey = EKeys::F11;
+    FGameplayTagContainer Failures;
+    Settings->MapPlayerKey(Remap, Failures);
+    if (!TestTrue(TEXT("User profile accepted the alternative key"), Failures.IsEmpty())) return false;
+    auto SendRemappedKey = [&]()
+    {
+        TArray<FKey> Keys;
+        Profile->GetPlayerMappedKeysForRebuildControlMappings(*IncreaseMapping, Keys);
+        return Keys.Contains(EKeys::F11) && Dispatch(Input, Increase, ETriggerEvent::Started, FInputActionValue(1.f));
+    };
+
+    const FVector Origin(783.75, -196.5, 423.25);
+    auto CheckChild = [&](const FString& Label, int32 Spacing)
+    {
+        auto* Children = Smart->GetHologramHelper();
+        for (int32 Frame = 0; Frame < 4 && Children->IsProgressiveBatchActive(); ++Frame)
+            Children->TickProgressiveBatchReposition(1.f / 60.f);
+        TestFalse(*FString::Printf(TEXT("%s: work drained"), *Label), Children->IsProgressiveBatchActive());
+        TestEqual(*FString::Printf(TEXT("%s: spacing cm"), *Label), Smart->GetCounterState().SpacingX, Spacing);
+        TestEqual(*FString::Printf(TEXT("%s: preview cell count"), *Label), Children->GetSpawnedChildren().Num() + 1, 2);
+        const FVector Expected = Origin - Parent->GetActorForwardVector() * (800.0 + Spacing);
+        TestTrue(*FString::Printf(TEXT("%s: child at %s, got %s"), *Label, *Expected.ToString(),
+            *Child->GetActorLocation().ToString()), Child->GetActorLocation().Equals(Expected, .15));
+        TestTrue(*FString::Printf(TEXT("%s: child rotation follows parent"), *Label),
+            Child->GetActorRotation().Equals(Parent->GetActorRotation(), .1));
+        TestTrue(*FString::Printf(TEXT("%s: unrelated belt cooldown preserved"), *Label), Other->IsEvaluating());
+    };
+
+    Smart->CachedConfig.SpacingIncrement = 1.2f;
+    Smart->RefreshScrollIncrements();
+    Smart->PlayerRelativeControlsForTest = false;
+    const float Yaws[] = {0.f, 90.f, 180.f, 270.f, 37.f};
+    if (!TestTrue(TEXT("Authored spacing action dispatches"), Dispatch(Input, Mode, ETriggerEvent::Started, FInputActionValue(true)))) return false;
+    for (float Yaw : Yaws)
+    {
+        Parent->SetActorLocationAndRotation(Origin, FRotator(0, Yaw, 0));
+        Player->SetControlRotation(FRotator(0, Yaw + 90.f, 0));
+        Smart->UpdateCounterState(Initial);
+        TestTrue(TEXT("Remapped increase reaches bound action"), SendRemappedKey());
+        CheckChild(FString::Printf(TEXT("Building-relative remapped key at %.0f degrees"), Yaw), 120);
+        TestTrue(TEXT("Wheel bound"), Dispatch(Input, Wheel, ETriggerEvent::Triggered, FInputActionValue(2.f)));
+        CheckChild(TEXT("Two wheel notches"), 360);
+        TestTrue(TEXT("Decrease bound"), Dispatch(Input, Decrease, ETriggerEvent::Started, FInputActionValue(1.f)));
+        CheckChild(TEXT("Decrease key"), 240);
+    }
+    // Deliberately disconnect only the fixture profile. The now-unbound key must not move the child.
+    Settings->UnMapPlayerKey(Remap, Failures);
+    TestTrue(TEXT("User profile accepted the unbind"), Failures.IsEmpty());
+    TestFalse(TEXT("Remapped key ceases to drive a disconnected action"), SendRemappedKey());
+    CheckChild(TEXT("Disconnected key"), 240);
+
+    Smart->PlayerRelativeControlsForTest = true;
+    Player->SetControlRotation(Parent->GetActorRotation());
+    Smart->UpdateCounterState(Initial);
+    Dispatch(Input, Increase, ETriggerEvent::Started, FInputActionValue(1.f));
+    CheckChild(TEXT("Forward when facing the parent's forward vector"), -120);
+    Player->SetControlRotation(Parent->GetActorRotation() + FRotator(0, 180, 0));
+    Dispatch(Input, Wheel, ETriggerEvent::Triggered, FInputActionValue(1.f));
+    CheckChild(TEXT("Wheel resolves the new opposite facing"), 0);
+    Player->SetControlRotation(Parent->GetActorRotation() + FRotator(0, 90, 0));
+    Dispatch(Input, Increase, ETriggerEvent::Started, FInputActionValue(1.f));
+    TestEqual(TEXT("Forward resolves to building Y when looking across the row"), Smart->GetCounterState().SpacingY, -120);
+    CheckChild(TEXT("Changing Y leaves the X-only row in place"), 0);
+
+    UClass* PanelClass = LoadClass<USmartSettingsFormWidget>(nullptr,
+        TEXT("/SmartFoundations/SmartFoundations/UI/Smart_SettingsForm_Widget.Smart_SettingsForm_Widget_C"));
+    if (!TestNotNull(TEXT("Authored Smart Panel"), PanelClass)) return false;
+    auto* Panel = NewObject<USmartSettingsFormWidget>(World, PanelClass);
+    Panel->Initialize();
+    Panel->CachedSubsystem = Smart;
+    Panel->PlacementContext = Parent;
+    Panel->NativeConstruct();
+    if (!TestNotNull(TEXT("Authored X spacing field"), Panel->SpacingXInput.Get())
+        || !TestNotNull(TEXT("Authored Apply button"), Panel->ApplyBtn.Get())
+        || !TestNotNull(TEXT("Authored Apply Immediately checkbox"), Panel->ApplyImmediatelyCheckBox.Get())) return false;
+    Panel->PopulateCounterInputsFromState(Smart->GetCounterState());
+    Panel->CacheCurrentStateAsApplied();
+    auto EditMeters = [&](float Meters)
+    {
+        Panel->SpacingXInput->SetValue(Meters);
+        // A user's commit notifies its authored field through this same UMG delegate.
+        Panel->SpacingXInput->OnValueChanged.Broadcast(Meters);
+    };
+    Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
+    EditMeters(3.6f);
+    CheckChild(TEXT("Panel draft"), 0);
+    Panel->ApplyBtn->OnClicked.Broadcast();
+    CheckChild(TEXT("Panel Apply on the building X axis while facing sideways"), 360);
+    EditMeters(8.4f);
+    Panel->RevertToLastAppliedState();
+    CheckChild(TEXT("Cancel a draft after Apply"), 360);
+    Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(true);
+    EditMeters(-1.2f);
+    CheckChild(TEXT("Apply Immediately accepts signed meters"), -120);
+    TestEqual(TEXT("Per-build edits preserve the persistent increment"), Smart->CachedConfig.SpacingIncrement, 1.2f);
+    TestEqual(TEXT("Applying X preserves the other axis"), Smart->GetCounterState().SpacingY, -120);
+    FSFScalingSpec RemoteAfter;
+    TestTrue(TEXT("Remote instigator consumes its own unchanged dimensions and spacing"),
+        Smart->ConsumeScalingSpecForInstigator(RemotePawn, Remote.BuildClass, RemoteAfter)
+        && RemoteAfter.Counters.Equals(Remote.Counters));
+    CheckChild(TEXT("Consuming remote spec preserves local preview"), -120);
+
+    // A genuine count edit takes the other branch and evicts the now out-of-bounds child.
+    Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
+    if (!TestNotNull(TEXT("Authored X count field"), Panel->GridXInput.Get())
+        || !TestNotNull(TEXT("Authored close button"), Panel->CloseButton.Get())) return false;
+    Panel->GridXInput->SetValue(1);
+    Panel->ApplyBtn->OnClicked.Broadcast();
+    TestTrue(TEXT("Applied dimension reached the grid"), Smart->GetCounterState().GridCounters == FIntVector(1, 1, 1));
+    TestEqual(TEXT("One-cell grid contains only its parent"), Smart->GetHologramHelper()->GetSpawnedChildren().Num(), 0);
+    EditMeters(4.8f);
+    Panel->CloseButton->OnClicked.Broadcast();
+    TestEqual(TEXT("Closing discards the unfinished edit"), Smart->GetCounterState().SpacingX, -120);
+    return true;
+}
+#endif
