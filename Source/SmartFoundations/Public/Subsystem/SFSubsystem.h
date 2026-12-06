@@ -1388,7 +1388,7 @@ public:
 	// Auto-Connect Settings Mode (Context-Aware U Button)
 	// ========================================
 	
-	/** Auto-connect settings available for navigation with U button on distributors/junctions */
+	/** Identities shared by the Auto-Connect HUD and settings navigation. */
 	enum class EAutoConnectSetting
 	{
 		Enabled,                 // Global on/off toggle
@@ -1408,7 +1408,8 @@ public:
 		StackableBeltDirection, // Stackable Pole: Belt direction (Forward/Backward)
 		PowerEnabled,           // Power: Global on/off toggle for power
 		PowerReserved,          // Power: Reserved connections per pole (0-5)
-		PowerGridAxis           // Power: Grid connection axis (Auto, X, Y, X+Y)
+		PowerGridAxis,          // Power: Grid connection axis (Auto, X, Y, X+Y)
+		PowerBuildingRange      // Passive HUD readout for the configuration-only range
 	};
 	
 	/** Whether auto-connect settings mode is active (U held on distributor or pipe junction) */
@@ -1539,9 +1540,11 @@ public:
 	
 	/** Get display string for current auto-connect setting */
 	FString GetAutoConnectSettingDisplayString() const;
+	FString GetAutoConnectSettingDisplayString(EAutoConnectSetting Setting) const;
 	
-	/** Get display strings for settings that differ from global config */
+	/** Settings that differ from global config, in HUD display order. */
 	TArray<FString> GetDirtyAutoConnectSettings() const;
+	TArray<EAutoConnectSetting> GetDirtyAutoConnectSettingIds() const;
 	
 	/** Check if current hologram is an auto-connect capable type (distributor, pipe junction, power pole, stackable support) */
 	bool IsCurrentHologramAutoConnectCapable() const;

@@ -612,39 +612,33 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 
 		if (bIsAutoConnectHologram)
 		{
-			const TArray<FString> DirtySettings = Subsystem->GetDirtyAutoConnectSettings();
+			const TArray<USFSubsystem::EAutoConnectSetting> DirtySettings = Subsystem->GetDirtyAutoConnectSettingIds();
 
 			if (bAutoConnectActive)
 			{
-				const FString CurrentSetting = Subsystem->GetAutoConnectSettingDisplayString();
-				bool bRenderedCurrentInDirtyList = false;
-
 				// First, render all dirty settings, highlighting the active one
-				for (const FString& Setting : DirtySettings)
+				for (const USFSubsystem::EAutoConnectSetting Setting : DirtySettings)
 				{
-					const bool bIsCurrent = (Setting == CurrentSetting);
-					if (bIsCurrent)
-					{
-						bRenderedCurrentInDirtyList = true;
-					}
+					const bool bIsCurrent = Setting == Subsystem->CurrentAutoConnectSetting;
 					Lines.Add(FText::Format(LOCTEXT("HUD_SettingsActive", "Settings: {0}{1}"),
-						FText::FromString(Setting), FText::FromString(bIsCurrent ? TEXT("*") : TEXT(""))).ToString());
+						FText::FromString(Subsystem->GetAutoConnectSettingDisplayString(Setting)),
+						FText::FromString(bIsCurrent ? TEXT("*") : TEXT(""))).ToString());
 				}
 
 				// If the current setting is not dirty (matches config), still show it as active
-				if (!bRenderedCurrentInDirtyList)
+				if (!DirtySettings.Contains(Subsystem->CurrentAutoConnectSetting))
 				{
 					Lines.Add(FText::Format(LOCTEXT("HUD_SettingsCurrent", "Settings: {0}*"),
-						FText::FromString(CurrentSetting)).ToString());
+						FText::FromString(Subsystem->GetAutoConnectSettingDisplayString())).ToString());
 				}
 			}
 			else
 			{
 				// When not in settings mode, show all dirty settings without highlight
-				for (const FString& Setting : DirtySettings)
+				for (const USFSubsystem::EAutoConnectSetting Setting : DirtySettings)
 				{
 					Lines.Add(FText::Format(LOCTEXT("HUD_Settings", "Settings: {0}"),
-						FText::FromString(Setting)).ToString());
+						FText::FromString(Subsystem->GetAutoConnectSettingDisplayString(Setting))).ToString());
 				}
 			}
 		}
