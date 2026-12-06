@@ -27,6 +27,7 @@ SmartFoundations.AutoConnect.NativeSupportLength
 SmartFoundations.Camera.ExtendRestoreRunFrame
 SmartFoundations.Camera.RestoreMaterializedFrame
 SmartFoundations.Config.AssetParity
+SmartFoundations.Config.ShippedFallbacks
 SmartFoundations.Construction.ConveyorCargoLayout
 SmartFoundations.Construction.ConveyorCohort
 SmartFoundations.Construction.FactorySettings.ApplyPolicy
