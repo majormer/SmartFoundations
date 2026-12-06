@@ -62,7 +62,7 @@ bool FSFSelectedPreviewMeshesTest::RunTest(const FString& Parameters)
 		TestTrue(TEXT("Default mesh is hidden in game"), Default->bHiddenInGame);
 		TestTrue(TEXT("Head pose uses the copy's origin and direction"),
 			Copies[1]->GetComponentTransform().Equals(LocalHead * CellPose, 0.01));
-		TestEqual(TEXT("Mesh asset"), Copies[1]->GetStaticMesh(), Cube);
+		TestTrue(TEXT("Mesh asset"), Copies[1]->GetStaticMesh() == Cube);
 		TestEqual(TEXT("Material follows the selected mesh"), Copies[1]->GetMaterial(0), Head->GetMaterial(0));
 		TestEqual(TEXT("Preview has no collision"), Copies[1]->GetCollisionEnabled(), ECollisionEnabled::NoCollision);
 		TestTrue(TEXT("Native hologram mesh tag"), Copies[1]->ComponentTags.Contains(Cell->HOLOGRAM_MESH_TAG));
