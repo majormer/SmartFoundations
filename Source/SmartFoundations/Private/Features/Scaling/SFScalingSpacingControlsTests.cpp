@@ -18,16 +18,36 @@
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
 #include "Components/SceneComponent.h"
+#include "Hologram/FGBuildableHologram.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Buildables/FGBuildable.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/OutputDeviceRedirector.h"
 #include "Misc/ScopeExit.h"
+#include "SFLogMacros.h"
 
 namespace
 {
+// Final geometry hides a batch that was started twice. Count the native positioning or
+// empty-grid cleanup entries in the exact call that commits a layout.
+int32 CountGridRefreshes(TFunctionRef<void()> Edit)
+{
+    FStringOutputDevice Trace;
+    const ELogVerbosity::Type PreviousVerbosity = LogSmartGrid.GetVerbosity();
+    GLog->FlushThreadedLogs();
+    GLog->AddOutputDevice(&Trace);
+    LogSmartGrid.SetVerbosity(ELogVerbosity::VeryVerbose);
+    Edit();
+    LogSmartGrid.SetVerbosity(PreviousVerbosity);
+    GLog->FlushThreadedLogs();
+    GLog->RemoveOutputDevice(&Trace);
+    const int32 Positioned = Trace.ReplaceInline(TEXT("UpdateChildPositions: Called with "), TEXT(""), ESearchCase::CaseSensitive);
+    return Positioned + Trace.ReplaceInline(TEXT("UpdateChildPositions: No children"), TEXT(""), ESearchCase::CaseSensitive);
+}
+
 // Enhanced Input has already evaluated modifiers and triggers when it dispatches a binding.
 struct FDispatchedAction : FInputActionInstance
 {
@@ -264,14 +284,45 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     // A genuine count edit takes the other branch and evicts the now out-of-bounds child.
     Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
     if (!TestNotNull(TEXT("Authored X count field"), Panel->GridXInput.Get())
+        || !TestNotNull(TEXT("Authored X direction toggle"), Panel->GridXDirToggle.Get())
         || !TestNotNull(TEXT("Authored close button"), Panel->CloseButton.Get())) return false;
+    Panel->GridXDirToggle->OnClicked.Broadcast();
+    TestEqual(TEXT("One reversed row edit starts one positioning batch"),
+        CountGridRefreshes([&] { Panel->ApplyBtn->OnClicked.Broadcast(); }), 1);
+    auto* Helper = Smart->GetHologramHelper();
+    TestTrue(TEXT("Reversed row has a pending position update"), Helper->IsProgressiveBatchActive());
+    Helper->TickProgressiveBatchReposition(1.f / 60.f);
+    TestTrue(TEXT("The same child reaches the opposite side of the rotated parent"),
+        Child->GetActorLocation().Equals(Origin + Parent->GetActorForwardVector() * (800.0 - 120.0), .15));
+    Panel->GridXDirToggle->OnClicked.Broadcast();
     Panel->GridXInput->SetValue(1);
-    Panel->ApplyBtn->OnClicked.Broadcast();
+    TestEqual(TEXT("One Panel count edit cleans up the empty grid once"),
+        CountGridRefreshes([&] { Panel->ApplyBtn->OnClicked.Broadcast(); }), 1);
     TestTrue(TEXT("Applied dimension reached the grid"), Smart->GetCounterState().GridCounters == FIntVector(1, 1, 1));
     TestEqual(TEXT("One-cell grid contains only its parent"), Smart->GetHologramHelper()->GetSpawnedChildren().Num(), 0);
     EditMeters(4.8f);
     Panel->CloseButton->OnClicked.Broadcast();
     TestEqual(TEXT("Closing discards the unfinished edit"), Smart->GetCounterState().SpacingX, -120);
+
+    // Vanilla Zoop reduces the Smart grid to its parent and returns before the ordinary
+    // child positioning callback. Both the stored counters and cleanup must see that override.
+    auto* Zoop = World->SpawnActor<AFGBuildableHologram>();
+    if (!TestNotNull(TEXT("Zoop parent"), Zoop)) return false;
+    Zoop->SetZoopAmount(FIntVector(1, 0, 0));
+    if (Zoop->GetZoopInstanceTransforms().IsEmpty())
+    {
+        // The distributed Editor SDK stubs SetZoopAmount. Seed the transient native
+        // transforms that the game populates before Smart's regeneration sees them.
+        const_cast<TArray<FTransform>&>(Zoop->GetZoopInstanceTransforms()).Add(FTransform::Identity);
+    }
+    Smart->ActiveHologram = Zoop;
+    FSFCounterState Attempt = Smart->GetCounterState();
+    Attempt.GridCounters = FIntVector(-3, 1, 1);
+    TestEqual(TEXT("Native Zoop early return cleans up once"),
+        CountGridRefreshes([&] { Smart->ApplyPlacementEdit(Attempt); }), 1);
+    TestTrue(TEXT("Native Zoop reduction updates both public views of the grid"),
+        Smart->GetGridCounters() == FIntVector(1, 1, 1) && Smart->GetCounterState().GridCounters == FIntVector(1, 1, 1));
+    TestTrue(TEXT("Native Zoop cleanup preserves the unrelated parent's pending evaluation"), Other->IsEvaluating());
     return true;
 }
 #endif
