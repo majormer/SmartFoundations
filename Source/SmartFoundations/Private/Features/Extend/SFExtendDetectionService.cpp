@@ -1,8 +1,9 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Features/Extend/SFExtendDetectionService.h"
+#include "Features/Extend/SFExtendDirections.h"
+#include "Features/Extend/SFExtendService.h"
 #include "Holograms/Logistics/SFWaterPumpChildHologram.h"
-#include "Engine/OverlapResult.h"
 #include "SmartFoundations.h"  // For LogSmartExtend
 #include "Subsystem/SFSubsystem.h"
 #include "Buildables/FGBuildable.h"
@@ -13,7 +14,6 @@
 #include "Equipment/FGBuildGun.h"
 #include "Equipment/FGBuildGunBuild.h"
 #include "FGCharacterPlayer.h"
-#include "Data/SFBuildableSizeRegistry.h"
 #include "Kismet/GameplayStatics.h"
 #include "Buildables/FGBuildableGenerator.h"
 #include "Buildables/FGBuildableResourceExtractorBase.h"
@@ -111,100 +111,17 @@ FVector USFExtendDetectionService::GetDirectionOffset(const FVector& BuildingSiz
 
 FVector USFExtendDetectionService::GetDirectionOffsetForDirection(ESFExtendDirection Direction, const FVector& BuildingSize, const FRotator& BuildingRotation) const
 {
-    // Get the right vector of the building (perpendicular to forward)
-    FVector RightVector = BuildingRotation.RotateVector(FVector::RightVector);
-    
-    // Use Y dimension (width) for perpendicular offset
-    float OffsetDistance = BuildingSize.Y;
-    
-    // Apply direction
-    if (Direction == ESFExtendDirection::Left)
-    {
-        return -RightVector * OffsetDistance;
-    }
-    else // Right
-    {
-        return RightVector * OffsetDistance;
-    }
+    return SFExtendDirections::Offset(Direction, BuildingSize, BuildingRotation);
 }
 
 bool USFExtendDetectionService::IsDirectionValid(ESFExtendDirection Direction, AFGBuildable* TargetBuilding) const
 {
-    if (!IsValid(TargetBuilding))
-    {
-        return false;
-    }
-
-    // Get building size from registry
-    USFBuildableSizeRegistry::Initialize();
-    FSFBuildableSizeProfile Profile = USFBuildableSizeRegistry::GetProfile(TargetBuilding->GetClass());
-    FVector BuildingSize = Profile.DefaultSize;
-
-    // Calculate target position
-    FVector SourceLocation = TargetBuilding->GetActorLocation();
-    FRotator SourceRotation = TargetBuilding->GetActorRotation();
-    FVector Offset = GetDirectionOffsetForDirection(Direction, BuildingSize, SourceRotation);
-    FVector TargetLocation = SourceLocation + Offset;
-
-    // Check for overlapping buildings at target location
-    UWorld* World = TargetBuilding->GetWorld();
-    if (!World)
-    {
-        return false;
-    }
-
-    // Use a box overlap check with building dimensions.
-    // [#385] Same-level wrong-side probe: keep the horizontal extent (catches a machine already
-    // beside us in the next cell) but clamp the vertical extent to a thin slab so a manifold
-    // stacked a few walls above/below isn't mistaken for the wrong side. Overlap is allowed;
-    // this only stops Extend offering a side that's occupied at THIS level.
-    FVector HalfExtent = BuildingSize * 0.4f; // horizontal: slightly smaller for tolerance
-    HalfExtent.Z = 50.0f;                      // vertical: same level only, ignore stacked neighbours
-    
-    TArray<FOverlapResult> Overlaps;
-    FCollisionQueryParams QueryParams;
-    QueryParams.AddIgnoredActor(TargetBuilding);
-    
-    bool bHasOverlap = World->OverlapMultiByChannel(
-        Overlaps,
-        TargetLocation,
-        SourceRotation.Quaternion(),
-        ECC_WorldStatic,
-        FCollisionShape::MakeBox(HalfExtent),
-        QueryParams
-    );
-
-    if (bHasOverlap)
-    {
-        // Check if any overlaps are buildables (not just terrain)
-        for (const FOverlapResult& Overlap : Overlaps)
-        {
-            if (AFGBuildable* OverlappingBuildable = Cast<AFGBuildable>(Overlap.GetActor()))
-            {
-                // Found a blocking buildable
-                return false;
-            }
-        }
-    }
-
-    return true;
+    return SFExtendDirections::IsOpen(Direction, TargetBuilding, GetTypedOuter<USFExtendService>());
 }
 
 TArray<ESFExtendDirection> USFExtendDetectionService::GetValidDirections(AFGBuildable* TargetBuilding) const
 {
-    TArray<ESFExtendDirection> ValidDirections;
-
-    if (IsDirectionValid(ESFExtendDirection::Right, TargetBuilding))
-    {
-        ValidDirections.Add(ESFExtendDirection::Right);
-    }
-
-    if (IsDirectionValid(ESFExtendDirection::Left, TargetBuilding))
-    {
-        ValidDirections.Add(ESFExtendDirection::Left);
-    }
-
-    return ValidDirections;
+    return SFExtendDirections::OpenSides(TargetBuilding, GetTypedOuter<USFExtendService>());
 }
 
 bool USFExtendDetectionService::AutoSelectValidDirection(AFGBuildable* TargetBuilding)
