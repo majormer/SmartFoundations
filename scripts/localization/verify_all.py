@@ -114,14 +114,21 @@ def main():
     parser.add_argument('--report',type=Path,required=True)
     parser.add_argument('--terms',type=Path,help='Version-matched official game terminology JSON')
     parser.add_argument('--compiled',action='store_true',help='Also require compiled resources to match every translated PO entry')
+    parser.add_argument('--scope', choices=('all', 'repository'), default='all',
+                        help='All release targets, or the Smart! mod and wiki in this checkout')
     args=parser.parse_args()
     policy=read_json(Path(__file__).with_name('policy.json'))
-    result={'SmartFoundations':verify(args.root,'SmartFoundations',policy),
-            'SmartCamera':verify(args.root.parent/'SmartCamera','SmartCamera',policy),
-            'wiki':verify_wiki(args.root/'Localization/wiki',policy),
-            'wiki_interface':verify_wiki_interface(args.root/'Localization/wiki',policy)}
+    mods = {'SmartFoundations': args.root}
+    if args.scope == 'all':
+        camera = args.root.parent / 'SmartCamera'
+        if not (camera / 'Content/Localization/SmartCamera/SmartCamera.manifest').is_file():
+            parser.error('The all-target release check requires SmartCamera beside the Smart! checkout.')
+        mods['SmartCamera'] = camera
+    result = {target: verify(root, target, policy) for target, root in mods.items()}
+    result['wiki'] = verify_wiki(args.root/'Localization/wiki', policy)
+    result['wiki_interface'] = verify_wiki_interface(args.root/'Localization/wiki', policy)
     if args.compiled:
-        for target, root in [('SmartFoundations',args.root),('SmartCamera',args.root.parent/'SmartCamera')]:
+        for target, root in mods.items():
             for culture, status in result[target].items():
                 folder=root/'Content/Localization'/target/culture
                 resource=folder/(target+'.locres')

@@ -57,8 +57,11 @@ consumer deliberately uses it, that consumer must explicitly own its schema sync
    and save the loaded asset without compiling the Blueprint. Class-Defaults section edits can
    compile away the instanced tree, leaving null sections. Copy the widget type from an existing
    matching property and set `bRequiresWorldReload=false` on both the section and the new leaf.
-8. **Localization**: add the new `LOCTEXT` keys to the loc source and run the loc validators
-   (`Scripts/loc_validate.py`, `Scripts/loc_parity_check.py`).
+8. **Localize the labels and tooltips.** Gather the changed source and assets. Check that
+   the new identities appear in the manifest, translate the new entries and compile.
+   Run `python scripts/localization/verify_all.py --scope repository --compiled --report localization.json`
+   to check the resulting catalogs and compiled resources. See the
+   [localization guide](Localization.md#gather-reconcile-and-compile) for the gather and release commands.
 9. **Compile** C++ (Live Coding, or a normal build).
 10. **Cook once** and verify in-game (see checklist).
 
