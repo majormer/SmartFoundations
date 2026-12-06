@@ -1049,7 +1049,7 @@ void USmartSettingsFormWidget::RevertToLastAppliedState()
     }
 
     // Restore the last applied state
-    CachedSubsystem->ApplyPlacementEdit(LastAppliedState);
+    CachedSubsystem->ApplyPlacementEdit(LastAppliedState, PlacementContext.Get());
 
     // Restore direction state
     bGridXPositive = bLastAppliedGridXPositive;

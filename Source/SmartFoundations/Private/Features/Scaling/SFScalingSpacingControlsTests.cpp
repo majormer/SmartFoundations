@@ -377,13 +377,17 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("A tiny rotation is within the ordinary comparison tolerance"), BeforePanel.Equals(PreciseEdit));
     TestEqual(TEXT("A real rotation edit inside tolerance still commits"),
         CountGridRefreshes([&] { Smart->ApplyPlacementEdit(PreciseEdit); }), 1);
-    TestEqual(TEXT("The exact small rotation reaches placement state"), Smart->GetCounterState().RotationZ, PreciseEdit.RotationZ);
+    TestTrue(TEXT("The exact small rotation reaches placement state"), Smart->GetCounterState().RotationZ == PreciseEdit.RotationZ);
     PreciseEdit.SpacingAxis = ESFScaleAxis::Z;
     TestEqual(TEXT("Changing the selected axis alone still commits"),
         CountGridRefreshes([&] { Smart->ApplyPlacementEdit(PreciseEdit); }), 1);
     ++PreciseEdit.ValidChildCount;
     TestEqual(TEXT("A different validation count still commits"),
         CountGridRefreshes([&] { Smart->ApplyPlacementEdit(PreciseEdit); }), 1);
+    Smart->bWalkModeActive = true;
+    TestEqual(TEXT("An equal edit in Walking retains its refresh"),
+        CountGridRefreshes([&] { Smart->ApplyPlacementEdit(PreciseEdit); }), 1);
+    Smart->bWalkModeActive = false;
     Smart->UpdateCounterState(BeforePanel);
     Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
     EditMeters(3.6f);
