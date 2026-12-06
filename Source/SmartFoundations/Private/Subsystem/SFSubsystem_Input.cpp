@@ -87,8 +87,7 @@ bool USFSubsystem::IsAnyModalFeatureActive() const
     // The input handler tracks Scaling modifiers. The subsystem owns the U modes,
     // Extend and Walking regardless of whether that handler is initialized.
     const bool bScalingModifierActive = InputHandler ? InputHandler->IsAnyModalFeatureActive()
-        : bModifierScaleXActive || bModifierScaleYActive || bSpacingModeActive
-          || bStepsModeActive || bStaggerModeActive || bRotationModeActive;
+        : SFLatchedTransform::HasScalingModifier(bModifierScaleXActive, bModifierScaleYActive, GetEffectiveScalingAdjustment());
     return bScalingModifierActive || bRecipeModeActive || bAutoConnectSettingsModeActive
         || IsExtendModeActive() || bWalkModeActive;
 }

@@ -1004,9 +1004,9 @@ void USFSubsystem::Tick(float DeltaTime)
 		IsPlayerRelativeEnabled())
 	{
 		const ESFScaleAxis Effective =
-			  (Adjustment == ESFLatchedTransformMode::Spacing) ? GetEffectiveSpacingAxis()
-			: (Adjustment == ESFLatchedTransformMode::Steps)   ? GetEffectiveStepsAxis()
-			: (Adjustment == ESFLatchedTransformMode::Stagger) ? GetEffectiveStaggerAxis()
+			  Adjustment == ESFLatchedTransformMode::Spacing ? GetEffectiveSpacingAxis()
+			: Adjustment == ESFLatchedTransformMode::Steps   ? GetEffectiveStepsAxis()
+			: Adjustment == ESFLatchedTransformMode::Stagger ? GetEffectiveStaggerAxis()
 			:                      GetEffectiveRotationAxis();
 		if (Effective != LastHudEffectiveAxis)
 		{
@@ -1963,9 +1963,9 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 	}
 
 	ESFPlayerRelativeSlot* Slot =
-		  (Adjustment == ESFLatchedTransformMode::Spacing) ? &PlayerRelativeSlots.Spacing
-		: (Adjustment == ESFLatchedTransformMode::Steps)   ? &PlayerRelativeSlots.Steps
-		: (Adjustment == ESFLatchedTransformMode::Stagger) ? &PlayerRelativeSlots.Stagger
+		  Adjustment == ESFLatchedTransformMode::Spacing ? &PlayerRelativeSlots.Spacing
+		: Adjustment == ESFLatchedTransformMode::Steps   ? &PlayerRelativeSlots.Steps
+		: Adjustment == ESFLatchedTransformMode::Stagger ? &PlayerRelativeSlots.Stagger
 		:                      &PlayerRelativeSlots.Rotation;
 	const bool bExtendActive = IsExtendModeActive();
 	if (bSelectSlot)
@@ -2005,7 +2005,7 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 	}
 
 	SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, *Slot, Adjustment, PrimAxis, PrimSign, LatAxis, LatSign, OutAxis, OutSign,
-  (Adjustment == ESFLatchedTransformMode::Spacing) ? ActiveHologram.Get() : nullptr);
+		Adjustment == ESFLatchedTransformMode::Spacing ? ActiveHologram.Get() : nullptr);
 
 	if (Adjustment == ESFLatchedTransformMode::Stagger)
 	{
@@ -2185,7 +2185,7 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 	int32 PrimarySign, LateralSign;
 	if (!SF_ComputePlayerRelativeAxes(const_cast<USFSubsystem*>(this), ActiveHologram.Get(),
 		PrimaryAxis, PrimarySign, LateralAxis, LateralSign,
-  Adjustment == ESFLatchedTransformMode::None || Adjustment == ESFLatchedTransformMode::Spacing))
+		Adjustment == ESFLatchedTransformMode::None || Adjustment == ESFLatchedTransformMode::Spacing))
 	{
 		return LastAxisInput;
 	}
@@ -2205,11 +2205,11 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 
 		ESFScaleAxis ExtendAxis = ESFScaleAxis::X;
 		bool bHasExtendTarget = false;
-		if ((Adjustment == ESFLatchedTransformMode::Spacing) || (Adjustment == ESFLatchedTransformMode::Steps) || (Adjustment == ESFLatchedTransformMode::Rotation))
+		if (Adjustment != ESFLatchedTransformMode::None && Adjustment != ESFLatchedTransformMode::Stagger)
 		{
 			const ESFPlayerRelativeSlot Slot =
-				  (Adjustment == ESFLatchedTransformMode::Spacing) ? PlayerRelativeSlots.Spacing
-				: (Adjustment == ESFLatchedTransformMode::Steps)   ? PlayerRelativeSlots.Steps
+				  Adjustment == ESFLatchedTransformMode::Spacing ? PlayerRelativeSlots.Spacing
+				: Adjustment == ESFLatchedTransformMode::Steps   ? PlayerRelativeSlots.Steps
 				:                      PlayerRelativeSlots.Rotation;
 			ExtendAxis = Slot == ESFPlayerRelativeSlot::Vertical ? ESFScaleAxis::Z
                 : (Slot == ESFPlayerRelativeSlot::Side ? ESFScaleAxis::Y : ESFScaleAxis::X);
@@ -2234,14 +2234,14 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 	if (Adjustment != ESFLatchedTransformMode::None)
 	{
 		const ESFPlayerRelativeSlot Slot =
-			  (Adjustment == ESFLatchedTransformMode::Spacing) ? PlayerRelativeSlots.Spacing
-			: (Adjustment == ESFLatchedTransformMode::Steps)   ? PlayerRelativeSlots.Steps
-			: (Adjustment == ESFLatchedTransformMode::Stagger) ? PlayerRelativeSlots.Stagger
+			  Adjustment == ESFLatchedTransformMode::Spacing ? PlayerRelativeSlots.Spacing
+			: Adjustment == ESFLatchedTransformMode::Steps   ? PlayerRelativeSlots.Steps
+			: Adjustment == ESFLatchedTransformMode::Stagger ? PlayerRelativeSlots.Stagger
 			:                      PlayerRelativeSlots.Rotation;
 		ESFScaleAxis ModalAxis;
 		int32 ModalSign;
 		SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, Slot, Adjustment, PrimaryAxis, PrimarySign, LateralAxis, LateralSign,
-			ModalAxis, ModalSign, (Adjustment == ESFLatchedTransformMode::Spacing) ? ActiveHologram.Get() : nullptr);
+			ModalAxis, ModalSign, Adjustment == ESFLatchedTransformMode::Spacing ? ActiveHologram.Get() : nullptr);
 		if (OutDirectionSign)
 		{
 			*OutDirectionSign =

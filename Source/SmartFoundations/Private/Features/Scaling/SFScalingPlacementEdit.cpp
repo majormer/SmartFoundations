@@ -28,11 +28,7 @@ void USFSubsystem::ApplyPlacementEdit(const FSFCounterState& NewState, const AFG
 
 ESFLatchedTransformMode USFSubsystem::GetEffectiveScalingAdjustment() const
 {
-	if (bSpacingModeActive) return ESFLatchedTransformMode::Spacing;
-	if (bStepsModeActive) return ESFLatchedTransformMode::Steps;
-	if (bStaggerModeActive) return ESFLatchedTransformMode::Stagger;
-	if (bRotationModeActive) return ESFLatchedTransformMode::Rotation;
-	return ESFLatchedTransformMode::None;
+	return SFLatchedTransform::ResolveScalingAdjustment(bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive);
 }
 
 bool USFSubsystem::ApplyPlacementValueAdjust(int32 Steps, int32 Direction, bool bUseAxisOverride, ESFScaleAxis Axis, int32 AxisSign)

@@ -50,6 +50,21 @@ struct FSFLatchInputDecision
 
 namespace SFLatchedTransform
 {
+	/** Select the Scaling adjustment for both held keys and a latched transform. */
+	inline ESFLatchedTransformMode ResolveScalingAdjustment(bool bSpacing, bool bSteps, bool bStagger, bool bRotation)
+	{
+		if (bSpacing) return ESFLatchedTransformMode::Spacing;
+		if (bSteps) return ESFLatchedTransformMode::Steps;
+		if (bStagger) return ESFLatchedTransformMode::Stagger;
+		if (bRotation) return ESFLatchedTransformMode::Rotation;
+		return ESFLatchedTransformMode::None;
+	}
+
+	inline bool HasScalingModifier(bool bScaleX, bool bScaleY, ESFLatchedTransformMode Adjustment)
+	{
+		return bScaleX || bScaleY || Adjustment != ESFLatchedTransformMode::None;
+	}
+
 	/** Pure latch transition: tapping TappedMode while CurrentMode is latched.
 	 *  Same mode -> None (toggle off); anything else -> the tapped mode. */
 	inline ESFLatchedTransformMode Transition(ESFLatchedTransformMode CurrentMode, ESFLatchedTransformMode TappedMode)
