@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Subsystem/SFSubsystem.h"
 #include "Subsystem/SFHologramHelperService.h"
+#include "Subsystem/SFHologramDataService.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
 #include "Features/AutoConnect/SFAutoConnectOrchestrator.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
@@ -18,16 +19,83 @@
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
 #include "Components/SceneComponent.h"
+#include "Hologram/FGBuildableHologram.h"
+#include "Config/SmartFoundationsModConfiguration.h"
+#include "Configuration/Properties/ConfigPropertySection.h"
+#include "Configuration/RawFileFormat/Json/JsonRawFormatConverter.h"
+#include "Dom/JsonValue.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Reflection/BlueprintReflectionLibrary.h"
+#include "Serialization/JsonSerializer.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Buildables/FGBuildable.h"
+#include "FGRecipe.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/OutputDeviceRedirector.h"
 #include "Misc/ScopeExit.h"
+#include "SFLogMacros.h"
 
 namespace
 {
+// Final geometry hides a batch that was started twice. Count the native positioning or
+// empty-grid cleanup entries in the exact call that commits a layout.
+int32 CountGridRefreshes(TFunctionRef<void()> Edit)
+{
+    FStringOutputDevice Trace;
+    const ELogVerbosity::Type PreviousVerbosity = LogSmartGrid.GetVerbosity();
+    GLog->FlushThreadedLogs();
+    GLog->AddOutputDevice(&Trace);
+    LogSmartGrid.SetVerbosity(ELogVerbosity::VeryVerbose);
+    Edit();
+    LogSmartGrid.SetVerbosity(PreviousVerbosity);
+    GLog->FlushThreadedLogs();
+    GLog->RemoveOutputDevice(&Trace);
+    const int32 Positioned = Trace.ReplaceInline(TEXT("UpdateChildPositions: Called with "), TEXT(""), ESearchCase::CaseSensitive);
+    return Positioned + Trace.ReplaceInline(TEXT("UpdateChildPositions: No children"), TEXT(""), ESearchCase::CaseSensitive);
+}
+
+// Read a fresh file through the same SML property deserialization and struct reflection
+// used by UConfigManager. The live Settings tree and player configuration are never edited.
+bool ReadSavedIncrements(FAutomationTestBase& Test, FSmart_ConfigStruct& Config)
+{
+    const FString Directory = FPaths::AutomationTransientDir();
+    if (!Test.TestTrue(TEXT("Automation preference directory"), IFileManager::Get().MakeDirectory(*Directory, true))) return false;
+    const FString File = FPaths::CreateTempFilename(*Directory, TEXT("SmartSpacing"), TEXT(".cfg"));
+    ON_SCOPE_EXIT { IFileManager::Get().Delete(*File); };
+    if (!Test.TestTrue(TEXT("Write isolated Mod Settings values"), FFileHelper::SaveStringToFile(
+        TEXT("{\"BuildingBehavior\":{\"SpacingIncrement\":1.2,\"StepsIncrement\":0.7}}"), *File))) return false;
+    FString DiskJson;
+    TSharedPtr<FJsonObject> Saved;
+    if (!Test.TestTrue(TEXT("Read serialized Mod Settings"), FFileHelper::LoadFileToString(DiskJson, *File)
+        && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(DiskJson), Saved) && Saved.IsValid())) return false;
+
+    const auto* Class = LoadClass<USmartFoundationsModConfiguration>(nullptr,
+        TEXT("/SmartFoundations/SmartFoundations/Config/Smart_Config.Smart_Config_C"));
+    if (!Test.TestNotNull(TEXT("Published Mod Settings Blueprint"), Class)) return false;
+    auto* Instance = NewObject<USmartFoundationsModConfiguration>(GetTransientPackage(), Class, NAME_None, RF_Transient);
+    auto* Values = Instance->RootSection.Get();
+    if (!Test.TestTrue(TEXT("Independent authored property tree"), Values && Values->IsIn(Instance))) return false;
+    auto* Building = Cast<UConfigPropertySection>(Values->SectionProperties.FindRef(TEXT("BuildingBehavior")));
+    if (!Test.TestTrue(TEXT("Independent instance of the Building Behavior section"), Building && Building->IsIn(Instance))) return false;
+    for (const TCHAR* Name : {TEXT("SpacingIncrement"), TEXT("StepsIncrement")})
+    {
+        const UConfigProperty* Leaf = Building->SectionProperties.FindRef(Name);
+        if (!Test.TestTrue(Name, Leaf && Leaf->IsIn(Instance))) return false;
+    }
+    Values->Deserialize(FJsonRawFormatConverter::ConvertToRawFormat(Values, MakeShared<FJsonValueObject>(Saved)));
+    FSmart_ConfigStruct_Sections Sections{};
+    const FReflectedObject Fields = UBlueprintReflectionLibrary::ReflectStruct({Sections.StaticStruct(), &Sections});
+    Values->FillConfigStructSelf(Fields);
+    Fields.CopyWrappedStruct(Sections);
+    Config = FSmart_ConfigStruct::FromSections(Sections);
+    return true;
+}
+
 // Enhanced Input has already evaluated modifiers and triggers when it dispatches a binding.
 struct FDispatchedAction : FInputActionInstance
 {
@@ -140,8 +208,10 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     const auto* Increase = FindAction(TEXT("IA_Smart_IncreaseValue"));
     const auto* Decrease = FindAction(TEXT("IA_Smart_DecreaseValue"));
     const auto* Wheel = FindAction(TEXT("IA_Smart_MouseWheel"));
+    const auto* Cycle = FindAction(TEXT("IA_Smart_CycleAxis"));
     if (!TestNotNull(TEXT("Spacing hold mapping"), Mode) || !TestNotNull(TEXT("Increase mapping"), Increase)
-        || !TestNotNull(TEXT("Decrease mapping"), Decrease) || !TestNotNull(TEXT("Wheel mapping"), Wheel)) return false;
+        || !TestNotNull(TEXT("Decrease mapping"), Decrease) || !TestNotNull(TEXT("Wheel mapping"), Wheel)
+        || !TestNotNull(TEXT("Cycle Axis mapping"), Cycle)) return false;
     // The same profile API used to rebuild player bindings. This profile exists only in this test.
     auto* Settings = NewObject<UEnhancedInputUserSettings>();
     FPlayerMappableKeyProfileCreationArgs NewProfile;
@@ -187,11 +257,26 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
         TestTrue(*FString::Printf(TEXT("%s: unrelated belt cooldown preserved"), *Label), Other->IsEvaluating());
     };
 
-    Smart->CachedConfig.SpacingIncrement = 1.2f;
+    if (!ReadSavedIncrements(*this, Smart->CachedConfig)) return false;
     Smart->RefreshScrollIncrements();
+    TestEqual(TEXT("Independent saved step-height increment in centimeters"), Smart->CachedScrollIncrements.StepsCm, 70);
     Smart->PlayerRelativeControlsForTest = false;
     const float Yaws[] = {0.f, 90.f, 180.f, 270.f, 37.f};
     if (!TestTrue(TEXT("Authored spacing action dispatches"), Dispatch(Input, Mode, ETriggerEvent::Started, FInputActionValue(true)))) return false;
+    FSFCounterState AxisSelection = Initial;
+    const FIntVector OriginalGaps(30, -40, 80);
+    AxisSelection.SpacingX = OriginalGaps.X;
+    AxisSelection.SpacingY = OriginalGaps.Y;
+    AxisSelection.SpacingZ = OriginalGaps.Z;
+    Smart->UpdateCounterState(AxisSelection);
+    TestTrue(TEXT("Classic spacing starts on X"), Smart->GetCounterState().SpacingAxis == ESFScaleAxis::X);
+    for (ESFScaleAxis ExpectedAxis : { ESFScaleAxis::Y, ESFScaleAxis::Z, ESFScaleAxis::X })
+    {
+        TestTrue(TEXT("Cycle Axis dispatches"), Dispatch(Input, Cycle, ETriggerEvent::Started, FInputActionValue(true)));
+        const FSFCounterState& Current = Smart->GetCounterState();
+        TestTrue(TEXT("Classic spacing cycles X, Y, Z, X"), Current.SpacingAxis == ExpectedAxis);
+        TestTrue(TEXT("Choosing a spacing axis preserves all gaps"), FIntVector(Current.SpacingX, Current.SpacingY, Current.SpacingZ) == OriginalGaps);
+    }
     for (float Yaw : Yaws)
     {
         Parent->SetActorLocationAndRotation(Origin, FRotator(0, Yaw, 0));
@@ -264,14 +349,48 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     // A genuine count edit takes the other branch and evicts the now out-of-bounds child.
     Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
     if (!TestNotNull(TEXT("Authored X count field"), Panel->GridXInput.Get())
+        || !TestNotNull(TEXT("Authored X direction toggle"), Panel->GridXDirToggle.Get())
         || !TestNotNull(TEXT("Authored close button"), Panel->CloseButton.Get())) return false;
+    USFHologramDataService::StoreRecipe(Parent, UFGRecipe::StaticClass());
+    Panel->GridXDirToggle->OnClicked.Broadcast();
+    TestEqual(TEXT("One reversed row edit starts one positioning batch"),
+        CountGridRefreshes([&] { Panel->ApplyBtn->OnClicked.Broadcast(); }), 1);
+    auto* Helper = Smart->GetHologramHelper();
+    TestTrue(TEXT("Reversed row has a pending position update"), Helper->IsProgressiveBatchActive());
+    TestTrue(TEXT("The retained child inherits the parent's recipe during regeneration"),
+        USFHologramDataService::GetStoredRecipe(Child).Get() == UFGRecipe::StaticClass());
+    Helper->TickProgressiveBatchReposition(1.f / 60.f);
+    TestTrue(TEXT("The same child reaches the opposite side of the rotated parent"),
+        Child->GetActorLocation().Equals(Origin + Parent->GetActorForwardVector() * (800.0 - 120.0), .15));
+    Panel->GridXDirToggle->OnClicked.Broadcast();
     Panel->GridXInput->SetValue(1);
-    Panel->ApplyBtn->OnClicked.Broadcast();
+    TestEqual(TEXT("One Panel count edit cleans up the empty grid once"),
+        CountGridRefreshes([&] { Panel->ApplyBtn->OnClicked.Broadcast(); }), 1);
     TestTrue(TEXT("Applied dimension reached the grid"), Smart->GetCounterState().GridCounters == FIntVector(1, 1, 1));
     TestEqual(TEXT("One-cell grid contains only its parent"), Smart->GetHologramHelper()->GetSpawnedChildren().Num(), 0);
     EditMeters(4.8f);
     Panel->CloseButton->OnClicked.Broadcast();
     TestEqual(TEXT("Closing discards the unfinished edit"), Smart->GetCounterState().SpacingX, -120);
+
+    // Vanilla Zoop reduces the Smart grid to its parent and returns before the ordinary
+    // child positioning callback. Both the stored counters and cleanup must see that override.
+    auto* Zoop = World->SpawnActor<AFGBuildableHologram>();
+    if (!TestNotNull(TEXT("Zoop parent"), Zoop)) return false;
+    Zoop->SetZoopAmount(FIntVector(1, 0, 0));
+    if (Zoop->GetZoopInstanceTransforms().IsEmpty())
+    {
+        // The distributed Editor SDK stubs SetZoopAmount. Seed the transient native
+        // transforms that the game populates before Smart's regeneration sees them.
+        const_cast<TArray<FTransform>&>(Zoop->GetZoopInstanceTransforms()).Add(FTransform::Identity);
+    }
+    Smart->ActiveHologram = Zoop;
+    FSFCounterState Attempt = Smart->GetCounterState();
+    Attempt.GridCounters = FIntVector(-3, 1, 1);
+    TestEqual(TEXT("Native Zoop early return cleans up once"),
+        CountGridRefreshes([&] { Smart->ApplyPlacementEdit(Attempt); }), 1);
+    TestTrue(TEXT("Native Zoop reduction updates both public views of the grid"),
+        Smart->GetGridCounters() == FIntVector(1, 1, 1) && Smart->GetCounterState().GridCounters == FIntVector(1, 1, 1));
+    TestTrue(TEXT("Native Zoop cleanup preserves the unrelated parent's pending evaluation"), Other->IsEvaluating());
     return true;
 }
 #endif
