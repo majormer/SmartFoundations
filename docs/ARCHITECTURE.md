@@ -58,8 +58,13 @@ UE split: `Public/` (headers other code includes) and `Private/` (implementation
    `SFRCO` carries explicit client-to-server requests, while vanilla construction messages and
    replicated state cover placement paths. Multiplayer support shipped in v32.0.0.
 - **Naming and logging.** C++ types use the `SF`/`USF`/`ASF`/`FSF` prefix; assets use
-   `Smart_`/`SF`. Logs use `LogSmartFoundations` plus runtime-filtered categories declared in
-   `Config/SmartFoundationsLogging.ini` and implemented by `FSFLogRegistry`.
+   `Smart_`/`SF`. For a UE feature category, use the native console command, for example
+   `Log LogSmartExtend Verbose`. Calls to `SF_LOG_*` use the separate
+   [Smart! registry](../Source/SmartFoundations/Private/Logging/SFLogRegistry.cpp).
+   Use `Log LogSmartFoundations Verbose` to see registry command output, then `SF.Log.List`
+   to list its categories. To persist an override, copy the relevant section and keys
+   from the [example](../Config/SmartFoundationsLogging.ini) to the active Game.ini before startup.
+   `SF.Log.ResetToConfig` restores the defaults and reapplies the cached Game.ini overrides.
 - **Access to private engine members** is granted via SML AccessTransformers (`Config/AccessTransformers.ini`), not engine edits.
 - **Localization.** `.po` → `.archive` → `.locres` via
    `scripts/compile_localization.ps1`; localization audit and export helpers live in `scripts/`.

@@ -29,7 +29,6 @@ void FSmartFoundationsModule::StartupModule()
 	
 	// Initialize centralized logging system
 	FSFLogRegistry::LoadFromConfig();
-	UE_LOG(LogSmartFoundations, Verbose, TEXT("✅ Logging registry initialized from Config/SmartFoundationsLogging.ini"));
 	
 	// Unregister any existing console commands (handles hot reload/stale state)
 	IConsoleManager::Get().UnregisterConsoleObject(TEXT("SF.Log.List"));
@@ -53,7 +52,7 @@ void FSmartFoundationsModule::StartupModule()
 	
 	IConsoleManager::Get().RegisterConsoleCommand(
 		TEXT("SF.Log.ResetToConfig"),
-		TEXT("Reset all logging categories to values from SmartFoundationsLogging.ini"),
+		TEXT("Restore built-in logging levels and apply overrides from the active Game.ini"),
 		FConsoleCommandDelegate::CreateStatic(&FSmartFoundationsModule::ConsoleCommand_ResetLogConfig),
 		ECVF_Default
 	);
@@ -183,7 +182,6 @@ void FSmartFoundationsModule::ConsoleCommand_SetLogVerbosity(const TArray<FStrin
 void FSmartFoundationsModule::ConsoleCommand_ResetLogConfig()
 {
 	FSFLogRegistry::LoadFromConfig();
-	UE_LOG(LogSmartFoundations, Verbose, TEXT("✅ Logging configuration reloaded from Config/SmartFoundationsLogging.ini"));
 	UE_LOG(LogSmartFoundations, Verbose, TEXT("Use 'SF.Log.List' to see current settings"));
 }
 	
