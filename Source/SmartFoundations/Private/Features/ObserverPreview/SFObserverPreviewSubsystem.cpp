@@ -1,5 +1,11 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
+// SP/MP DIVERGENCE MAP — Observer Preview
+// [MP-CLIENT] Publish captures the local builder's visible holograms. Tick skips standalone worlds.
+// [MP-SEAM] Net/SFObserverPreviewRPC.cpp carries snapshots from builder to server and from server to observers.
+// [MP-AUTH] Relay assembles each builder's revision; SendPendingFragments selects nearby observers.
+// [MP-CLIENT] Receive and UpdateVisual render per-builder copies; Tick and Deinitialize retire them.
+
 #include "Features/ObserverPreview/SFObserverPreviewSubsystem.h"
 
 #include "Algo/Reverse.h"
@@ -21,7 +27,6 @@
 #include "Constants/SFAssetPaths.h"
 #include "Core/Net/SFRCO.h"
 #include "Data/SFHologramDataRegistry.h"
-#include "Features/Walk/SFWalkService.h"
 #include "Holograms/Core/SFFactoryHologram.h"
 #include "Subsystem/SFSubsystem.h"
 
@@ -150,7 +155,7 @@ namespace
         return true;
     }
 
-    void CaptureMeshes(AFGHologram* Root, const USFWalkService* Walk, FSFObserverPreviewSnapshot& Snapshot)
+    void CaptureMeshes(AFGHologram* Root, const USFSubsystem& Smart, FSFObserverPreviewSnapshot& Snapshot)
     {
         TArray<AFGHologram*, TInlineAllocator<32>> Pending;
         TSet<AFGHologram*> Queued;
@@ -164,8 +169,7 @@ namespace
         };
 
         QueueHologram(Root);
-        // Walking keeps its staged supports and spans in its own preview collections.
-        if (Walk && Walk->GetSeedHologram() == Root && !Walk->VisitPreviewHolograms(QueueHologram)) return;
+        if (!Smart.VisitDetachedBuildPreviews(Root, QueueHologram)) return;
 
         Algo::Reverse(Pending);
         while (!Pending.IsEmpty())
@@ -459,7 +463,7 @@ void USFObserverPreviewSubsystem::Publish()
             || Smart->IsWalkModeActive() || Smart->GetGridCounters() != FIntVector(1, 1, 1)
             || HasAutoConnectPreview(*Root)))
     {
-        CaptureMeshes(Root, Smart->GetWalkService(), Snapshot);
+        CaptureMeshes(Root, *Smart, Snapshot);
     }
     if (Snapshot.Parts.IsEmpty())
     {

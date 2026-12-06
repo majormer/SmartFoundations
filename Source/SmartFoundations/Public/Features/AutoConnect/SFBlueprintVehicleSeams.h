@@ -13,7 +13,7 @@ class SMARTFOUNDATIONS_API FSFBlueprintVehicleSeams
 public:
     static void Update(AFGBlueprintHologram* Root);
     static void Reset(AFGHologram* Root);
-    static void ResetAll();
+    static void ResetForWorld(const UWorld* World);
     static void Capture(AFGHologram* Root, TArray<FSFBlueprintVehiclePlanEntry>& Plan);
     static bool IsBounded(const TArray<FSFBlueprintVehiclePlanEntry>& Plan);
     static bool Prepare(AFGBlueprintHologram* Root, const FSFScalingSpec& Spec, FString* Failure);

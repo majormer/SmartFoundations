@@ -167,7 +167,7 @@ bool CaptureScalingSpec(AFGHologram* Hologram, FSFScalingSpec& OutSpec)
 	const FSFBuildableSizeProfile Profile = USFBuildableSizeRegistry::GetProfile(Hologram->GetBuildClass());
 
 	OutSpec.Counters = Counters;
-	OutSpec.ItemSize = Profile.DefaultSize;
+	OutSpec.ItemSize = SFScalingFootprint::MeasureUnprofiledFactory(Hologram).Get(Profile.DefaultSize);
 	// Preview and authority use the same selected beam geometry and surface-attachment footprint.
 	SFScalingFootprint::TryGetDimensions(Hologram, OutSpec.ItemSize);
 	OutSpec.AnchorOffset = Profile.AnchorOffset;
@@ -582,6 +582,8 @@ void BeginDeferredSpecExpansion(AFGHologram* Parent, const FSFScalingSpec& Spec,
 	TSharedPtr<FSFDeferredSpecJob> Job = MakeShared<FSFDeferredSpecJob>();
 	Job->World = World;
 	Job->Spec = Spec;
+	// Resolve from the authority's parent once per job, including older clients' default pitch.
+	Job->Spec.ItemSize = SFScalingFootprint::MeasureUnprofiledFactory(Parent).Get(Spec.ItemSize);
 	Job->Recipe = Recipe;
 	Job->ConstructionID = ConstructionID;
 	Job->ParentLoc = Parent->GetActorLocation();
@@ -637,6 +639,7 @@ int32 ExpandScalingSpecIntoChildren(AFGHologram* Parent, const FSFScalingSpec& S
 	const FSFCounterState& C = Spec.Counters;
 	const FVector ParentLoc = Parent->GetActorLocation();
 	const FRotator ParentRot = Parent->GetActorRotation();
+	const FVector ItemSize = SFScalingFootprint::MeasureUnprofiledFactory(Parent).Get(Spec.ItemSize);
 
 	const int32 NX = FMath::Max(1, FMath::Abs(C.GridCounters.X));
 	const int32 NY = FMath::Max(1, FMath::Abs(C.GridCounters.Y));
@@ -683,7 +686,7 @@ int32 ExpandScalingSpecIntoChildren(AFGHologram* Parent, const FSFScalingSpec& S
 				// grid children sank half-height while the parent sat correctly.
 				FVector CellLoc = Calc.CalculateChildPosition(
 					GX, GY, GZ, ParentLoc, ParentRot,
-					Spec.ItemSize, C, LinearIndex, FVector::ZeroVector, Parent->GetBuildClass());
+					ItemSize, C, LinearIndex, FVector::ZeroVector, Parent->GetBuildClass());
 				++LinearIndex;
 
 				// [#168-MP] Blueprint copies: RECONSTRUCT the client preview's exact cell position

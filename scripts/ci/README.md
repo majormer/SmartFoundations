@@ -23,8 +23,18 @@ Workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 | `Invoke-SmartTests.ps1` | Run the automation tests headless and gate on the report. |
 | `expected-automation-tests.txt` | Reviewed test names independent of Editor discovery. Update alongside added, removed or renamed automation tests. |
 | `Test-SmartAutomationReport.ps1` | Evaluate an exported report and the Editor process exit code using the same gate as CI. |
-| `tests/Test-AutomationGate.ps1 -FullSuite` | Check the production runner with an Editor stand-in. CI keeps the four verdicts and their logs. |
+| `tests/Test-AutomationGate.ps1 -FullSuite` | Check the production runner with an Editor stand-in, including report isolation and rejection of incomplete runs. |
 | `SmartCI.psm1` | Shared helpers. |
+
+Before building, CI uses the CSS engine's bundled Python to compare the canonical
+building-size CSV with its generated C++ and verify Mod Settings wiring. The same
+commands work from the repository root with a local Python installation:
+
+```powershell
+python scripts/gen_size_registry.py --check
+python scripts/ci/check_mod_settings.py
+python scripts/ci/tests/test_generated_parity.py
+```
 
 The build and Editor runners require the `.sfci-workspace` marker. Run them locally the same way
 the workflow does:
@@ -33,6 +43,9 @@ the workflow does:
 .\scripts\ci\Invoke-SmartBuild.ps1 -ProjectRoot $env:SF_CI_ROOT
 .\scripts\ci\Invoke-SmartTests.ps1 -ProjectRoot $env:SF_CI_ROOT
 ```
+
+Each local test run prints its own report directory. To pick a destination, pass
+`-ReportDir` with a new or empty directory. Completed runs retain their reports across retries.
 
 The expected test list starts with the 142 native tests declared in `v35.1.7`. Keep it under
 review alongside changes to test declarations. For a focused run, `-Filter SmartFoundations.Input.LatchedTransform`

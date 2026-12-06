@@ -887,7 +887,7 @@ void USmartUpgradePanel::OnTraversalScanClicked()
 {
     CancelTargetSelection();
     AFGBuildable* Target = TraversalAnchor.Get();
-    if (!IsValid(Target) || USFUpgradeTraversalService::GetUpgradeFamily(Target) == ESFUpgradeFamily::None)
+    if (!IsValid(Target) || USFUpgradeTraversalService::GetNetworkAnchorFamily(Target) == ESFUpgradeFamily::None)
     {
         if (SharedStatusText) SharedStatusText->SetText(LOCTEXT("Upgrade_ReselectTarget", "Select a valid network target before scanning."));
         if (TraversalAnchorText) TraversalAnchorText->SetText(LOCTEXT("Upgrade_SelectTargetHint", "No network target. Use Select Target."));
@@ -913,11 +913,7 @@ void USmartUpgradePanel::RunTraversalScanFromAnchor(AFGBuildable* AnchorBuildabl
 	// own upgrade, so the post-upgrade refresh can re-seed the walk - #456).
 	TraversalAnchor = AnchorBuildable;
 	TraversalAnchorLocation = AnchorBuildable->GetActorLocation();
-	if (TraversalAnchorText)
-	{
-		int32 Tier = USFUpgradeTraversalService::GetBuildableTier(AnchorBuildable);
-		TraversalAnchorText->SetText(FText::Format(LOCTEXT("Upgrade_TargetName", "Target: {0} (Mk.{1})"), AnchorBuildable->mDisplayName, FText::AsNumber(Tier)));
-	}
+	UpdateNetworkTargetLabel(AnchorBuildable);
 
 	if (SharedStatusText)
 	{

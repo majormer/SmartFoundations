@@ -72,6 +72,7 @@ $cases = @(
     @{ Name = "missing-test"; Expected = 1; EditorExit = 0;  Count = $missingOne.Count; Details = $missingOne }
     @{ Name = "incomplete";   Expected = 1; EditorExit = 0;  Count = $names.Count;      Details = @() }
     @{ Name = "editor-error"; Expected = 1; EditorExit = 17; Count = $names.Count;      Details = $names }
+    @{ Name = "occupied-output"; Expected = 1; EditorExit = 0; Count = $names.Count;    Details = $names }
 )
 $receipts = foreach ($case in $cases) {
     $details = @(foreach ($name in $case.Details) {
@@ -87,17 +88,59 @@ $receipts = foreach ($case in $cases) {
 
     $caseDir = Join-Path $EvidenceDir $case.Name
     $null = New-Item -ItemType Directory -Path $caseDir
+    $reportDir = Join-Path $caseDir "report"
+    if ($case.Name -in "clean", "occupied-output") {
+        $null = New-Item -ItemType Directory -Path $reportDir
+    }
+    if ($case.Name -eq "occupied-output") {
+        # Simulate a prior report and an unrelated file in a disposable directory.
+        foreach ($file in "index.json", "keep.txt") {
+            [IO.File]::WriteAllText((Join-Path $reportDir $file), "original $file")
+        }
+    }
     $previousSummary = $env:GITHUB_STEP_SUMMARY
     try {
         $env:GITHUB_STEP_SUMMARY = Join-Path $caseDir "synthetic-step-summary.md"
-        $output = & (Join-Path $PSHOME "pwsh.exe") -NoProfile -File $Runner -ProjectRoot $project -EngineRoot $engine -Filter $filter -ReportDir (Join-Path $caseDir "report") -MinimumTests $minimumTests 2>&1
+        $output = & (Join-Path $PSHOME "pwsh.exe") -NoProfile -File $Runner -ProjectRoot $project -EngineRoot $engine -Filter $filter -ReportDir $reportDir -MinimumTests $minimumTests 2>&1
         $code = $LASTEXITCODE
     } finally {
         $env:GITHUB_STEP_SUMMARY = $previousSummary
     }
     $output | Set-Content -LiteralPath (Join-Path $caseDir "runner.log")
+    if ($case.Name -eq "occupied-output") {
+        foreach ($file in "index.json", "keep.txt") {
+            $existing = Join-Path $reportDir $file
+            if (!(Test-Path -LiteralPath $existing) -or [IO.File]::ReadAllText($existing) -cne "original $file") {
+                throw "Runner overwrote or removed $file from an occupied output directory."
+            }
+        }
+        if (Test-Path -LiteralPath (Join-Path $reportDir "editor.log")) {
+            throw "Runner started the Editor against an occupied output directory."
+        }
+    }
     [pscustomobject]@{ Case = $case.Name; Expected = $case.Expected; Actual = $code; EditorExit = $case.EditorExit; Reported = $case.Count; DetailRows = $details.Count }
 }
+$defaultRoot = (New-Item -ItemType Directory -Path (Join-Path $EvidenceDir "default runs")).FullName
+Copy-Item -LiteralPath (Join-Path $EvidenceDir "clean/report/index.json") -Destination (Join-Path $project "synthetic-report.json")
+Copy-Item -LiteralPath (Join-Path $EvidenceDir "clean/report/editor.log") -Destination (Join-Path $project "synthetic-editor.log")
+Set-Content -LiteralPath (Join-Path $project "editor-exit.txt") -Value 0
+$previousTemp = $env:TEMP
+$previousSummary = $env:GITHUB_STEP_SUMMARY
+try {
+    $env:TEMP = $defaultRoot
+    $env:GITHUB_STEP_SUMMARY = Join-Path $defaultRoot "step-summary.md"
+    foreach ($run in 1..2) {
+        $output = & (Join-Path $PSHOME "pwsh.exe") -NoProfile -File $Runner -ProjectRoot $project -EngineRoot $engine -Filter $filter -MinimumTests $minimumTests 2>&1
+        $code = $LASTEXITCODE
+        $output | Set-Content -LiteralPath (Join-Path $defaultRoot "runner-$run.log")
+        if ($code -ne 0) { throw "Default run $run exited with $code." }
+    }
+} finally {
+    $env:TEMP = $previousTemp
+    $env:GITHUB_STEP_SUMMARY = $previousSummary
+}
+$reports = @(Get-ChildItem -LiteralPath $defaultRoot -Filter "index.json" -Recurse -File)
+if ($reports.Count -ne 2) { throw "Expected two independent default reports, found $($reports.Count)." }
 $receipts | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $EvidenceDir "verdicts.json")
 $receipts | Format-Table
 Write-Host "Evidence: $EvidenceDir"

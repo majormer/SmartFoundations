@@ -23,7 +23,8 @@ Describe how you tested this change locally.
 
 ## Checklist
 
-- [ ] Follows the coding conventions in `AGENTS.md`
+- [ ] Follows the [code organization policy](https://github.com/majormer/SmartFoundations/blob/HEAD/docs/Development/CodeOrganization.md).
+- [ ] For a changed gameplay rule, name the function that decides the outcome, the callers that use it, and the regression that exercises the reported path.
 - [ ] No build outputs (`Binaries/`, `Intermediate/`, `Saved/`) included
 - [ ] Log statements use `Log` or `Display` verbosity, not `VeryVerbose`
 - [ ] Tested locally with Alpakit

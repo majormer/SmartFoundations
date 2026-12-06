@@ -174,6 +174,7 @@ public:
 	void SetLabelsVisible(bool bVisible);
 
 private:
+    friend class FSFArrowDeferredDetachTest;
 	// ===== Arrow Head Components (Cone) =====
 	TWeakObjectPtr<UStaticMeshComponent> ArrowX;
 	TWeakObjectPtr<UStaticMeshComponent> ArrowY;
@@ -301,6 +302,7 @@ private:
 	
 	/** Complete deferred attachment after assets load (Task #58) */
 	void CompleteDeferredAttachment();
+	void ClearDeferredAttachment();
 	
 	/** Apply mesh and materials to arrow head and shaft components (Task #58, Issue #213) */
 	bool ApplyMeshAndMaterials(UStaticMesh* HeadMesh, UStaticMesh* CylinderMesh, UMaterialInterface* Material);
