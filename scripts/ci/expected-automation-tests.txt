@@ -143,6 +143,7 @@ SmartFoundations.Upgrade.ConveyorRequestOwner
 SmartFoundations.Upgrade.GroupTransfer
 SmartFoundations.Upgrade.TierSelection
 SmartFoundations.Walking.BusExpansion
+SmartFoundations.Walking.DetachedPreviewOwnership
 SmartFoundations.Walking.ExistingAnchorState
 SmartFoundations.Walking.ExistingEndpointGrid
 SmartFoundations.Walking.ExistingOriginContract

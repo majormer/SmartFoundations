@@ -114,6 +114,7 @@ class SMARTFOUNDATIONS_API USFSubsystem : public UWorldSubsystem, public FTickab
     friend class FSFExtendAuthorityIsolationTest;
     friend class FSFWalkInputCleanupTest;
     friend class FSFWalkPanelRefreshTest;
+    friend class FSFWalkDetachedPreviewTest;
     friend class FSFHudDaisyChainTest;
 	GENERATED_BODY()
 
@@ -492,6 +493,9 @@ public:
 
 	/** Get Smart Walking service (#356) */
 	USFWalkService* GetWalkService() const { return WalkService; }
+
+	/** Visit preview actors owned by this build outside the native hologram child tree. */
+	bool VisitDetachedBuildPreviews(const AFGHologram* Root, TFunctionRef<bool(AFGHologram*)> Visit) const;
 
 	/** True while a Smart Walking Path is being steered. */
 	UFUNCTION(BlueprintCallable, Category = "Smart Walking")
