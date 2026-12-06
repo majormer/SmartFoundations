@@ -82,6 +82,7 @@ jobs:
       - name: Verify automation gate verdicts
         run: |
           $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts\ci"
+          & (Join-Path $scripts "tests\Test-EditorWorkspaceGuard.ps1")
           & (Join-Path $scripts "tests\Test-AutomationGate.ps1") -FullSuite -EvidenceDir (Join-Path $env:RUNNER_TEMP "gate-${{ github.run_id }}-${{ github.run_attempt }}")
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
