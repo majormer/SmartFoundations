@@ -17,10 +17,8 @@ public:
     virtual void SetPlacementMaterialState(EHologramMaterialState MaterialState) override;
     virtual AActor* Construct(TArray<AActor*>& OutChildren, FNetConstructionID ConstructionID) override;
 private:
-    void ApplyGeometryMaterialState(EHologramMaterialState MaterialState);
     UPROPERTY(Transient)
     TArray<TObjectPtr<UStaticMeshComponent>> GeometryPreviews;
-    bool bDefaultMeshesHidden = false;
     bool bGeometryReady = false;
     int32 NativeCostMultiplier = 1;
 };

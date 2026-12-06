@@ -7,6 +7,8 @@
 #include "Data/SFHologramDataRegistry.h"
 #include "SFBuildableChildHologram.generated.h"
 
+class UStaticMeshComponent;
+
 /**
  * Generic Smart! child hologram for buildings with special placement requirements.
  * Used for building types whose CheckValidPlacement() override would fail on children
@@ -61,4 +63,12 @@ public:
 	 *  and dragged every extend child to world origin each tick (see the .cpp override). */
 	virtual void SetHologramNudgeLocation() override;
 
+protected:
+	/** Mirror the native family's selected meshes onto this cell, reusing its existing copies. */
+	void SyncSelectedMeshPreviews(const AFGHologram& Source, TConstArrayView<UStaticMeshComponent*> Selected,
+		TArray<TObjectPtr<UStaticMeshComponent>>& Copies);
+	void ApplyPreviewMeshMaterialState(TConstArrayView<TObjectPtr<UStaticMeshComponent>> Copies,
+		EHologramMaterialState MaterialState) const;
+
+	friend class FSFSelectedPreviewMeshesTest;
 };

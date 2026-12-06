@@ -119,6 +119,7 @@ SmartFoundations.Scaling.LiftTierProfiles
 SmartFoundations.Scaling.NativeGridSpacing
 SmartFoundations.Scaling.NativePillarFrame
 SmartFoundations.Scaling.SelectedPoleInterval
+SmartFoundations.Scaling.SelectedPreviewMeshes
 SmartFoundations.Scaling.SignSupportEdge
 SmartFoundations.Scaling.SignSupportHeight
 SmartFoundations.Scaling.StructuralProfiles
