@@ -121,6 +121,13 @@ caption. Never hide missing screenshots or incomplete translation behind a compl
 ## Acceptance
 
 Run the focused tooling tests with `python -m unittest discover -s scripts/localization -v`.
+For a Smart! checkout, CI runs
+`python scripts/localization/verify_all.py --scope repository --compiled --report localization.json`.
+It checks the Smart! catalogs and compiled resources, wiki translations and wiki interface.
+The verifier starts from the checked-in manifests. When native text or an asset label changes,
+run the [gather](#gather-reconcile-and-compile) and verify the new or changed source identity
+in the manifest before accepting the report.
+
 Run `scripts/localization/verify_all.py --terms <official-terms.json> --compiled --report <report.json>`
 to check current mod and wiki coverage, formatting, branding and every explicitly bound
 official game label. A missing reference or mismatched source is a failure, not permission

@@ -1,5 +1,8 @@
 import json
 from pathlib import Path
+import shutil
+import subprocess
+import sys
 import tempfile
 import unittest
 import struct
@@ -13,6 +16,32 @@ POLICY = {'native': 'en', 'cultures': {'en': 'English', 'de': 'Deutsch', 'ar': '
 
 
 class LocalizationTests(unittest.TestCase):
+    def test_repository_scope_rejects_a_wrong_compiled_culture(self):
+        source = Path(__file__).resolve().parents[2]
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder) / 'SmartFoundations'
+            mod = Path('Content/Localization/SmartFoundations')
+            wiki_data = Path('Localization/wiki')
+            shutil.copytree(source / mod, root / mod)
+            shutil.copytree(source / wiki_data, root / wiki_data)
+            report = Path(folder) / 'report.json'
+            command = [sys.executable, '-B', str(Path(__file__).with_name('verify_all.py')),
+                       '--root', str(root), '--compiled', '--report', str(report)]
+            # Release checks require the sibling even when no scope was supplied.
+            release = subprocess.run(command, capture_output=True, text=True)
+            self.assertNotEqual(release.returncode, 0)
+            self.assertIn('SmartCamera', release.stderr)
+            self.assertFalse(report.exists())
+
+            shutil.copyfile(root / mod / 'fr/SmartFoundations.locres',
+                            root / mod / 'de/SmartFoundations.locres')
+            result = subprocess.run([*command, '--scope', 'repository'], capture_output=True, text=True)
+            self.assertEqual(result.returncode, 1, result.stderr)
+            findings = json.loads(report.read_text(encoding='utf-8'))
+            self.assertEqual(set(findings), {'SmartFoundations', 'wiki', 'wiki_interface'})
+            errors = {reason for _, reason in findings['SmartFoundations']['de']['issues']}
+            self.assertIn('compiled-translation-mismatch', errors)
+
     def test_gather_conflict_cannot_pass_complete_catalog(self):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
