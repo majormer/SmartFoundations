@@ -431,6 +431,10 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Negative row acquires auto-hold"), Smart->bAutoHoldActive);
     Smart->ApplyAxisScaling(ESFScaleAxis::Y, 1, TEXT("Auto-hold single cell"));
     TestEqual(TEXT("Reverse row returns to one cell"), Smart->GetCounterState().GridCounters.Y, 1);
+    TestTrue(TEXT("Holding Spacing preserves auto-hold on a single cell"), Smart->bAutoHoldActive);
+    TestTrue(TEXT("Release the held spacing action"), Dispatch(Input, Mode, ETriggerEvent::Completed, FInputActionValue(false)));
+    Smart->ApplyAxisScaling(ESFScaleAxis::Y, 1, TEXT("Auto-hold forward row"));
+    Smart->ApplyAxisScaling(ESFScaleAxis::Y, -1, TEXT("Auto-hold single cell after spacing"));
     TestFalse(TEXT("Single cell releases auto-hold ownership"), Smart->bAutoHoldActive);
     return true;
 }
