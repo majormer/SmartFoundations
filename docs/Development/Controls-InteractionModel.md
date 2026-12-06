@@ -33,7 +33,12 @@ any control, HUD-navigation, or transform-input code.
    normalizes distance increments to 0.1 m steps within 0.1–8 m before converting to centimetres.
 3. Check the [authored actions and mapping contexts](../../Content/SmartFoundations/Input)
    and [BindInputActionsToSubsystem](../../Source/SmartFoundations/Private/Input/SFInputRegistry.cpp).
-   For a new binding, save the Input Action and its player-mappable entry in the active context.
+   To add a button, duplicate a Boolean action such as `IA_Smart_CycleAxis` in the Content Browser,
+   give it its own name, and save its player-mappable entry in the active context. An Editor script
+   can use `unreal.EditorAssetLibrary.duplicate_asset` for the same operation. Give the new entry
+   its own mapping ID. Enhanced Input uses that ID to restore saved keybinds, including deliberately
+   empty slots. Edit the display text when renaming a control for players. An intentional change
+   to a published ID needs a tested migration for existing profiles.
    Include the settings Blueprint when adding a persistent preference. Run
    `python scripts/ci/check_input_assets.py` to catch missing files before opening the Editor.
    Wire the control into the [authored Panel widget](../../Content/SmartFoundations/UI/Smart_SettingsForm_Widget.uasset)
