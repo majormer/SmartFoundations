@@ -1055,10 +1055,8 @@ void USFSubsystem::Tick(float DeltaTime)
 	// EXTEND Mode Processing (Issue #219)
 	// AUTOMATIC: When holding a factory hologram and pointing at a matching building,
 	// EXTEND activates automatically (no toggle needed - matches original Smart! behavior)
-	const FIntVector& ExtendHoverGrid = GetCounterState().GridCounters;
 	const bool bLockedScalingGrid = ActiveHologram.IsValid() && ActiveHologram->IsHologramLocked()
-		&& (FMath::Abs(ExtendHoverGrid.X) > 1 || FMath::Abs(ExtendHoverGrid.Y) > 1 || FMath::Abs(ExtendHoverGrid.Z) > 1)
-		&& !IsExtendModeActive();
+		&& IsSmartScalingActive() && !IsExtendModeActive();
 	// Hover must not replace a locked scaling grid. Explicit source selection
 	// enters through the Extend panel, and active Extend still updates below.
 	if (ExtendService && ActiveHologram.IsValid() && !bLockedScalingGrid)
@@ -1671,12 +1669,9 @@ void USFSubsystem::ApplyAxisScaling(ESFScaleAxis Axis, int32 StepDelta, const TC
 	// while Smart! scaling drives the multi-placement, so snap back to the hologram's default
 	// mode the moment the grid expands. Deliberately NOT gated by the auto-hold config below:
 	// zoop + scaled grid is broken in every configuration.
+	if (CounterState.HasExpandedGrid())
 	{
-		const FIntVector& ZoopCheckGrid = CounterState.GridCounters;
-		if (FMath::Abs(ZoopCheckGrid.X) > 1 || FMath::Abs(ZoopCheckGrid.Y) > 1 || FMath::Abs(ZoopCheckGrid.Z) > 1)
-		{
-			ResetZoopBuildModeForScaling();
-		}
+		ResetZoopBuildModeForScaling();
 	}
 
 	// ========================================
@@ -1690,9 +1685,7 @@ void USFSubsystem::ApplyAxisScaling(ESFScaleAxis Axis, int32 StepDelta, const TC
 		if (Config.bAutoHoldOnGridChange && ActiveHologram.IsValid() && !IsExtendModeActive() && !bRestoredExtendActive)
 		{
 			const FIntVector& Grid = CounterState.GridCounters;
-			const bool bGridExpanded = (FMath::Abs(Grid.X) > 1 || FMath::Abs(Grid.Y) > 1 || FMath::Abs(Grid.Z) > 1);
-
-			if (bGridExpanded)
+			if (CounterState.HasExpandedGrid())
 			{
 				// A new grid change always resets the user override so auto-hold re-engages
 				bAutoHoldUserOverrode = false;

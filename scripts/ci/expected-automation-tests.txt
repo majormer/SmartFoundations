@@ -46,6 +46,7 @@ SmartFoundations.Construction.OperationRecord
 SmartFoundations.Construction.OperationRegistry
 SmartFoundations.Construction.PipeColor.RoundTrip
 SmartFoundations.Controls.CounterResetMirror
+SmartFoundations.Controls.ExpandedGrid
 SmartFoundations.Conveyor.CanonicalGeometry
 SmartFoundations.Dismantle.BlueprintReassignedMembers
 SmartFoundations.Dismantle.BlueprintSeamGroupOwnership

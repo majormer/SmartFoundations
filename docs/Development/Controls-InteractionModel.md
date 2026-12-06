@@ -25,7 +25,8 @@ any control, HUD-navigation, or transform-input code.
    [input handler](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Input.cpp).
    Identify when the command is available and which build or segment it may edit.
    For example, a shortcut for the current Scaling Steps adjustment inherits the held
-   and latched Steps routes. Giving it a meaning in Walking is a separate player behavior.
+   and latched Steps routes. The Panel's Steps fields edit its draft independently of
+   either input mode. Giving the shortcut a meaning in Walking is a separate player behavior.
    Keep availability with the owning feature so the shortcut and its HUD hint agree.
    Read native grid axes from [ISFHologramAdapter::SupportsScalingAxis](../../Source/SmartFoundations/Public/Holograms/Adapters/ISFHologramAdapter.h).
    Water Extractor Extend offers X/Y, ordinary factory Extend also offers Z layers, and Walking owns its segment and bus controls.
@@ -36,6 +37,10 @@ any control, HUD-navigation, or transform-input code.
    including edits already on screen. Apply commits through
    [ApplyPlacementEdit](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingPlacementEdit.cpp).
    Cancel discards the draft and Apply Immediately commits it when permitted.
+   If a command requires an expanded grid, use
+   [`FSFCounterState::HasExpandedGrid()`](../../Source/SmartFoundations/Public/HUD/SFHUDTypes.h)
+   on the state that command edits. A two-cell row qualifies in either direction on any
+   axis. A spacing or Steps value alone does not expand the grid.
    Add a per-build override only when players need to make a separate choice for this build.
    For example, a player can select a 1.2 m spacing increment. [RefreshScrollIncrements](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Config.cpp)
    normalizes distance increments to 0.1 m steps within 0.1–8 m before converting to centimetres.
