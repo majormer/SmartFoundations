@@ -18,6 +18,15 @@
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
 #include "Components/SceneComponent.h"
+#include "Config/SmartFoundationsModConfiguration.h"
+#include "Configuration/Properties/ConfigPropertySection.h"
+#include "Configuration/RawFileFormat/Json/JsonRawFormatConverter.h"
+#include "Dom/JsonValue.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "Reflection/BlueprintReflectionLibrary.h"
+#include "Serialization/JsonSerializer.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
 #include "Buildables/FGBuildable.h"
@@ -28,6 +37,43 @@
 
 namespace
 {
+// Read a fresh file through the same SML property deserialization and struct reflection
+// used by UConfigManager. The live Settings tree and player configuration are never edited.
+bool ReadSavedIncrements(FAutomationTestBase& Test, FSmart_ConfigStruct& Config)
+{
+    const FString Directory = FPaths::AutomationTransientDir();
+    if (!Test.TestTrue(TEXT("Automation preference directory"), IFileManager::Get().MakeDirectory(*Directory, true))) return false;
+    const FString File = FPaths::CreateTempFilename(*Directory, TEXT("SmartSpacing"), TEXT(".cfg"));
+    ON_SCOPE_EXIT { IFileManager::Get().Delete(*File); };
+    if (!Test.TestTrue(TEXT("Write isolated Mod Settings values"), FFileHelper::SaveStringToFile(
+        TEXT("{\"BuildingBehavior\":{\"SpacingIncrement\":1.2,\"StepsIncrement\":0.7}}"), *File))) return false;
+    FString DiskJson;
+    TSharedPtr<FJsonObject> Saved;
+    if (!Test.TestTrue(TEXT("Read serialized Mod Settings"), FFileHelper::LoadFileToString(DiskJson, *File)
+        && FJsonSerializer::Deserialize(TJsonReaderFactory<>::Create(DiskJson), Saved) && Saved.IsValid())) return false;
+
+    const auto* Class = LoadClass<USmartFoundationsModConfiguration>(nullptr,
+        TEXT("/SmartFoundations/SmartFoundations/Config/Smart_Config.Smart_Config_C"));
+    if (!Test.TestNotNull(TEXT("Published Mod Settings Blueprint"), Class)) return false;
+    const auto* Template = Class->GetDefaultObject<USmartFoundationsModConfiguration>()->RootSection.Get();
+    if (!Test.TestNotNull(TEXT("Authored property tree"), Template)) return false;
+    auto* Values = DuplicateObject(Template, GetTransientPackage());
+    auto* Building = Cast<UConfigPropertySection>(Values->SectionProperties.FindRef(TEXT("BuildingBehavior")));
+    if (!Test.TestTrue(TEXT("Independent instance of the Building Behavior section"), Building && Building->IsIn(Values))) return false;
+    for (const TCHAR* Name : {TEXT("SpacingIncrement"), TEXT("StepsIncrement")})
+    {
+        const UConfigProperty* Leaf = Building->SectionProperties.FindRef(Name);
+        if (!Test.TestTrue(Name, Leaf && Leaf->IsIn(Values))) return false;
+    }
+    Values->Deserialize(FJsonRawFormatConverter::ConvertToRawFormat(Values, MakeShared<FJsonValueObject>(Saved)));
+    FSmart_ConfigStruct_Sections Sections{};
+    const FReflectedObject Fields = UBlueprintReflectionLibrary::ReflectStruct({Sections.StaticStruct(), &Sections});
+    Values->FillConfigStructSelf(Fields);
+    Fields.CopyWrappedStruct(Sections);
+    Config = FSmart_ConfigStruct::FromSections(Sections);
+    return true;
+}
+
 // Enhanced Input has already evaluated modifiers and triggers when it dispatches a binding.
 struct FDispatchedAction : FInputActionInstance
 {
@@ -187,8 +233,9 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
         TestTrue(*FString::Printf(TEXT("%s: unrelated belt cooldown preserved"), *Label), Other->IsEvaluating());
     };
 
-    Smart->CachedConfig.SpacingIncrement = 1.2f;
+    if (!ReadSavedIncrements(*this, Smart->CachedConfig)) return false;
     Smart->RefreshScrollIncrements();
+    TestEqual(TEXT("Independent saved step-height increment in centimeters"), Smart->CachedScrollIncrements.StepsCm, 70);
     Smart->PlayerRelativeControlsForTest = false;
     const float Yaws[] = {0.f, 90.f, 180.f, 270.f, 37.f};
     if (!TestTrue(TEXT("Authored spacing action dispatches"), Dispatch(Input, Mode, ETriggerEvent::Started, FInputActionValue(true)))) return false;
