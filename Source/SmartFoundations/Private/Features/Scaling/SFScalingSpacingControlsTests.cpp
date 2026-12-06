@@ -3,6 +3,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Subsystem/SFSubsystem.h"
 #include "Subsystem/SFHologramHelperService.h"
+#include "Shared/SFSupportGridFrame.h"
 #include "Subsystem/SFHologramDataService.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
 #include "Features/Restore/SFRestoreTypes.h"
@@ -522,6 +523,57 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     const FSFInterfaceCapabilities BeltTasks = Smart->GetInterfaceCapabilities();
     TestTrue(TEXT("Native belt Upgrade retains priority over Scaling"),
         BeltTasks.DefaultTask == 2 && !BeltTasks.Tasks[0].bAvailable && BeltTasks.Tasks[2].bAvailable);
+
+    const auto* RecipeMode = FindMapping(TEXT("IA_Smart_RecipeMode"));
+    auto* Constructor = LoadClass<AFGBuildable>(nullptr,
+        TEXT("/Game/FactoryGame/Buildable/Factory/ConstructorMk1/Build_ConstructorMk1.Build_ConstructorMk1_C"));
+    auto* Splitter = LoadClass<AFGBuildable>(nullptr,
+        TEXT("/Game/FactoryGame/Buildable/Factory/CA_Splitter/Build_ConveyorAttachmentSplitter.Build_ConveyorAttachmentSplitter_C"));
+    auto* WallSupport = LoadClass<AFGBuildable>(nullptr,
+        TEXT("/Game/FactoryGame/Buildable/Factory/PipelineSupportWall/Build_PipelineSupportWall.Build_PipelineSupportWall_C"));
+    if (!TestNotNull(TEXT("Recipe/Auto-Connect key"), RecipeMode) || !TestNotNull(TEXT("Constructor"), Constructor)
+        || !TestNotNull(TEXT("Conveyor Splitter"), Splitter) || !TestNotNull(TEXT("Pipe wall support"), WallSupport)) return false;
+
+    Smart->ActiveHologram = Parent;
+    Smart->TryReleaseHologramLock();
+    for (auto* Type : {Constructor, Splitter})
+    {
+        BuildClass->SetObjectPropertyValue_InContainer(Parent, Type);
+        for (const float Yaw : {0.f, 37.f})
+        {
+            Parent->SetActorLocationAndRotation(Yaw == 0.f ? FVector::ZeroVector : Origin, FRotator(0.f, Yaw, 0.f));
+            for (const bool bPlayerLocked : {false, true})
+            {
+                const FString Case = FString::Printf(TEXT("%s yaw %.0f player lock %d: "), *Type->GetName(), Yaw, bPlayerLocked);
+                // The Starter Project stubs LockHologramPosition. Seed its native bit
+                // with the existing widget-free helper and observe Smart's own lock decisions.
+                Smart->GetHologramHelper()->RestoreChildLock(Parent, bPlayerLocked);
+                TestFalse(Case + TEXT("idle wheel belongs to the build gun"), Smart->ShouldSuppressBuildGunScroll(Parent));
+                SendKey(RecipeMode->Key, IE_Pressed, 1.f);
+                TestEqual(Case + TEXT("factory Recipe mode"), Smart->IsRecipeModeActive(), Type == Constructor);
+                TestEqual(Case + TEXT("splitter Auto-Connect mode"), Smart->IsAutoConnectSettingsModeActive(), Type == Splitter);
+                TestEqual(Case + TEXT("Smart acquires only a free lock"), Smart->bLockedByModifier, !bPlayerLocked);
+                TestTrue(Case + TEXT("U owns the wheel"), Smart->ShouldSuppressBuildGunScroll(Parent));
+                Tap(Mode->Key);
+                TestEqual(Case + TEXT("releasing Spacing preserves the lock owner"), Smart->bLockedByModifier, !bPlayerLocked);
+                TestTrue(Case + TEXT("U still owns the wheel after Spacing releases"), Smart->ShouldSuppressBuildGunScroll(Parent));
+                TestFalse(Case + TEXT("another hologram keeps its wheel"), Smart->ShouldSuppressBuildGunScroll(OtherParent));
+                SendKey(RecipeMode->Key, IE_Released, 0.f);
+                TestFalse(Case + TEXT("final release clears Smart ownership"), Smart->bLockedByModifier);
+                TestFalse(Case + TEXT("final release returns wheel to build gun"), Smart->ShouldSuppressBuildGunScroll(Parent));
+                if (bPlayerLocked) TestTrue(Case + TEXT("player lock survives release"), Parent->IsHologramLocked());
+            }
+        }
+    }
+    Smart->GetHologramHelper()->RestoreChildLock(Parent, false);
+    BuildClass->SetObjectPropertyValue_InContainer(Parent, WallSupport);
+    SendKey(Mode->Key, IE_Pressed, 1.f);
+    {
+        SFSupportGridFrame::FScopedNativeRotation NativeRotation(Parent);
+        TestFalse(TEXT("Explicit wall-support rotation keeps its native route"), Smart->ShouldSuppressBuildGunScroll(Parent));
+    }
+    TestTrue(TEXT("Ordinary wall-support Spacing owns its wheel"), Smart->ShouldSuppressBuildGunScroll(Parent));
+    SendKey(Mode->Key, IE_Released, 0.f);
     return true;
 }
 #endif
