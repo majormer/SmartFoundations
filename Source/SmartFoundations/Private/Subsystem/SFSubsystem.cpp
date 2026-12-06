@@ -998,14 +998,15 @@ void USFSubsystem::Tick(float DeltaTime)
 	// [#209] Player Relative: the HUD's active-axis highlight is facing-resolved, and turning the
 	// camera doesn't touch counter state - so while a transform mode is held, refresh the HUD when
 	// the resolved target changes (once per 90-degree facing change; no state or layout touched).
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
 	if (ActiveHologram.IsValid() &&
-		(bSpacingModeActive || bStepsModeActive || bStaggerModeActive || bRotationModeActive) &&
+		Adjustment != ESFLatchedTransformMode::None &&
 		IsPlayerRelativeEnabled())
 	{
 		const ESFScaleAxis Effective =
-			  bSpacingModeActive ? GetEffectiveSpacingAxis()
-			: bStepsModeActive   ? GetEffectiveStepsAxis()
-			: bStaggerModeActive ? GetEffectiveStaggerAxis()
+			  Adjustment == ESFLatchedTransformMode::Spacing ? GetEffectiveSpacingAxis()
+			: Adjustment == ESFLatchedTransformMode::Steps   ? GetEffectiveStepsAxis()
+			: Adjustment == ESFLatchedTransformMode::Stagger ? GetEffectiveStaggerAxis()
 			:                      GetEffectiveRotationAxis();
 		if (Effective != LastHudEffectiveAxis)
 		{
@@ -1916,11 +1917,11 @@ static int32 SF_GridCounterFor(const FSFCounterState& S, ESFScaleAxis Axis)
 }
 
 static void SF_ResolvePlayerRelativeModalAxisAndSign(const FSFCounterState& State,
-	USFSubsystem::ESFPlayerRelativeSlot Slot, bool bSpacingMode, bool bStaggerMode,
+	USFSubsystem::ESFPlayerRelativeSlot Slot, ESFLatchedTransformMode Adjustment,
 	ESFScaleAxis PrimAxis, int32 PrimSign, ESFScaleAxis LatAxis, int32 LatSign,
 	ESFScaleAxis& OutAxis, int32& OutSign, AFGHologram* WallHologram = nullptr)
 {
-	if (bStaggerMode)
+	if (Adjustment == ESFLatchedTransformMode::Stagger)
 	{
 		const bool bStack = USFGridStateService::IsStaggerStackFamily(State.StaggerAxis);
 		SF_ResolveStaggerTarget(bStack, Slot, PrimAxis, PrimSign, LatAxis, LatSign, OutAxis, OutSign);
@@ -1937,7 +1938,7 @@ static void SF_ResolvePlayerRelativeModalAxisAndSign(const FSFCounterState& Stat
 	{
 		OutSign *= SF_SignNonZero(SF_GridCounterFor(State, OutAxis));
 	}
-	else if (bSpacingMode)
+	else if (Adjustment == ESFLatchedTransformMode::Spacing)
 	{
 		OutSign = +1;
 	}
@@ -1950,20 +1951,21 @@ static void SF_ResolvePlayerRelativeModalAxisAndSign(const FSFCounterState& Stat
 bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerRelativeSlot DesiredSlot,
 	ESFScaleAxis& OutAxis, int32& OutSign)
 {
-	if (!(bSpacingModeActive || bStepsModeActive || bStaggerModeActive || bRotationModeActive))
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
+	if (Adjustment == ESFLatchedTransformMode::None)
 	{
 		return false;
 	}
 	ESFScaleAxis PrimAxis, LatAxis; int32 PrimSign, LatSign;
-	if (!SF_ComputePlayerRelativeAxes(this, ActiveHologram.Get(), PrimAxis, PrimSign, LatAxis, LatSign, bSpacingModeActive))
+	if (!SF_ComputePlayerRelativeAxes(this, ActiveHologram.Get(), PrimAxis, PrimSign, LatAxis, LatSign, (Adjustment == ESFLatchedTransformMode::Spacing)))
 	{
 		return false;
 	}
 
 	ESFPlayerRelativeSlot* Slot =
-		  bSpacingModeActive ? &PlayerRelativeSlots.Spacing
-		: bStepsModeActive   ? &PlayerRelativeSlots.Steps
-		: bStaggerModeActive ? &PlayerRelativeSlots.Stagger
+		  Adjustment == ESFLatchedTransformMode::Spacing ? &PlayerRelativeSlots.Spacing
+		: Adjustment == ESFLatchedTransformMode::Steps   ? &PlayerRelativeSlots.Steps
+		: Adjustment == ESFLatchedTransformMode::Stagger ? &PlayerRelativeSlots.Stagger
 		:                      &PlayerRelativeSlots.Rotation;
 	const bool bExtendActive = IsExtendModeActive();
 	if (bSelectSlot)
@@ -1971,13 +1973,13 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 		// Only spacing has a vertical target (steps ARE vertical; rotation is yaw; stagger's
 		// vertical key selects the family instead - handled by the caller). Extend spacing
         // includes vertical layers alongside its stable Chain/Rows frame.
-		if (DesiredSlot == ESFPlayerRelativeSlot::Vertical && !bSpacingModeActive)
+		if (DesiredSlot == ESFPlayerRelativeSlot::Vertical && Adjustment != ESFLatchedTransformMode::Spacing)
 		{
 			return false;
 		}
 		*Slot = DesiredSlot;
 	}
-	else if (bExtendActive && !bSpacingModeActive && *Slot == ESFPlayerRelativeSlot::Vertical)
+	else if (bExtendActive && Adjustment != ESFLatchedTransformMode::Spacing && *Slot == ESFPlayerRelativeSlot::Vertical)
 	{
 		// A spacing slot selected before entering Extend must not keep driving Z invisibly.
 		*Slot = ESFPlayerRelativeSlot::Forward;
@@ -1987,7 +1989,7 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 	{
 		OutAxis = *Slot == ESFPlayerRelativeSlot::Vertical ? ESFScaleAxis::Z
             : (*Slot == ESFPlayerRelativeSlot::Side ? ESFScaleAxis::Y : ESFScaleAxis::X);
-		if (bSpacingModeActive)
+		if (Adjustment == ESFLatchedTransformMode::Spacing)
 		{
 			OutSign = +1;
 		}
@@ -1995,18 +1997,17 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 		{
 			OutSign = SF_SignNonZero(SF_GridCounterFor(CounterState, OutAxis));
 		}
-		if (bRotationModeActive)
+		if (Adjustment == ESFLatchedTransformMode::Rotation)
 		{
 			CounterState.RotationAxis = OutAxis;
 		}
 		return true;
 	}
 
-	SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, *Slot, bSpacingModeActive,
-		bStaggerModeActive, PrimAxis, PrimSign, LatAxis, LatSign, OutAxis, OutSign,
-  bSpacingModeActive ? ActiveHologram.Get() : nullptr);
+	SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, *Slot, Adjustment, PrimAxis, PrimSign, LatAxis, LatSign, OutAxis, OutSign,
+		Adjustment == ESFLatchedTransformMode::Spacing ? ActiveHologram.Get() : nullptr);
 
-	if (bStaggerModeActive)
+	if (Adjustment == ESFLatchedTransformMode::Stagger)
 	{
 		// Input-time write: park the stored 4-state on the member being driven. The family
 		// projection rides it, and presets capture "last used" exactly as classic does.
@@ -2021,7 +2022,7 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 		// sign, so they looked identical. Writing it also re-aligns AdjustRotation's Y-negation with
 		// the live progression, restoring the classic "away = right" handedness. (Rotation is X/Y
 		// only - Vertical is rejected above for non-spacing modes, so RotationAxis stays valid.)
-		if (bRotationModeActive)
+		if (Adjustment == ESFLatchedTransformMode::Rotation)
 		{
 			CounterState.RotationAxis = OutAxis;
 		}
@@ -2031,8 +2032,9 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 
 void USFSubsystem::AdvancePlayerRelativeSlot()
 {
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
 	using ESlot = ESFPlayerRelativeSlot;
-	if (bSpacingModeActive)
+	if (Adjustment == ESFLatchedTransformMode::Spacing)
 	{
 		{
 			PlayerRelativeSlots.Spacing =
@@ -2041,15 +2043,15 @@ void USFSubsystem::AdvancePlayerRelativeSlot()
 				:                                                   ESlot::Forward;
 		}
 	}
-	else if (bStepsModeActive)
+	else if (Adjustment == ESFLatchedTransformMode::Steps)
 	{
 		PlayerRelativeSlots.Steps = (PlayerRelativeSlots.Steps == ESlot::Forward) ? ESlot::Side : ESlot::Forward;
 	}
-	else if (bStaggerModeActive)
+	else if (Adjustment == ESFLatchedTransformMode::Stagger)
 	{
 		PlayerRelativeSlots.Stagger = (PlayerRelativeSlots.Stagger == ESlot::Forward) ? ESlot::Side : ESlot::Forward;
 	}
-	else if (bRotationModeActive)
+	else if (Adjustment == ESFLatchedTransformMode::Rotation)
 	{
 		PlayerRelativeSlots.Rotation = (PlayerRelativeSlots.Rotation == ESlot::Forward) ? ESlot::Side : ESlot::Forward;
 	}
@@ -2153,6 +2155,7 @@ ESFScaleAxis USFSubsystem::GetEffectiveRotationAxis() const
 
 ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign) const
 {
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
 	if (OutDirectionSign)
 	{
 		*OutDirectionSign = 0;
@@ -2182,7 +2185,7 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 	int32 PrimarySign, LateralSign;
 	if (!SF_ComputePlayerRelativeAxes(const_cast<USFSubsystem*>(this), ActiveHologram.Get(),
 		PrimaryAxis, PrimarySign, LateralAxis, LateralSign,
-  !(bStepsModeActive || bStaggerModeActive || bRotationModeActive)))
+		Adjustment == ESFLatchedTransformMode::None || Adjustment == ESFLatchedTransformMode::Spacing))
 	{
 		return LastAxisInput;
 	}
@@ -2202,11 +2205,11 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 
 		ESFScaleAxis ExtendAxis = ESFScaleAxis::X;
 		bool bHasExtendTarget = false;
-		if (bSpacingModeActive || bStepsModeActive || bRotationModeActive)
+		if (Adjustment != ESFLatchedTransformMode::None && Adjustment != ESFLatchedTransformMode::Stagger)
 		{
 			const ESFPlayerRelativeSlot Slot =
-				  bSpacingModeActive ? PlayerRelativeSlots.Spacing
-				: bStepsModeActive   ? PlayerRelativeSlots.Steps
+				  Adjustment == ESFLatchedTransformMode::Spacing ? PlayerRelativeSlots.Spacing
+				: Adjustment == ESFLatchedTransformMode::Steps   ? PlayerRelativeSlots.Steps
 				:                      PlayerRelativeSlots.Rotation;
 			ExtendAxis = Slot == ESFPlayerRelativeSlot::Vertical ? ESFScaleAxis::Z
                 : (Slot == ESFPlayerRelativeSlot::Side ? ESFScaleAxis::Y : ESFScaleAxis::X);
@@ -2228,18 +2231,17 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 	// Transform modals own the wheel while active. The arrow communicates the selected ROLE's
 	// positive direction, not the current counter sign: Forward always points forward, Side always
 	// points right, and Vertical always points up. Wheel-down adjusts against that arrow.
-	if (bSpacingModeActive || bStepsModeActive || bStaggerModeActive || bRotationModeActive)
+	if (Adjustment != ESFLatchedTransformMode::None)
 	{
 		const ESFPlayerRelativeSlot Slot =
-			  bSpacingModeActive ? PlayerRelativeSlots.Spacing
-			: bStepsModeActive   ? PlayerRelativeSlots.Steps
-			: bStaggerModeActive ? PlayerRelativeSlots.Stagger
+			  Adjustment == ESFLatchedTransformMode::Spacing ? PlayerRelativeSlots.Spacing
+			: Adjustment == ESFLatchedTransformMode::Steps   ? PlayerRelativeSlots.Steps
+			: Adjustment == ESFLatchedTransformMode::Stagger ? PlayerRelativeSlots.Stagger
 			:                      PlayerRelativeSlots.Rotation;
 		ESFScaleAxis ModalAxis;
 		int32 ModalSign;
-		SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, Slot, bSpacingModeActive,
-			bStaggerModeActive, PrimaryAxis, PrimarySign, LateralAxis, LateralSign,
-			ModalAxis, ModalSign, bSpacingModeActive ? ActiveHologram.Get() : nullptr);
+		SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, Slot, Adjustment, PrimaryAxis, PrimarySign, LateralAxis, LateralSign,
+			ModalAxis, ModalSign, Adjustment == ESFLatchedTransformMode::Spacing ? ActiveHologram.Get() : nullptr);
 		if (OutDirectionSign)
 		{
 			*OutDirectionSign =
@@ -2248,7 +2250,7 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 				:                                           PrimarySign;
 		}
 
-		if (bStaggerModeActive)
+		if (Adjustment == ESFLatchedTransformMode::Stagger)
 		{
 			// Stagger stores family + progression, while the arrow communicates the horizontal drift.
 			switch (ModalAxis)
@@ -2522,12 +2524,13 @@ void USFSubsystem::OnScaleZChanged(const FInputActionValue& Value)
 
     // No modifiers → Default Z-axis behavior
     const int32 Direction = AxisValue > 0.0f ? +1 : -1;
+    const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
 
     // [#209] Stagger family select - BOTH control modes: Num9 = Stack (the vertical pile leans),
     // Num3 = Flat (a horizontal run drifts). Direct select (idempotent), keeps the axis pick.
     // Part of the stagger 2x2 navigation change; replaces Z grid scaling while Stagger is held.
     // NOT during Smart Walking: walk repurposes Z scaling as stack count (ApplyAxisScaling below).
-    if (bStaggerModeActive && GridStateService && !(WalkService && WalkService->IsActive()))
+    if (Adjustment == ESFLatchedTransformMode::Stagger && GridStateService && !(WalkService && WalkService->IsActive()))
     {
         SetStaggerFamilyProjection(/*bStack*/ Direction > 0);
         return;
@@ -2540,7 +2543,7 @@ void USFSubsystem::OnScaleZChanged(const FInputActionValue& Value)
     // Replaces Z grid scaling during the U-hold (practically unused there; same repurposing class
     // as stagger's Num9/3 above).
     if ((bRecipeModeActive || bAutoConnectSettingsModeActive) &&
-        !bSpacingModeActive && !bStepsModeActive && !bStaggerModeActive && !bRotationModeActive)
+        Adjustment == ESFLatchedTransformMode::None)
     {
         if (USFRestoreService* Restore = GetRestoreService())
         {
@@ -2555,9 +2558,9 @@ void USFSubsystem::OnScaleZChanged(const FInputActionValue& Value)
     // (PR off) falls through: Num9/3 keep scaling the Z grid as they always have.
     if (IsPlayerRelativeEnabled() &&
         !(WalkService && WalkService->IsActive()) &&
-        (bSpacingModeActive || bStepsModeActive || bRotationModeActive))
+        Adjustment != ESFLatchedTransformMode::None)
     {
-        if (bSpacingModeActive && GridStateService)
+        if (Adjustment == ESFLatchedTransformMode::Spacing && GridStateService)
         {
             ESFScaleAxis OvAxis; int32 OvSign;
             if (ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Vertical, OvAxis, OvSign))

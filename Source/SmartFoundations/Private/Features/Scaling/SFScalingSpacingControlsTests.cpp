@@ -49,6 +49,7 @@
 #include "Misc/OutputDeviceRedirector.h"
 #include "Misc/ScopeExit.h"
 #include "SFLogMacros.h"
+#include "Tests/SFBuildHintTestFixture.h"
 
 namespace
 {
@@ -201,13 +202,14 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
         });
     };
     const auto* Mode = FindMapping(TEXT("IA_Smart_Spacing_Mode"));
+    const auto* Stagger = FindMapping(TEXT("IA_Smart_Stagger_Mode"));
     const auto* Increase = FindMapping(TEXT("IA_Smart_IncreaseValue"));
     const auto* Decrease = FindMapping(TEXT("IA_Smart_DecreaseValue"));
     const auto* Wheel = FindMapping(TEXT("IA_Smart_MouseWheel"));
     const auto* Cycle = FindMapping(TEXT("IA_Smart_CycleAxis"));
     if (!TestNotNull(TEXT("Spacing hold mapping"), Mode) || !TestNotNull(TEXT("Increase mapping"), Increase)
         || !TestNotNull(TEXT("Decrease mapping"), Decrease) || !TestNotNull(TEXT("Wheel mapping"), Wheel)
-        || !TestNotNull(TEXT("Cycle Axis mapping"), Cycle)) return false;
+        || !TestNotNull(TEXT("Cycle Axis mapping"), Cycle) || !TestNotNull(TEXT("Stagger hold mapping"), Stagger)) return false;
     // The default local-player initialization loads saved settings. Give this transient player
     // its own settings so rebuilding the real input mappings never opens a player's saved profile.
     auto* Settings = NewObject<UEnhancedInputUserSettings>(LocalPlayer);
@@ -269,6 +271,14 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     if (!ReadSavedIncrements(*this, Smart->CachedConfig)) return false;
     Smart->RefreshScrollIncrements();
     TestEqual(TEXT("Independent saved step-height increment in centimeters"), Smart->CachedScrollIncrements.StepsCm, 70);
+    FSFCounterState PublicEdit = Initial;
+    FSFCounterState ResolvedEdit = Initial;
+    const auto PublicResult = Smart->GridStateService->DispatchValueAdjust(PublicEdit, 1, -1,
+        false, true, false, true, false, Smart->CachedScrollIncrements);
+    const auto ResolvedResult = Smart->GridStateService->DispatchScalingAdjustment(ResolvedEdit, 1, -1,
+        ESFLatchedTransformMode::Spacing, false, Smart->CachedScrollIncrements);
+    TestTrue(TEXT("Public dispatch preserves its original mixed-hold result and default axis"),
+        PublicResult == ResolvedResult && PublicEdit.Equals(ResolvedEdit) && PublicEdit.SpacingX != Initial.SpacingX);
     Smart->PlayerRelativeControlsForTest = false;
     const float Yaws[] = {0.f, 90.f, 180.f, 270.f, 37.f};
     SendKey(Mode->Key, IE_Pressed, 1.f);
@@ -314,6 +324,59 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     Tap(EKeys::F11);
     TestEqual(TEXT("Forward resolves to building Y when looking across the row"), Smart->GetCounterState().SpacingY, -120);
     CheckChild(TEXT("Changing Y leaves the X-only row in place"), 0);
+
+    // Compare the same input with and without the lower-priority Stagger key held.
+    const FSFCounterState BeforeOverlap = Smart->GetCounterState();
+    const auto BeforeRoles = Smart->PlayerRelativeSlots;
+    auto PrepareOverlap = [&]()
+    {
+        Smart->PlayerRelativeSlots = BeforeRoles;
+        Smart->UpdateCounterState(Initial);
+    };
+    PrepareOverlap();
+    Tap(Cycle->Key);
+    const auto SpacingRole = Smart->GetSpacingRole();
+    int32 ExpectedArrowSign;
+    const auto ExpectedArrow = Smart->GetEffectiveArrowAxisInput(&ExpectedArrowSign);
+    Scroll(1.f);
+    const FSFCounterState SpacingOnly = Smart->GetCounterState();
+    PrepareOverlap();
+    SendKey(Stagger->Key, IE_Pressed, 1.f);
+    TestTrue(TEXT("Spacing and Stagger are both held"), Smart->IsSpacingModeActive() && Smart->IsStaggerModeActive());
+    FSFBuildHintTestFixture BuildHints;
+    if (!BuildHints.Open(*this, Smart)) return false;
+    const auto MixedHints = BuildHints.ReadKeys();
+    TestTrue(TEXT("Vanilla hint bar advertises Spacing's cycle key"),
+        MixedHints.Contains(TEXT("Hint_CycleMode")) && !MixedHints.Contains(TEXT("Hint_StaggerFamily")));
+    Tap(Cycle->Key);
+    int32 ActualArrowSign;
+    TestTrue(TEXT("Cycle advances the same Spacing target while Stagger is held"), Smart->GetSpacingRole() == SpacingRole);
+    TestTrue(TEXT("Cycle leaves the lower-priority Stagger family alone"), Smart->GetCounterState().StaggerAxis == Initial.StaggerAxis);
+    TestTrue(TEXT("Mixed holds show the Spacing arrow and direction"),
+        Smart->GetEffectiveArrowAxisInput(&ActualArrowSign) == ExpectedArrow && ActualArrowSign == ExpectedArrowSign);
+    Scroll(1.f);
+    TestTrue(TEXT("Mixed holds produce the same grid edit as Spacing alone"), Smart->GetCounterState().Equals(SpacingOnly));
+    SendKey(Mode->Key, IE_Released, 0.f);
+    TestTrue(TEXT("Releasing Spacing hands adjustment back to Stagger"),
+        Smart->GetEffectiveScalingAdjustment() == ESFLatchedTransformMode::Stagger);
+    const auto StaggerHints = BuildHints.ReadKeys();
+    TestTrue(TEXT("Vanilla hint bar changes to Stack / Flat on Spacing release"),
+        StaggerHints.Contains(TEXT("Hint_StaggerFamily")) && !StaggerHints.Contains(TEXT("Hint_CycleMode")));
+    const auto ReleasedFamily = Smart->GetCounterState().StaggerAxis;
+    Tap(Cycle->Key);
+    TestTrue(TEXT("Cycle changes the Stagger family after Spacing releases"), Smart->GetCounterState().StaggerAxis != ReleasedFamily);
+    SendKey(Mode->Key, IE_Pressed, 1.f);
+    const auto RestoredHints = BuildHints.ReadKeys();
+    TestTrue(TEXT("Vanilla hint bar returns to Spacing without re-pressing Stagger"),
+        RestoredHints.Contains(TEXT("Hint_CycleMode")) && !RestoredHints.Contains(TEXT("Hint_StaggerFamily")));
+    PrepareOverlap();
+    Tap(Cycle->Key);
+    Scroll(1.f);
+    TestTrue(TEXT("Pressing Spacing second produces the same Spacing edit"), Smart->GetCounterState().Equals(SpacingOnly));
+    SendKey(Stagger->Key, IE_Released, 0.f);
+    Smart->PlayerRelativeSlots = BeforeRoles;
+    Smart->UpdateCounterState(BeforeOverlap);
+
     Settings->UnMapPlayerKey(Remap, Failures);
     if (!TestTrue(TEXT("User profile accepted the unbind"), Failures.IsEmpty())) return false;
     InputSubsystem->RequestRebuildControlMappings(Rebuild);

@@ -26,12 +26,17 @@ void USFSubsystem::ApplyPlacementEdit(const FSFCounterState& NewState, const AFG
 	CommitCounterState(NewState, NewState.GridCounters != Applied.GridCounters);
 }
 
+ESFLatchedTransformMode USFSubsystem::GetEffectiveScalingAdjustment() const
+{
+	return SFLatchedTransform::ResolveScalingAdjustment(bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive);
+}
+
 bool USFSubsystem::ApplyPlacementValueAdjust(int32 Steps, int32 Direction, bool bUseAxisOverride, ESFScaleAxis Axis, int32 AxisSign)
 {
 	// Resolving a modal key also selects its axis in the input state. Commit that selection with its value.
 	FSFCounterState Edit = CounterState;
-	const auto Result = GridStateService->DispatchValueAdjust(Edit, Steps, Direction,
-		bRecipeModeActive, bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive,
+	const auto Result = GridStateService->DispatchScalingAdjustment(Edit, Steps, Direction,
+		GetEffectiveScalingAdjustment(), bRecipeModeActive,
 		CachedScrollIncrements, bUseAxisOverride, Axis, AxisSign);
 	if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
 	{
