@@ -3,6 +3,7 @@
 #include "Features/Upgrade/SFUpgradeExecutionService.h"
 #include "Features/Upgrade/SFUpgradeExecutionServiceImpl.h"
 #include "Features/Upgrade/SFUpgradeTierPolicy.h"
+#include "Features/Upgrade/SFUpgradeConveyorFamily.h"
 #include "Features/Upgrade/SFUpgradeMinerFamily.h"
 #include "FGRecipeManager.h"
 #include "FGDismantleInterface.h"
@@ -535,7 +536,7 @@ void USFUpgradeExecutionService::StartUpgrade(const FSFUpgradeExecutionParams& R
 	if (PendingUpgrades.Num() == 0)
 	{
 		UE_LOG(LogSmartUpgrade, Verbose, TEXT("UpgradeExecutionService: No targets found to upgrade"));
-		WorkingResult.bCompleted = true;
+		WorkingResult.bCompleted = WorkingResult.ErrorMessage.IsEmpty();
 		LastResult = WorkingResult;
 		if (IsConveyorUpgradeFamily(Params.Family) && IsValid(Params.PlayerController))
 		{
@@ -687,25 +688,31 @@ void USFUpgradeExecutionService::GatherUpgradeTargets()
 		UE_LOG(LogSmartUpgrade, Verbose, TEXT("UpgradeExecutionService: Using %d specific buildables from traversal scan (TargetTier=%d)"),
 			CurrentParams.SpecificBuildables.Num(), CurrentParams.TargetTier);
 
+		bool bSkippedUnsupportedConveyor = false;
 		for (const TWeakObjectPtr<AFGBuildable>& WeakBuildable : CurrentParams.SpecificBuildables)
 		{
 			if (AFGBuildable* Buildable = WeakBuildable.Get())
 			{
 				// [#456] SourceTier > 0 = the user picked a specific tier row in the network scan:
 				// replace ONLY that tier. SourceTier == 0 normalizes every differing tier.
-				const int32 BuildableTier = USFUpgradeTraversalService::GetBuildableTier(Buildable);
-				if (BuildableTier <= 0)
+				const ESFUpgradeFamily Family = USFUpgradeTraversalService::GetUpgradeFamily(Buildable);
+				if (IsConveyorUpgradeFamily(CurrentParams.Family) && !IsConveyorUpgradeFamily(Family))
 				{
+					bSkippedUnsupportedConveyor |= Buildable->IsA<AFGBuildableConveyorBase>();
 					continue;
 				}
-				const bool bMatch = SFUpgradeTierPolicy::Matches(
-					BuildableTier, CurrentParams.SourceTier, CurrentParams.TargetTier,
-					SFUpgradeTierPolicy::AllowsDowngrade(USFUpgradeTraversalService::GetUpgradeFamily(Buildable)));
+				const bool bMatch = SFUpgradeTierPolicy::Matches(USFUpgradeTraversalService::GetBuildableTier(Buildable),
+					CurrentParams.SourceTier, CurrentParams.TargetTier, SFUpgradeTierPolicy::AllowsDowngrade(Family));
 				if (bMatch)
 				{
 					PendingUpgrades.Add(Buildable);
 				}
 			}
+		}
+
+		if (bSkippedUnsupportedConveyor && PendingUpgrades.IsEmpty())
+		{
+			WorkingResult.ErrorMessage = NSLOCTEXT("SmartFoundations", "Task_UpgradeUnavailable", "This buildable has no supported tier replacement.").ToString();
 		}
 
 		UE_LOG(LogSmartUpgrade, Verbose, TEXT("UpgradeExecutionService: Filtered to %d targets (source tier %d, target tier %d)"),
@@ -748,7 +755,7 @@ void USFUpgradeExecutionService::GatherUpgradeTargets()
 			if (!IsConveyorUpgradeFamily(Family)) continue;
 
 			const int32 ConveyorTier = USFUpgradeTraversalService::GetBuildableTier(Conveyor);
-			if (ConveyorTier != CurrentParams.SourceTier) continue;
+			if (ConveyorTier <= 0 || ConveyorTier != CurrentParams.SourceTier) continue;
 
 			if (CurrentParams.Radius > 0.0f && !ConveyorIntersectsRadius(Conveyor))
 			{
@@ -1073,7 +1080,7 @@ TSubclassOf<UFGRecipe> USFUpgradeExecutionService::GetTargetRecipeForBuildable(A
 	const ESFUpgradeFamily BuildableFamily = USFUpgradeTraversalService::GetUpgradeFamily(Buildable);
 	if (BuildableFamily == ESFUpgradeFamily::None)
 	{
-		return FallbackRecipe;
+		return Buildable->IsA<AFGBuildableConveyorBase>() ? nullptr : FallbackRecipe;
 	}
 
 	TSubclassOf<UFGRecipe> Recipe = GetUpgradeRecipe(BuildableFamily, CurrentParams.TargetTier);
@@ -2123,36 +2130,12 @@ TSubclassOf<AFGBuildable> USFUpgradeExecutionService::GetBuildableClass(ESFUpgra
 		case ESFUpgradeFamily::Miner:
 			return SFUpgradeMinerFamily::GetBuildableClass(Tier);
 		case ESFUpgradeFamily::Belt:
-		{
-			UClass* BeltClass = Subsystem->GetBeltClassForTier(Tier);
-			return BeltClass ? TSubclassOf<AFGBuildable>(BeltClass) : nullptr;
-		}
+		case ESFUpgradeFamily::Lift:
+			return SFUpgradeConveyorFamily::GetBuildableClass(Family, Tier);
 		case ESFUpgradeFamily::Pipe:
 		{
 			UClass* PipeClass = Subsystem->GetPipeClassForTier(Tier, true);  // true = with indicator
 			return PipeClass ? TSubclassOf<AFGBuildable>(PipeClass) : nullptr;
-		}
-		case ESFUpgradeFamily::Lift:
-		{
-			// Conveyor lifts: Build_ConveyorLiftMk1_C through Build_ConveyorLiftMk6_C
-			static const TCHAR* LiftClassNames[] = {
-				TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk1/Build_ConveyorLiftMk1.Build_ConveyorLiftMk1_C"),
-				TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk2/Build_ConveyorLiftMk2.Build_ConveyorLiftMk2_C"),
-				TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk3/Build_ConveyorLiftMk3.Build_ConveyorLiftMk3_C"),
-				TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk4/Build_ConveyorLiftMk4.Build_ConveyorLiftMk4_C"),
-				TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk5/Build_ConveyorLiftMk5.Build_ConveyorLiftMk5_C"),
-				TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorLiftMk6/Build_ConveyorLiftMk6.Build_ConveyorLiftMk6_C"),
-			};
-			if (Tier >= 1 && Tier <= 6)
-			{
-				UClass* LiftClass = LoadClass<AFGBuildable>(nullptr, LiftClassNames[Tier - 1]);
-				if (LiftClass)
-				{
-					return TSubclassOf<AFGBuildable>(LiftClass);
-				}
-				UE_LOG(LogSmartUpgrade, Verbose, TEXT("UpgradeExecutionService: Failed to load lift class for tier %d"), Tier);
-			}
-			return nullptr;
 		}
 		case ESFUpgradeFamily::PowerPole:
 		{

@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Features/Upgrade/SFUpgradeTraversalService.h"
+#include "Features/Upgrade/SFUpgradeConveyorFamily.h"
 #include "Features/Upgrade/SFUpgradeMinerFamily.h"
 #include "SmartFoundations.h"
 #include "SFLogMacros.h"
@@ -58,7 +59,7 @@ FSFTraversalResult USFUpgradeTraversalService::TraverseNetwork(
 	}
 
 	Result.AnchorBuildable = AnchorBuildable;
-	Result.Family = GetUpgradeFamily(AnchorBuildable);
+	Result.Family = GetNetworkAnchorFamily(AnchorBuildable);
 
 	if (Result.Family == ESFUpgradeFamily::None)
 	{
@@ -84,7 +85,9 @@ FSFTraversalResult USFUpgradeTraversalService::TraverseNetwork(
 	case ESFUpgradeFamily::Lift:
 		if (AFGBuildableConveyorBase* Conveyor = Cast<AFGBuildableConveyorBase>(AnchorBuildable))
 		{
-			TraverseConveyorNetwork(Conveyor, Config, VisitedSet, FoundBuildables);
+			int32 VisitedConveyors = 0;
+			TraverseConveyorNetwork(Conveyor, Config, VisitedSet, FoundBuildables, VisitedConveyors);
+			Result.bHitMaxLimit = VisitedConveyors >= Config.MaxTraversalCount;
 		}
 		break;
 
@@ -153,6 +156,14 @@ FSFTraversalResult USFUpgradeTraversalService::TraverseNetwork(
 
 	default:
 		Result.ErrorMessage = FText::Format(NSLOCTEXT("SmartFoundations", "Upgrade_UnsupportedFamily", "Unsupported family type: {0}"), FText::AsNumber((int32)Result.Family)).ToString();
+		return Result;
+	}
+
+	// A modded conveyor can carry the walk across its connections without entering a tier bucket.
+	if (!Result.bHitMaxLimit && FoundBuildables.IsEmpty() && (Result.Family == ESFUpgradeFamily::Belt || Result.Family == ESFUpgradeFamily::Lift)
+		&& GetBuildableTier(AnchorBuildable) == 0)
+	{
+		Result.ErrorMessage = NSLOCTEXT("SmartFoundations", "Task_UpgradeUnavailable", "This buildable has no supported tier replacement.").ToString();
 		return Result;
 	}
 
@@ -239,6 +250,12 @@ FSFTraversalResult USFUpgradeTraversalService::TraverseNetwork(
 	return Result;
 }
 
+ESFUpgradeFamily USFUpgradeTraversalService::GetNetworkAnchorFamily(AFGBuildable* Buildable)
+{
+	const auto Conveyor = SFUpgradeConveyorFamily::Recognize(Buildable ? Buildable->GetClass() : nullptr);
+	return Conveyor.NetworkFamily != ESFUpgradeFamily::None ? Conveyor.NetworkFamily : GetUpgradeFamily(Buildable);
+}
+
 ESFUpgradeFamily USFUpgradeTraversalService::GetUpgradeFamily(AFGBuildable* Buildable)
 {
 	if (!Buildable)
@@ -246,20 +263,10 @@ ESFUpgradeFamily USFUpgradeTraversalService::GetUpgradeFamily(AFGBuildable* Buil
 		return ESFUpgradeFamily::None;
 	}
 
-	FString ClassName = Buildable->GetClass()->GetName();
+	const auto Conveyor = SFUpgradeConveyorFamily::Recognize(Buildable->GetClass());
+	if (Conveyor.NetworkFamily != ESFUpgradeFamily::None) return Conveyor.ReplacementFamily();
 	if (SFUpgradeMinerFamily::IsMinerClass(Buildable->GetClass())) return ESFUpgradeFamily::Miner;
-
-	// Conveyor belts
-	if (ClassName.Contains(TEXT("ConveyorBeltMk")))
-	{
-		return ESFUpgradeFamily::Belt;
-	}
-
-	// Conveyor lifts
-	if (ClassName.Contains(TEXT("ConveyorLiftMk")))
-	{
-		return ESFUpgradeFamily::Lift;
-	}
+	FString ClassName = Buildable->GetClass()->GetName();
 
 	// Pipeline pumps - EXCLUDED from upgrade consideration
 	// Pumps are sized for head lift requirements; upgrading them has no benefit
@@ -321,6 +328,9 @@ int32 USFUpgradeTraversalService::GetBuildableTier(AFGBuildable* Buildable)
 		return 0;
 	}
 
+	const auto Conveyor = SFUpgradeConveyorFamily::Recognize(Buildable->GetClass());
+	if (Conveyor.NetworkFamily != ESFUpgradeFamily::None) return Conveyor.Tier;
+
 	FString ClassName = Buildable->GetClass()->GetName();
 
 	// Pipeline tier detection (Issue #295/#296): pipe class names do NOT contain "Mk1".
@@ -355,7 +365,7 @@ int32 USFUpgradeTraversalService::GetBuildableTier(AFGBuildable* Buildable)
 		return 1;
 	}
 
-	// Extract tier number from class name (e.g., "Build_ConveyorBeltMk5_C" -> 5)
+	// Remaining non-conveyor families can carry a mark in their class name, e.g. PowerPoleMk2.
 	for (int32 Tier = 6; Tier >= 1; Tier--)
 	{
 		FString TierStr = FString::Printf(TEXT("Mk%d"), Tier);
@@ -372,21 +382,23 @@ void USFUpgradeTraversalService::TraverseConveyorNetwork(
 	AFGBuildableConveyorBase* StartConveyor,
 	const FSFTraversalConfig& Config,
 	TSet<AFGBuildable*>& VisitedSet,
-	TArray<AFGBuildable*>& OutBuildables)
+	TArray<AFGBuildable*>& OutBuildables,
+	int32& VisitedConveyors)
 {
 	if (!StartConveyor || VisitedSet.Contains(StartConveyor))
 	{
 		return;
 	}
 
-	// Check max limit
-	if (OutBuildables.Num() >= Config.MaxTraversalCount)
+	// Traversal-only conveyors consume the same visit budget as replaceable conveyors.
+	if (VisitedConveyors >= Config.MaxTraversalCount)
 	{
 		return;
 	}
 
 	// Mark as visited
 	VisitedSet.Add(StartConveyor);
+	++VisitedConveyors;
 
 	// Only add if it's a belt or lift (not splitters, etc.)
 	ESFUpgradeFamily Family = GetUpgradeFamily(StartConveyor);
@@ -425,7 +437,7 @@ void USFUpgradeTraversalService::TraverseConveyorNetwork(
 		// Check if it's a conveyor we can traverse
 		if (AFGBuildableConveyorBase* PartnerConveyor = Cast<AFGBuildableConveyorBase>(PartnerBuildable))
 		{
-			TraverseConveyorNetwork(PartnerConveyor, Config, VisitedSet, OutBuildables);
+			TraverseConveyorNetwork(PartnerConveyor, Config, VisitedSet, OutBuildables, VisitedConveyors);
 		}
 		// Check if we should cross through this buildable
 		else if (ShouldCrossBuildable(PartnerBuildable, Config))
@@ -451,7 +463,7 @@ void USFUpgradeTraversalService::TraverseConveyorNetwork(
 				AActor* NextOwner = NextPartnerConn->GetOwner();
 				if (AFGBuildableConveyorBase* NextConveyor = Cast<AFGBuildableConveyorBase>(NextOwner))
 				{
-					TraverseConveyorNetwork(NextConveyor, Config, VisitedSet, OutBuildables);
+					TraverseConveyorNetwork(NextConveyor, Config, VisitedSet, OutBuildables, VisitedConveyors);
 				}
 			}
 		}

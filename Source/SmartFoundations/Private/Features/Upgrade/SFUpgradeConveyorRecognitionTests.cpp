@@ -10,6 +10,7 @@
 #include "Engine/World.h"
 #include "Components/SceneComponent.h"
 #include "FGFactoryConnectionComponent.h"
+#include "FGRecipe.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
@@ -129,6 +130,9 @@ bool FSFUpgradeConveyorRecognitionTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Unknown-only request has no authorized replacements"), Execute->PendingUpgrades.IsEmpty());
     TestFalse(TEXT("Unknown-only request gives a reason"), Execute->WorkingResult.ErrorMessage.IsEmpty());
 
+    TestNull(TEXT("A caller-supplied fallback recipe cannot authorize an unknown conveyor"),
+        Execute->GetTargetRecipeForBuildable(Unknown, UFGRecipe::StaticClass()).Get());
+
     FSFTraversalResult Disconnected = Traversal->TraverseNetwork(Unknown, {}, nullptr);
     TestEqual(TEXT("Isolated unknown is never replaceable"), Disconnected.TotalCount, 0);
     TestFalse(TEXT("Isolated unsupported anchor explains the refusal"), Disconnected.ErrorMessage.IsEmpty());
@@ -157,6 +161,35 @@ bool FSFUpgradeConveyorRecognitionTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Only the vanilla Mk.2 counts"), Network.CountByTier.FindRef(2), 1);
         TestEqual(TEXT("Vanilla Mk.3 counts across the bridge"), Network.CountByTier.FindRef(3), 1);
     }
+    // The same connected layout must remain recognizable off-grid at every cardinal heading.
+    for (const int32 Yaw : {0, 90, 180, 270, 37})
+    {
+        const FRotator Facing(0, Yaw, 0);
+        int32 Position = 0;
+        for (AFGBuildable* Actor : {Belt, Unknown, Lift})
+        {
+            USceneComponent* Root = Actor->GetRootComponent();
+            if (!Root)
+            {
+                Root = NewObject<USceneComponent>(Actor);
+                Actor->SetRootComponent(Root);
+                Root->RegisterComponent();
+            }
+            Root->SetMobility(EComponentMobility::Movable);
+            const FVector Location = Center + Facing.RotateVector(FVector(215 * Position++, 0, 0));
+            Root->SetWorldLocationAndRotation(Location, Facing);
+            TestTrue(TEXT("Fixture really has the requested off-grid pose"), Actor->GetActorLocation().Equals(Location)
+                && Actor->GetActorRotation().Equals(Facing));
+        }
+        const auto Rotated = Traversal->TraverseNetwork(Belt, {}, nullptr);
+        TestTrue(FString::Printf(TEXT("Supported belt/lift reachable across the rotated modded belt at %d degrees"), Yaw),
+            Rotated.IsValid() && Rotated.TotalCount == 2 && Rotated.CountByTier.FindRef(2) == 1 && Rotated.CountByTier.FindRef(3) == 1);
+    }
+    FSFTraversalConfig Limited;
+    Limited.MaxTraversalCount = 1;
+    const FSFTraversalResult Bounded = Traversal->TraverseNetwork(Unknown, Limited, nullptr);
+    TestTrue(TEXT("A traversal-only conveyor consumes the bounded walk budget"), Bounded.bHitMaxLimit);
+    TestEqual(TEXT("Bounded walk never adds the unknown anchor as a replacement"), Bounded.TotalCount, 0);
     return true;
 }
 #endif

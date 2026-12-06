@@ -129,6 +129,9 @@ public:
 		const FSFTraversalConfig& Config,
 		class AFGPlayerController* PlayerController);
 
+	/** A network anchor may connect upgradeable neighbours even when the anchor itself has no replacement. */
+	static ESFUpgradeFamily GetNetworkAnchorFamily(AFGBuildable* Buildable);
+
 	/**
 	 * Get the upgrade family for a buildable
 	 * @param Buildable The buildable to classify
@@ -151,7 +154,8 @@ private:
 		AFGBuildableConveyorBase* StartConveyor,
 		const FSFTraversalConfig& Config,
 		TSet<AFGBuildable*>& VisitedSet,
-		TArray<AFGBuildable*>& OutBuildables);
+		TArray<AFGBuildable*>& OutBuildables,
+		int32& VisitedConveyors);
 
 	/** Traverse pipeline network */
 	void TraversePipelineNetwork(

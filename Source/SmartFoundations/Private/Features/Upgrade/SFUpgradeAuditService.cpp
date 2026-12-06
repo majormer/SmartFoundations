@@ -2,6 +2,7 @@
 
 #include "Features/Upgrade/SFUpgradeAuditService.h"
 #include "Features/Upgrade/SFUpgradeTraversalService.h"
+#include "Features/Upgrade/SFUpgradeConveyorFamily.h"
 #include "Features/Upgrade/SFUpgradeMinerFamily.h"
 #include "SmartFoundations.h"
 #include "SFLogMacros.h"
@@ -205,20 +206,10 @@ ESFUpgradeFamily USFUpgradeAuditService::GetUpgradeFamily(AFGBuildable* Buildabl
 		return ESFUpgradeFamily::None;
 	}
 
-	FString ClassName = Buildable->GetClass()->GetName();
+	const auto Conveyor = SFUpgradeConveyorFamily::Recognize(Buildable->GetClass());
+	if (Conveyor.NetworkFamily != ESFUpgradeFamily::None) return Conveyor.ReplacementFamily();
 	if (SFUpgradeMinerFamily::IsMinerClass(Buildable->GetClass())) return ESFUpgradeFamily::Miner;
-
-	// Conveyor belts
-	if (Cast<AFGBuildableConveyorBelt>(Buildable))
-	{
-		return ESFUpgradeFamily::Belt;
-	}
-
-	// Conveyor lifts
-	if (Cast<AFGBuildableConveyorLift>(Buildable))
-	{
-		return ESFUpgradeFamily::Lift;
-	}
+	FString ClassName = Buildable->GetClass()->GetName();
 
 	// Pipelines (but not pumps or junctions)
 	if (AFGBuildablePipeline* Pipeline = Cast<AFGBuildablePipeline>(Buildable))
@@ -288,6 +279,9 @@ int32 USFUpgradeAuditService::GetBuildableTier(AFGBuildable* Buildable)
 		return 0;
 	}
 
+	const auto Conveyor = SFUpgradeConveyorFamily::Recognize(Buildable->GetClass());
+	if (Conveyor.NetworkFamily != ESFUpgradeFamily::None) return Conveyor.Tier;
+
 	FString ClassName = Buildable->GetClass()->GetName();
 
 	// Pipeline tier detection (Issue #295/#296): pipe class names do NOT use "Mk1"/"Mk2" tokens.
@@ -304,7 +298,7 @@ int32 USFUpgradeAuditService::GetBuildableTier(AFGBuildable* Buildable)
 	}
 
 	// Extract tier from class name patterns like "Mk1", "Mk2", etc.
-	// Common patterns: ConveyorBeltMk1, ConveyorBeltMk2, PipelineMk1, PowerPoleMk1, etc.
+	// Remaining non-conveyor families can carry a mark in their class name, e.g. PowerPoleMk1.
 	
 	for (int32 Tier = 6; Tier >= 1; --Tier)
 	{
