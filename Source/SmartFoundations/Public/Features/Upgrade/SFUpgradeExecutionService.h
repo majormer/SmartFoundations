@@ -242,6 +242,7 @@ public:
 		TMap<TSubclassOf<class UFGItemDescriptor>, int32>& OutRefund) const;
 
 private:
+	friend class FSFUpgradeConveyorRecognitionTest;
 	struct FSFUpgradeSettlementLedger;
 	TSharedPtr<FSFConveyorUpgradeOwner> ConveyorOwner;
 	FGuid ExpectedClientRequestId;

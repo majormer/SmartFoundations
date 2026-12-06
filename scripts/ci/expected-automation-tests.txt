@@ -133,6 +133,7 @@ SmartFoundations.Shared.DistributorTopology
 SmartFoundations.Spacing.BlueprintDefaults
 SmartFoundations.Upgrade.ConveyorDeclaredSelection
 SmartFoundations.Upgrade.ConveyorGeometry.Policy
+SmartFoundations.Upgrade.ConveyorRecognition
 SmartFoundations.Upgrade.ConveyorRequestOwner
 SmartFoundations.Upgrade.GroupTransfer
 SmartFoundations.Upgrade.TierSelection
