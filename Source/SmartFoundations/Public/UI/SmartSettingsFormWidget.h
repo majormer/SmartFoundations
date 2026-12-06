@@ -43,6 +43,8 @@ class SMARTFOUNDATIONS_API USmartSettingsFormWidget : public UFGInteractWidget
 {
     GENERATED_BODY()
     friend class FSFTabbedRestoreDraftsTest;
+    friend class FSFPresetOverwriteWorkflowTest;
+    friend class FSFPresetImportWorkflowTest;
     friend class FSFInterfaceOwnershipTest;
     friend class FSFPanelToggleCloseTest;
     friend class FSFExtendPanelWorkflowTest;
@@ -655,6 +657,11 @@ private:
 
     UFUNCTION()
     void OnImportFromExtendClicked();
+
+    void ImportPresetCode(const FString& ClipboardText);
+    void SaveGridPresetFromPanel(const FString& Name, bool bUpdateExistingOnly);
+    void RequestPresetSave(const FSFRestorePreset& Preset, bool bUpdateExistingOnly = false);
+    void FinishPresetSave(const FSFRestorePreset& Preset, bool bSaved);
 
     UFUNCTION()
     void OnPresetSelectionChanged(FString SelectedItem, ESelectInfo::Type SelectionType);

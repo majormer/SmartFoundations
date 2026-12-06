@@ -89,9 +89,17 @@ public:
 
 	// ==================== Persistence (JSON) ====================
 
-	/** Save a preset to disk as JSON. Overwrites if a preset with the same name exists. */
+	/** Create a new named preset. An occupied filename is always refused. */
 	UFUNCTION(BlueprintCallable, Category = "Smart|Restore")
 	bool SavePreset(const FSFRestorePreset& Preset);
+
+	/** Identify the existing preset before asking the player to replace it. */
+	UFUNCTION(BlueprintCallable, Category = "Smart|Restore")
+	bool GetPresetOverwriteToken(const FSFRestorePreset& Preset, FString& OutToken) const;
+
+	/** Replace only the same, unchanged preset for which the player confirmed overwrite. */
+	UFUNCTION(BlueprintCallable, Category = "Smart|Restore")
+	bool ReplaceConfirmedPreset(const FSFRestorePreset& Preset, const FString& ExpectedToken);
 
 	/** Delete a preset by name. Returns true if the file was removed. */
 	UFUNCTION(BlueprintCallable, Category = "Smart|Restore")
@@ -186,6 +194,10 @@ public:
 
 private:
 	friend class FSFExtendPowerPersistenceTest;
+#if WITH_DEV_AUTOMATION_TESTS
+	friend struct FSFPresetFileFixture;
+	FString PresetsDirOverride;
+#endif
 	TWeakObjectPtr<USFSubsystem> Subsystem;
 	bool bRestoreSessionActive = false;
 	FString ActiveRestorePresetName;
@@ -219,6 +231,9 @@ private:
 
 	/** Get the full file path for a preset by name */
 	FString GetPresetFilePath(const FString& Name) const;
+
+	bool ReadOverwriteTarget(const FSFRestorePreset& Preset, FSFRestorePreset& OutExisting, FString& OutToken) const;
+	bool WritePreset(const FSFRestorePreset& Preset, const FString* ExpectedToken);
 
 	void ReplayExtendTopologyWhenHologramReady(TSharedRef<const FSFRestorePreset> Preset, uint64 ExpectedSerial,
         TWeakObjectPtr<UWorld> ExpectedWorld, TWeakObjectPtr<AFGHologram> LastAttemptedRoot,
