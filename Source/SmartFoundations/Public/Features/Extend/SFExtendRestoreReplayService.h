@@ -47,9 +47,6 @@ FRestoredScaledClonePlacement CalculateRestoredScaledClonePlacement(
     int32 GridY,
     int32 GridZ = 0);
 
-/** Radius of the restored base row in centimeters. Zero means the replay has no measurable circular arc. */
-float GetRestoredBaseRowRadius(const AFGHologram* ParentHologram, const FSFCounterState& State);
-
 /**
  * Service implementing Smart Restore's Extend clone-topology replay. Holds a back-pointer
  * to the owning USFExtendService and operates on its shared replay/wiring state.

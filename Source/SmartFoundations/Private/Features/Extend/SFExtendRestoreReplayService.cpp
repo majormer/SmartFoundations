@@ -17,6 +17,7 @@
 #include "Features/Extend/SFExtendService.h"
 #include "Features/Extend/SFExtendControlFrame.h"
 #include "Features/Extend/SFRestoreGrid.h"
+#include "Features/Extend/SFRestoreRowRadius.h"
 #include "Features/Extend/SFExtendDetectionService.h"
 #include "Features/Extend/SFExtendTopologyService.h"
 #include "Features/Extend/SFExtendHologramService.h"

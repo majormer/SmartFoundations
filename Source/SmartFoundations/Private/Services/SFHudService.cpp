@@ -9,7 +9,7 @@
 // NOTE: SFDeferredCostService removed - child holograms automatically aggregate costs via GetCost()
 #include "Subsystem/SFSubsystem.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
-#include "Features/Extend/SFExtendRestoreReplayService.h"
+#include "Features/Extend/SFRestoreRowRadius.h"
 #include "Features/Extend/SFExtendService.h"
 #include "Features/Restore/SFRestoreService.h"
 #include "Features/Walk/SFWalkService.h"
