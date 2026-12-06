@@ -117,10 +117,14 @@ class SMARTFOUNDATIONS_API USFSubsystem : public UWorldSubsystem, public FTickab
     friend class FSFWalkDetachedPreviewTest;
     friend class FSFHudDaisyChainTest;
     friend class FSFScalingSpacingControlsTest;
+    friend class FSFPipeControlUnlocksTest;
 	GENERATED_BODY()
 #if WITH_DEV_AUTOMATION_TESTS
     // An isolated Editor world has no SML settings store. Exercise both live input policies.
     TOptional<bool> PlayerRelativeControlsForTest;
+    // The Editor SDK has no recipe manager. Exercise both sides of the player unlock queries.
+    TOptional<int32> HighestPipeTierForTest;
+    TOptional<bool> CleanPipesUnlockedForTest;
 #endif
 
 public:

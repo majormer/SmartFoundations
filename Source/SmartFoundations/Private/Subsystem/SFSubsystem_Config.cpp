@@ -1014,6 +1014,9 @@ TSubclassOf<UFGRecipe> USFSubsystem::GetPipeRecipeForTier(int32 Tier, bool bWith
 
 int32 USFSubsystem::GetHighestUnlockedPipeTier(AFGPlayerController* PlayerController)
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (HighestPipeTierForTest.IsSet()) return HighestPipeTierForTest.GetValue();
+#endif
 	if (!PlayerController)
 	{
 		UE_LOG(LogSmartFoundations, Verbose, TEXT("GetHighestUnlockedPipeTier: No player controller, defaulting to Mk1"));
@@ -1067,6 +1070,9 @@ int32 USFSubsystem::GetHighestUnlockedPipeTier(AFGPlayerController* PlayerContro
 
 bool USFSubsystem::AreCleanPipesUnlocked(AFGPlayerController* PlayerController)
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (CleanPipesUnlockedForTest.IsSet()) return CleanPipesUnlockedForTest.GetValue();
+#endif
 	if (!PlayerController)
 	{
 		return false;
