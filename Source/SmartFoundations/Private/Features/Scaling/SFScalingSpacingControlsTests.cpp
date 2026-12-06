@@ -186,8 +186,10 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     const auto* Increase = FindAction(TEXT("IA_Smart_IncreaseValue"));
     const auto* Decrease = FindAction(TEXT("IA_Smart_DecreaseValue"));
     const auto* Wheel = FindAction(TEXT("IA_Smart_MouseWheel"));
+    const auto* Cycle = FindAction(TEXT("IA_Smart_CycleAxis"));
     if (!TestNotNull(TEXT("Spacing hold mapping"), Mode) || !TestNotNull(TEXT("Increase mapping"), Increase)
-        || !TestNotNull(TEXT("Decrease mapping"), Decrease) || !TestNotNull(TEXT("Wheel mapping"), Wheel)) return false;
+        || !TestNotNull(TEXT("Decrease mapping"), Decrease) || !TestNotNull(TEXT("Wheel mapping"), Wheel)
+        || !TestNotNull(TEXT("Cycle Axis mapping"), Cycle)) return false;
     // The same profile API used to rebuild player bindings. This profile exists only in this test.
     auto* Settings = NewObject<UEnhancedInputUserSettings>();
     FPlayerMappableKeyProfileCreationArgs NewProfile;
@@ -239,6 +241,20 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     Smart->PlayerRelativeControlsForTest = false;
     const float Yaws[] = {0.f, 90.f, 180.f, 270.f, 37.f};
     if (!TestTrue(TEXT("Authored spacing action dispatches"), Dispatch(Input, Mode, ETriggerEvent::Started, FInputActionValue(true)))) return false;
+    FSFCounterState AxisSelection = Initial;
+    const FIntVector OriginalGaps(30, -40, 80);
+    AxisSelection.SpacingX = OriginalGaps.X;
+    AxisSelection.SpacingY = OriginalGaps.Y;
+    AxisSelection.SpacingZ = OriginalGaps.Z;
+    Smart->UpdateCounterState(AxisSelection);
+    TestTrue(TEXT("Classic spacing starts on X"), Smart->GetCounterState().SpacingAxis == ESFScaleAxis::X);
+    for (ESFScaleAxis ExpectedAxis : { ESFScaleAxis::Y, ESFScaleAxis::Z, ESFScaleAxis::X })
+    {
+        TestTrue(TEXT("Cycle Axis dispatches"), Dispatch(Input, Cycle, ETriggerEvent::Started, FInputActionValue(true)));
+        const FSFCounterState& Current = Smart->GetCounterState();
+        TestTrue(TEXT("Classic spacing cycles X, Y, Z, X"), Current.SpacingAxis == ExpectedAxis);
+        TestTrue(TEXT("Choosing a spacing axis preserves all gaps"), FIntVector(Current.SpacingX, Current.SpacingY, Current.SpacingZ) == OriginalGaps);
+    }
     for (float Yaw : Yaws)
     {
         Parent->SetActorLocationAndRotation(Origin, FRotator(0, Yaw, 0));
