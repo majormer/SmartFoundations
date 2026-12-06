@@ -79,6 +79,7 @@ SmartFoundations.Extend.TopologyReply.BoundedValues
 SmartFoundations.Extend.TopologyReply.ExactOwnerIdentity
 SmartFoundations.Extend.TopologyReply.NativeNetworkMaps
 SmartFoundations.Extend.TopologyReply.UnreplicatedConveyors
+SmartFoundations.Extend.WaterExtractorControlAxes
 SmartFoundations.Extend.WaterExtractorDestinations
 SmartFoundations.Extend.WaterRootSerialization
 SmartFoundations.HUD.LocalizedBeltTierRows

@@ -613,8 +613,8 @@ void FSFArrowModule_StaticMesh::UpdateArrows(UWorld* World, const FTransform& Ba
 		if (Label.IsValid()) Label.Get()->SetVisibility(bShow);
 	};
 
-	const auto Adapter = SubsystemRef.IsValid() && !SubsystemRef->IsExtendModeActive()
-		&& !SubsystemRef->IsWalkModeActive() ? SubsystemRef->GetCurrentAdapter() : nullptr;
+	const auto Adapter = SubsystemRef.IsValid() && !SubsystemRef->IsWalkModeActive()
+		? SubsystemRef->GetCurrentAdapter() : nullptr;
 	const bool bX = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::X);
 	const bool bY = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Y);
 	const bool bZ = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Z);
