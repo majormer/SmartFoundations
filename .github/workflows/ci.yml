@@ -53,6 +53,12 @@ jobs:
           git -C $smart clean -ffd
           Write-Host "CI workspace at $(git -C $smart rev-parse --short HEAD)"
 
+      - name: Verify automation gate verdicts
+        run: |
+          $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts\ci"
+          & (Join-Path $scripts "tests\Test-AutomationGate.ps1") -FullSuite -EvidenceDir (Join-Path $env:RUNNER_TEMP "gate-${{ github.run_id }}-${{ github.run_attempt }}")
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build all targets
         run: |
           $scripts = Join-Path $env:SF_CI_ROOT "Mods\GameFeatures\SmartFoundations\scripts\ci"
@@ -71,6 +77,8 @@ jobs:
         with:
           name: smart-ci-${{ github.sha }}
           path: |
+            ${{ runner.temp }}/gate-${{ github.run_id }}-${{ github.run_attempt }}/verdicts.json
+            ${{ runner.temp }}/gate-${{ github.run_id }}-${{ github.run_attempt }}/*/runner.log
             ${{ runner.temp }}/build-logs
             ${{ runner.temp }}/automation
           if-no-files-found: ignore
