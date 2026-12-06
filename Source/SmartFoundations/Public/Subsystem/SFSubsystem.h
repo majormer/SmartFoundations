@@ -114,6 +114,7 @@ class SMARTFOUNDATIONS_API USFSubsystem : public UWorldSubsystem, public FTickab
     friend class FSFExtendAuthorityIsolationTest;
     friend class FSFWalkInputCleanupTest;
     friend class FSFWalkPanelRefreshTest;
+    friend class FSFHudDaisyChainTest;
 	GENERATED_BODY()
 
 public:
