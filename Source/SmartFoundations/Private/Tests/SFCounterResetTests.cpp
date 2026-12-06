@@ -37,6 +37,10 @@ bool FSFExpandedGridTest::RunTest(const FString& Parameters)
     Subsystem->UpdateCounterState(State);
     TestTrue(TEXT("HUD retains non-default values"), Subsystem->GetCounterState().HasAnyNonDefaultValues());
     TestFalse(TEXT("Singleton does not claim scaling"), Subsystem->IsSmartScalingActive());
+    FSFCounterState Draft = State;
+    Draft.GridCounters.Z = -2;
+    TestTrue(TEXT("A reversed draft can qualify before Apply"), Draft.HasExpandedGrid());
+    TestFalse(TEXT("Checking the draft leaves the applied grid alone"), Subsystem->IsSmartScalingActive());
     return true;
 }
 

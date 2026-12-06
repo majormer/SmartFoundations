@@ -114,6 +114,12 @@ public:
 	// float LevitationAbsolute = 0.0f;
 
 	// === Methods ===
+
+	/** A signed axis count with magnitude above one places additional cells. */
+	bool HasExpandedGrid() const
+	{
+		return FMath::Abs(GridCounters.X) > 1 || FMath::Abs(GridCounters.Y) > 1 || FMath::Abs(GridCounters.Z) > 1;
+	}
 	
 	/**
 	 * Reset all counters to their default values.

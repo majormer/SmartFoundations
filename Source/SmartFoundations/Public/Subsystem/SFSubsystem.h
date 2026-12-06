@@ -554,8 +554,7 @@ public:
 	/** Check if Smart! is actively scaling (grid > 1x1x1) — any axis with abs > 1 */
 	bool IsSmartScalingActive() const
 	{
-		const FIntVector& G = GetCounterState().GridCounters;
-		return FMath::Abs(G.X) > 1 || FMath::Abs(G.Y) > 1 || FMath::Abs(G.Z) > 1;
+		return GetCounterState().HasExpandedGrid();
 	}
 
 	/** Get recipe management service */
