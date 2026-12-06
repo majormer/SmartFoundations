@@ -1,6 +1,9 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Services/SFHudService.h"
+#include "Buildables/FGBuildable.h"
+#include "Data/SFBuildableSizeRegistry.h"
+#include "Shared/SFGridArc.h"
 #include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "Holograms/Core/SFSignSupportMode.h"
 // NOTE: SFDeferredCostService removed - child holograms automatically aggregate costs via GetCost()
@@ -921,10 +924,21 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 
 		// DESIGN DECISION: Show degrees + abbreviated calculated info
 		// Calculate radius and buildings-per-circle for user reference
-		float RotationStepRad = FMath::Abs(FMath::DegreesToRadians(State.RotationZ));
-		float Radius = (RotationStepRad > KINDA_SMALL_NUMBER)
-			? (State.SpacingX / RotationStepRad) / 100.0f  // Convert cm to m
-			: 0.0f;
+		float Pitch = SFGridArc::ScalingPitch(State, Subsystem->GetCachedBuildingSize());
+		if (USFExtendService* Extend = Subsystem->GetExtendService())
+		{
+			AFGHologram* Parent = Subsystem->GetActiveHologram();
+			const UClass* SourceClass = nullptr;
+			if (bIsExtendActive && Extend->GetCurrentTarget())
+				SourceClass = Extend->GetCurrentTarget()->GetClass();
+			else if (Extend->OwnsRestoredPreview(Parent))
+				SourceClass = Parent->GetBuildClass();
+			if (SourceClass)
+				Pitch = SFGridArc::ExtendChainPitch(State, USFBuildableSizeRegistry::GetProfile(SourceClass).DefaultSize);
+			else if (bIsExtendActive || Extend->IsRestoredCloneTopologyActive())
+				Pitch = 0.0f;
+		}
+		const float Radius = FMath::Abs(SFGridArc::RadiusFromPitch(Pitch, State.RotationZ)) / 100.0f;
 		int32 BuildingsPerCircle = (FMath::Abs(State.RotationZ) > KINDA_SMALL_NUMBER)
 			? FMath::RoundToInt(360.0f / FMath::Abs(State.RotationZ))
 			: 0;
