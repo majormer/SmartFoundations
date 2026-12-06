@@ -298,24 +298,13 @@ Audit is the right place to add "remaining to upgrade" utility, nearest remainin
 
 ## Execution Flow
 
-`USFUpgradeExecutionService::StartUpgrade` is the main execution entry point.
+`USFUpgradeExecutionService::StartUpgrade` checks admission, selection, scan geometry and tier policy, resolves the target recipe, resets per-run state and gathers the targets. If gathering finds no targets, the service returns the scan result without starting replacement.
 
-Current flow:
+The target list determines which code owns replacement and settlement.
 
-1. Reject if another upgrade is already in progress.
-2. Validate family and target tier.
-3. In radius mode, require valid source tier and require target tier to be greater than source tier.
-4. Resolve target recipe with `GetUpgradeRecipe`.
-5. Reset all per-run state.
-6. Gather targets.
-7. Save belt/lift connection pairs.
-8. Save pipe connection pairs.
-9. Capture the full expected connection manifest.
-10. Process all pending upgrades synchronously in one frame.
-11. Abort remaining targets if materials run out.
-12. Call `CompleteUpgrade`.
-
-Upgrade processes each batch synchronously. Spreading replacements across timer ticks allowed factory workers to observe a partially upgraded conveyor network.
+- If the targets include a conveyor or lift, `StartOwnedConveyorUpgrade` submits the operation to the construction coordinator. `RunOwnedConveyorUpgrade` and `FinishOwnedConveyorUpgrade` handle execution and settlement. [Conveyor implementation](../../../Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeExecutionService_Conveyor.cpp)
+- Miner requests use the coordinator through `StartOwnedFactoryUpgrade`, `RunOwnedFactoryUpgrade` and `FinishOwnedFactoryUpgrade`. [Miner implementation](../../../Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeExecutionService_Factory.cpp)
+- For an ordinary batch, `StartUpgrade` captures connection pairs and the expected network, calls `ExecuteUpgradeTargets` synchronously, and then calls `CompleteUpgrade`. The old per-item timer allowed factory workers to observe a partially replaced network. [Ordinary batch implementation](../../../Source/SmartFoundations/Private/Features/Upgrade/SFUpgradeExecutionService.cpp)
 
 ---
 
