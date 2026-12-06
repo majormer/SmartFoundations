@@ -3,9 +3,11 @@
 
 #include "Buildables/FGBuildable.h"
 #include "Data/SFBuildableSizeRegistry.h"
+#include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "Features/Extend/SFExtendCloneTopology.h"
 #include "Features/Extend/SFExtendControlFrame.h"
+#include "Features/Extend/SFExtendRestoreReplayService.h"
 #include "Features/Extend/SFExtendService.h"
 #include "Holograms/Core/SFFactoryHologram.h"
 #include "Misc/AutomationTest.h"
@@ -22,11 +24,29 @@ bool FSFHudCurveRadiusTest::RunTest(const FString& Parameters)
 {
     UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
     if (!TestNotNull(TEXT("Preview world"), World)) return false;
-    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(World);
+    ON_SCOPE_EXIT { World->DestroyWorld(false); GEngine->DestroyWorldContext(World); };
     USFSubsystem* Smart = NewObject<USFSubsystem>(World);
+    UClass* Factory = LoadClass<AFGBuildable>(nullptr,
+        TEXT("/Game/FactoryGame/Buildable/Factory/ConstructorMk1/Build_ConstructorMk1.Build_ConstructorMk1_C"));
+    auto* Parent = World->SpawnActor<ASFFactoryHologram>();
+    auto* Extend = NewObject<USFExtendService>(Smart);
+    auto* Live = FindFProperty<FBoolProperty>(Extend->GetClass(), TEXT("bHasValidTarget"));
+    auto* Active = FindFProperty<FWeakObjectProperty>(Smart->GetClass(), TEXT("ActiveHologram"));
+    auto* Service = FindFProperty<FObjectPropertyBase>(Smart->GetClass(), TEXT("ExtendService"));
+    auto* BuildClass = FindFProperty<FClassProperty>(AFGHologram::StaticClass(), TEXT("mBuildClass"));
+    if (!TestNotNull(TEXT("Constructor asset"), Factory) || !TestNotNull(TEXT("Factory hologram"), Parent)
+        || !TestNotNull(TEXT("Live Extend flag"), Live) || !TestNotNull(TEXT("Active hologram field"), Active)
+        || !TestNotNull(TEXT("Extend service field"), Service) || !TestNotNull(TEXT("Build class field"), BuildClass))
+        return false;
+    BuildClass->SetObjectPropertyValue_InContainer(Parent, Factory);
+    Smart->RegisterActiveHologram(Parent);
+    const FVector Size = USFBuildableSizeRegistry::GetProfile(Factory).DefaultSize;
+    if (!TestFalse(TEXT("Rectangular Constructor footprint"), FMath::IsNearlyEqual(Size.X, Size.Y))
+        || !TestTrue(TEXT("Scaling uses the registered footprint"), Smart->GetCachedBuildingSize().Equals(Size))) return false;
     FSFPositionCalculator Calculator;
     for (ESFScaleAxis Axis : {ESFScaleAxis::X, ESFScaleAxis::Y})
-    for (int32 Gap : {0, 200, -200, -1000})
+    for (int32 Gap : {0, 200, -200, -1200})
     for (float Turn : {10.f, -10.f})
     {
         FSFCounterState State = Smart->GetCounterState();
@@ -57,22 +77,9 @@ bool FSFHudCurveRadiusTest::RunTest(const FString& Parameters)
     Smart->UpdateCounterState(Straight);
     TestFalse(TEXT("A straight row has no curve radius"), Smart->GetHudService()->BuildCounterDisplayLines().Key.Contains(TEXT("R=")));
 
-    UClass* Factory = LoadClass<AFGBuildable>(nullptr,
-        TEXT("/Game/FactoryGame/Buildable/Factory/ConstructorMk1/Build_ConstructorMk1.Build_ConstructorMk1_C"));
-    auto* Parent = World->SpawnActor<ASFFactoryHologram>();
-    auto* Extend = NewObject<USFExtendService>(Smart);
-    auto* Live = FindFProperty<FBoolProperty>(Extend->GetClass(), TEXT("bHasValidTarget"));
-    auto* Active = FindFProperty<FWeakObjectProperty>(Smart->GetClass(), TEXT("ActiveHologram"));
-    auto* Service = FindFProperty<FObjectPropertyBase>(Smart->GetClass(), TEXT("ExtendService"));
-    auto* BuildClass = FindFProperty<FClassProperty>(AFGHologram::StaticClass(), TEXT("mBuildClass"));
-    if (!TestNotNull(TEXT("Constructor asset"), Factory) || !TestNotNull(TEXT("Factory hologram"), Parent)
-        || !TestNotNull(TEXT("Live Extend flag"), Live) || !TestNotNull(TEXT("Active hologram field"), Active)
-        || !TestNotNull(TEXT("Extend service field"), Service) || !TestNotNull(TEXT("Build class field"), BuildClass))
-        return false;
     auto* Source = World->SpawnActor<AFGBuildable>(Factory);
     if (!TestNotNull(TEXT("Source Constructor"), Source)) return false;
     Active->SetObjectPropertyValue_InContainer(Smart, Parent);
-    BuildClass->SetObjectPropertyValue_InContainer(Parent, Factory);
     Service->SetObjectPropertyValue_InContainer(Smart, Extend);
     Extend->Initialize(Smart);
     Extend->SetServerCommitSourceBuilding(Source);
@@ -85,7 +92,6 @@ bool FSFHudCurveRadiusTest::RunTest(const FString& Parameters)
     Curved.SpacingX = 100;
     Curved.SpacingY = 375;
     Smart->UpdateCounterState(Curved);
-    const FVector Size = USFBuildableSizeRegistry::GetProfile(Factory).DefaultSize;
     const auto Row = CalculateExtendCellPlacement(FRotator(0, 37, 0), Size, Size.Y, Curved, 0, 1);
     const double RowRadius = Row.WorldOffset.Size2D() / (200.0 * FMath::Sin(FMath::DegreesToRadians(5.0)));
     const FString Expected = FString::Printf(TEXT("R=%.1fm"), RowRadius);
@@ -93,9 +99,55 @@ bool FSFHudCurveRadiusTest::RunTest(const FString& Parameters)
     Live->SetPropertyValue_InContainer(Extend, false);
     FSFCloneTopology Topology;
     Topology.ParentBuildClass = Factory->GetName();
-    Extend->ReplayRestoreCloneTopology(Parent, Topology);
-    TestTrue(TEXT("Restore owns the module preview"), Extend->OwnsRestoredPreview(Parent));
-    TestTrue(TEXT("A restored module displays its replay radius"), Smart->GetHudService()->BuildCounterDisplayLines().Key.Contains(Expected));
+    auto* BeltClass = LoadClass<AFGBuildable>(nullptr,
+        TEXT("/Game/FactoryGame/Buildable/Factory/ConveyorBeltMk1/Build_ConveyorBeltMk1.Build_ConveyorBeltMk1_C"));
+    if (!TestNotNull(TEXT("Saved module's Mk.1 belt"), BeltClass)) return false;
+    FSFCloneHologram& Belt = Topology.ChildHolograms.AddDefaulted_GetRef();
+    Belt.Role = TEXT("belt_segment");
+    Belt.HologramId = TEXT("belt_segment_0");
+    Belt.BuildClass = BeltClass->GetName();
+    Belt.bHasSplineData = true;
+    Belt.SplineData.Length = 400;
+    for (float X : {0.f, 400.f})
+    {
+        FSFSplinePoint& Point = Belt.SplineData.Points.AddDefaulted_GetRef();
+        Point.Local = Point.World = FSFVec3(X, 0, 0);
+        Point.ArriveTangent = Point.LeaveTangent = FSFVec3(400, 0, 0);
+    }
+    Parent->SetActorLocationAndRotation(FVector(137, -83, 27), FRotator(0, 37, 0));
+    if (!TestTrue(TEXT("Restore replays the saved module's belt"), Extend->ReplayRestoreCloneTopology(Parent, Topology))
+        || !TestTrue(TEXT("Restore owns the replayed module"), Extend->OwnsRestoredPreview(Parent))) return false;
+
+    for (ESFScaleAxis Axis : {ESFScaleAxis::X, ESFScaleAxis::Y})
+    for (int32 ChainSign : {-1, 1})
+    for (int32 RowSign : {-1, 1})
+    for (float Turn : {-10.f, 10.f})
+    {
+        Curved.RotationAxis = Axis;
+        Curved.GridCounters = FIntVector(ChainSign, RowSign, 1);
+        Curved.RotationZ = Turn;
+        Smart->UpdateCounterState(Curved);
+        const FString Hud = Smart->GetHudService()->BuildCounterDisplayLines().Key;
+        // Measure successive chords from the replay entry point, including its one-cell chain offset.
+        TArray<double> Radii;
+        FVector Previous = FVector::ZeroVector;
+        for (int32 Step = 1; Step <= 3; ++Step)
+        {
+            const auto Cell = CalculateRestoredScaledClonePlacement(Parent, &Topology, Curved,
+                Axis == ESFScaleAxis::X ? Step : 0, Axis == ESFScaleAxis::Y ? Step : 0);
+            Radii.Add(FVector::Dist2D(Previous, Cell.WorldOffset) / (200.0 * FMath::Sin(FMath::DegreesToRadians(5.0))));
+            Previous = Cell.WorldOffset;
+        }
+        const bool bCircular = FMath::IsNearlyEqual(Radii[0], Radii[1], 0.001)
+            && FMath::IsNearlyEqual(Radii[0], Radii[2], 0.001);
+        const FString Label = FString::Printf(TEXT("Restore axis %s, chain %d, rows %d, turn %.0f"),
+            Axis == ESFScaleAxis::X ? TEXT("X") : TEXT("Y"), ChainSign, RowSign, Turn);
+        TestEqual(Label + TEXT(" replay has equal chords"), bCircular, Axis == ESFScaleAxis::X || RowSign < 0);
+        if (bCircular)
+            TestTrue(Label + TEXT(" reports replay radius"), Hud.Contains(FString::Printf(TEXT("R=%.1fm"), Radii[0])));
+        else
+            TestTrue(Label + TEXT(" reports angle only for unequal chords"), Hud.Contains(TEXT("10.0")) && !Hud.Contains(TEXT("R=")));
+    }
     Active->SetObjectPropertyValue_InContainer(Smart, nullptr);
     TestFalse(TEXT("An unequipped restored module has no preview radius"), Smart->GetHudService()->BuildCounterDisplayLines().Key.Contains(TEXT("R=")));
     Extend->Shutdown();
