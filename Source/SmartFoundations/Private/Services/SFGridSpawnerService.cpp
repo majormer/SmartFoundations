@@ -166,12 +166,13 @@ void USFGridSpawnerService::RegenerateChildHologramGrid()
         SFSignSupportMode::BeforeGridUpdate(ParentHologram);
         if (FSFHologramHelperService* HologramHelper = SS->GetHologramHelper())
         {
-            auto UpdateCallback = [SS]()
+            bool bGridCommitted = false;
+            auto CommitValidatedGrid = [SS, &bGridCommitted]()
             {
-                if (USFGridSpawnerService* SpawnerLocal = SS->GetGridSpawnerService())
-                {
-                    SpawnerLocal->UpdateChildPositions();
-                }
+                bGridCommitted = true;
+                FSFCounterState NewState = SS->GetCounterState();
+                NewState.GridCounters = SS->GetGridCounters();
+                SS->UpdateCounterState(NewState);
             };
 
             // NOTE: ValidationService/Adapter/Controller accessed via SS accessors or members
@@ -184,17 +185,14 @@ void USFGridSpawnerService::RegenerateChildHologramGrid()
                 SS->GetCurrentAdapter(),
                 SS->GetLastController(),
                 BaselineRef,                  // non-const ref (may be adjusted)
-                UpdateCallback
+                CommitValidatedGrid
             );
 
-            // Sync adjusted grid back to CounterState (authoritative)
-            FSFCounterState NewState = SS->GetCounterState();
-            NewState.GridCounters = SS->GetGridCounters();
-            SS->UpdateCounterState(NewState);
-
-            // The helper invokes UpdateCallback after child count changes. Calling
-            // UpdateChildPositions() again here cancels/restarts the same progressive
-            // batch and doubles the work during rapid scaling.
+            // Zoop and other early exits skip positioning but can still change the grid.
+            if (!bGridCommitted)
+            {
+                CommitValidatedGrid();
+            }
         }
     }
 }
