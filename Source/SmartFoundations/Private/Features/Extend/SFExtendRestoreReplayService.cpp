@@ -184,6 +184,23 @@ namespace
     }
 
 
+float GetRestoredBaseRowRadius(const AFGHologram* ParentHologram, const FSFCounterState& State)
+{
+    const bool bProgressesByRow = State.RotationAxis == ESFScaleAxis::Y;
+    // Restore starts one chain cell past the source. On positive Y rows its rotating
+    // chain offset stretches the row arc in one direction and shortens it in the other.
+    if (!IsValid(ParentHologram) || (bProgressesByRow && State.GridCounters.Y >= 0)) return 0.0f;
+
+    const double UnitChord = 2.0 * FMath::Abs(FMath::Sin(FMath::DegreesToRadians(State.RotationZ * 0.5)));
+    if (UnitChord <= KINDA_SMALL_NUMBER) return 0.0f;
+
+    // The base row's chord is independent of captured children and their row clearance.
+    FVector Chord = CalculateRestoredScaledClonePlacement(ParentHologram, nullptr, State,
+        bProgressesByRow ? 0 : 1, bProgressesByRow ? 1 : 0).WorldOffset;
+    Chord.Z -= bProgressesByRow ? State.StepsY : State.StepsX;
+    return static_cast<float>(Chord.Size() / UnitChord);
+}
+
 USFExtendRestoreReplayService::USFExtendRestoreReplayService()
 {
 }

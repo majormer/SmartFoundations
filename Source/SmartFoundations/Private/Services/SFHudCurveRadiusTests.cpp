@@ -72,7 +72,27 @@ bool FSFHudCurveRadiusTest::RunTest(const FString& Parameters)
                 *Origin.ToCompactString(), Yaw, *Expected), Hud.Contains(Expected));
         }
     }
+    FSFCounterState Staggered = Smart->GetCounterState();
+    Staggered.GridCounters = FIntVector(1, 1, 1);
+    Staggered.SpacingX = Staggered.SpacingY = 0;
+    Staggered.RotationZ = 10;
+    for (ESFScaleAxis Axis : {ESFScaleAxis::X, ESFScaleAxis::Y})
+    {
+        Staggered.RotationAxis = Axis;
+        Staggered.StaggerX = Axis == ESFScaleAxis::X ? 100 : 0;
+        Staggered.StaggerY = Axis == ESFScaleAxis::Y ? 100 : 0;
+        Smart->UpdateCounterState(Staggered);
+        const FString Hud = Smart->GetHudService()->BuildCounterDisplayLines().Key;
+        TestTrue(TEXT("Stagger along the curve reports only its angle"), Hud.Contains(TEXT("10.0")) && !Hud.Contains(TEXT("R=")));
+        Swap(Staggered.StaggerX, Staggered.StaggerY);
+        Smart->UpdateCounterState(Staggered);
+        TestTrue(TEXT("Transverse stagger preserves the base-row radius"), Smart->GetHudService()->BuildCounterDisplayLines().Key.Contains(TEXT("R=")));
+    }
+    BuildClass->SetObjectPropertyValue_InContainer(Parent, nullptr);
+    TestFalse(TEXT("An unconfigured hologram has no radius"), Smart->GetHudService()->BuildCounterDisplayLines().Key.Contains(TEXT("R=")));
+    BuildClass->SetObjectPropertyValue_InContainer(Parent, Factory);
     FSFCounterState Straight = Smart->GetCounterState();
+    Straight.StaggerX = Straight.StaggerY = 0;
     Straight.RotationZ = 0;
     Smart->UpdateCounterState(Straight);
     TestFalse(TEXT("A straight row has no curve radius"), Smart->GetHudService()->BuildCounterDisplayLines().Key.Contains(TEXT("R=")));
@@ -114,10 +134,12 @@ bool FSFHudCurveRadiusTest::RunTest(const FString& Parameters)
         Point.Local = Point.World = FSFVec3(X, 0, 0);
         Point.ArriveTangent = Point.LeaveTangent = FSFVec3(400, 0, 0);
     }
-    Parent->SetActorLocationAndRotation(FVector(137, -83, 27), FRotator(0, 37, 0));
+    Parent->SetActorLocationAndRotation(FVector(137, -83, 27), FRotator(15, 37, -5));
     if (!TestTrue(TEXT("Restore replays the saved module's belt"), Extend->ReplayRestoreCloneTopology(Parent, Topology))
         || !TestTrue(TEXT("Restore owns the replayed module"), Extend->OwnsRestoredPreview(Parent))) return false;
 
+    Curved.StepsX = 50;
+    Curved.StepsY = -25;
     for (ESFScaleAxis Axis : {ESFScaleAxis::X, ESFScaleAxis::Y})
     for (int32 ChainSign : {-1, 1})
     for (int32 RowSign : {-1, 1})
@@ -135,7 +157,9 @@ bool FSFHudCurveRadiusTest::RunTest(const FString& Parameters)
         {
             const auto Cell = CalculateRestoredScaledClonePlacement(Parent, &Topology, Curved,
                 Axis == ESFScaleAxis::X ? Step : 0, Axis == ESFScaleAxis::Y ? Step : 0);
-            Radii.Add(FVector::Dist2D(Previous, Cell.WorldOffset) / (200.0 * FMath::Sin(FMath::DegreesToRadians(5.0))));
+            const double Rise = Axis == ESFScaleAxis::X ? Curved.StepsX : Curved.StepsY;
+            const FVector Chord = Cell.WorldOffset - Previous - FVector(0, 0, Rise);
+            Radii.Add(Chord.Size() / (200.0 * FMath::Sin(FMath::DegreesToRadians(5.0))));
             Previous = Cell.WorldOffset;
         }
         const bool bCircular = FMath::IsNearlyEqual(Radii[0], Radii[1], 0.001)
@@ -148,6 +172,17 @@ bool FSFHudCurveRadiusTest::RunTest(const FString& Parameters)
         else
             TestTrue(Label + TEXT(" reports angle only for unequal chords"), Hud.Contains(TEXT("10.0")) && !Hud.Contains(TEXT("R=")));
     }
+    // Older restore records may omit the class, in which case replay supplies its default footprint.
+    Topology.ParentBuildClass.Empty();
+    BuildClass->SetObjectPropertyValue_InContainer(Parent, nullptr);
+    Curved.RotationAxis = ESFScaleAxis::X;
+    Smart->UpdateCounterState(Curved);
+    if (!TestTrue(TEXT("Classless saved module replays"), Extend->ReplayRestoreCloneTopology(Parent, Topology))) return false;
+    const auto LegacyCell = CalculateRestoredScaledClonePlacement(Parent, &Topology, Curved, 1, 0);
+    const double LegacyRadius = (LegacyCell.WorldOffset - FVector(0, 0, Curved.StepsX)).Size()
+        / (200.0 * FMath::Sin(FMath::DegreesToRadians(5.0)));
+    TestTrue(TEXT("Classless restore uses the placement fallback footprint"),
+        Smart->GetHudService()->BuildCounterDisplayLines().Key.Contains(FString::Printf(TEXT("R=%.1fm"), LegacyRadius)));
     Active->SetObjectPropertyValue_InContainer(Smart, nullptr);
     TestFalse(TEXT("An unequipped restored module has no preview radius"), Smart->GetHudService()->BuildCounterDisplayLines().Key.Contains(TEXT("R=")));
     Extend->Shutdown();
