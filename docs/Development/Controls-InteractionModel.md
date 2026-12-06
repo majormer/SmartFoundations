@@ -27,6 +27,9 @@ any control, HUD-navigation, or transform-input code.
    normalizes distance increments to 0.1 m steps within 0.1–8 m before converting to centimetres.
 3. Check the [authored actions and mapping contexts](../../Content/SmartFoundations/Input)
    and [BindInputActionsToSubsystem](../../Source/SmartFoundations/Private/Input/SFInputRegistry.cpp).
+   For a new binding, save the Input Action and its player-mappable entry in the active context.
+   Include the settings Blueprint when adding a persistent preference. Run
+   `python scripts/ci/check_input_assets.py` to catch missing files before opening the Editor.
    Wire the control into the [authored Panel widget](../../Content/SmartFoundations/UI/Smart_SettingsForm_Widget.uasset)
    and its [callbacks](../../Source/SmartFoundations/Private/UI/SmartSettingsFormWidget_Controls.cpp).
    Have the HUD read the applied state.
