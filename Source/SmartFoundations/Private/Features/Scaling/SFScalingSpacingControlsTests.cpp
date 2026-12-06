@@ -12,6 +12,7 @@
 #include "Input/FGInputMappingContext.h"
 #include "InputAction.h"
 #include "UI/SmartSettingsFormWidget.h"
+#include "UObject/UnrealType.h"
 #include "Components/SpinBox.h"
 #include "Components/Button.h"
 #include "Components/CheckBox.h"
@@ -104,6 +105,18 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     Smart->CurrentAdapter = MakeShared<FSFGenericAdapter>(Parent, TEXT("SpacingFixture"));
     Smart->CachedBuildingSize = FVector(800, 400, 100);
     USFGridCoordComponent::AssignCell(Child, FIntVector(1, 0, 0));
+    Child->Tags.Add(TEXT("SF_GridChild"));
+    Parent->AddChild(Child, Child->GetFName());
+    if (!Parent->GetHologramChildren().Contains(Child))
+    {
+        // The distributed Editor SDK stubs AFGHologram::AddChild. Seed the same existing
+        // native membership a game-created grid has, before exercising Smart's update.
+        auto* Children = FindFProperty<FArrayProperty>(AFGHologram::StaticClass(), TEXT("mChildren"));
+        auto* ChildType = Children ? CastField<FObjectPropertyBase>(Children->Inner) : nullptr;
+        if (!TestNotNull(TEXT("Native hologram children"), ChildType)) return false;
+        FScriptArrayHelper NativeChildren(Children, Children->ContainerPtrToValuePtr<void>(Parent));
+        ChildType->SetObjectPropertyValue(NativeChildren.GetRawPtr(NativeChildren.AddValue()), Child);
+    }
     Smart->GetHologramHelper()->SpawnedChildren.Add(Child);
     Smart->AutoConnectService = NewObject<USFAutoConnectService>(Smart);
     Smart->AutoConnectService->Init(Smart);
@@ -227,6 +240,18 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
         Smart->ConsumeScalingSpecForInstigator(RemotePawn, Remote.BuildClass, RemoteAfter)
         && RemoteAfter.Counters.Equals(Remote.Counters));
     CheckChild(TEXT("Consuming remote spec preserves local preview"), -120);
+
+    // A genuine count edit takes the other branch and evicts the now out-of-bounds child.
+    Panel->ApplyImmediatelyCheckBox->OnCheckStateChanged.Broadcast(false);
+    if (!TestNotNull(TEXT("Authored X count field"), Panel->GridXInput.Get())
+        || !TestNotNull(TEXT("Authored close button"), Panel->CloseButton.Get())) return false;
+    Panel->GridXInput->SetValue(1);
+    Panel->ApplyBtn->OnClicked.Broadcast();
+    TestTrue(TEXT("Applied dimension reached the grid"), Smart->GetCounterState().GridCounters == FIntVector(1, 1, 1));
+    TestEqual(TEXT("One-cell grid contains only its parent"), Smart->GetHologramHelper()->GetSpawnedChildren().Num(), 0);
+    EditMeters(4.8f);
+    Panel->CloseButton->OnClicked.Broadcast();
+    TestEqual(TEXT("Closing discards the unfinished edit"), Smart->GetCounterState().SpacingX, -120);
     return true;
 }
 #endif
