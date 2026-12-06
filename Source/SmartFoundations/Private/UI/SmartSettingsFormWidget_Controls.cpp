@@ -7,6 +7,7 @@
  */
 
 #include "UI/SmartSettingsFormWidgetImpl.h"
+#include "Features/PipeAutoConnect/SFPipeTierSettings.h"
 #include "Input/SFPanelInput.h"
 #include "Framework/Application/SlateApplication.h"
 #include "UI/SFInterfaceTaskStrip.h"
@@ -1460,7 +1461,7 @@ void USmartSettingsFormWidget::UpdateStackablePipeAutoConnectControls()
     // Update To Building tier ComboBox (Stackable and Floor holes use this per user request)
     if (PipeTierToBuildingComboBox)
     {
-        int32 Index = CachedPipeTiers.Find(Settings.PipeTierToBuilding);
+        int32 Index = CachedPipeTiers.Find(SFPipeTierSettings::GetSupportTier(Settings));
         if (Index == INDEX_NONE)
         {
             Index = 0;  // Default to Auto if current setting not in list

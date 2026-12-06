@@ -7,6 +7,7 @@
  */
 
 #include "Features/PipeAutoConnect/SFPipeAutoConnectManager.h"
+#include "Features/PipeAutoConnect/SFPipeTierSettings.h"
 #include "SmartFoundations.h"
 #include "Subsystem/SFSubsystem.h"
 #include "FGPlayerController.h"  // AFGPlayerController (don't rely on transitive unity-build includes)
@@ -753,7 +754,7 @@ ASFPipelineHologram* FSFPipeAutoConnectManager::SpawnPipeChildAtPosition(
 	
 	// Get configured pipe tier and style (building-side tier, not manifold)
 	const auto& RuntimeSettings = Subsystem->GetAutoConnectRuntimeSettings();
-	int32 ConfigTier = RuntimeSettings.PipeTierToBuilding;
+	int32 ConfigTier = SFPipeTierSettings::GetSupportTier(RuntimeSettings);
 	bool bWithIndicator = RuntimeSettings.bPipeIndicator;
 	
 	AFGPlayerController* PlayerController = Cast<AFGPlayerController>(World->GetFirstPlayerController());
