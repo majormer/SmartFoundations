@@ -203,27 +203,24 @@ bool SFExtendDirections::IsOpen(ESFExtendDirection Direction, AFGBuildable* Sour
     // belongs to the source manifold. Only a genuine machine (AFGBuildableFactory) overlap
     // blocks - foundations, belts, splitters and poles do not.
     // ========================================================================
-    FVector BuildingSize;
-    if (USFBuildableSizeRegistry::HasProfile(SourceBuilding->GetClass()))
+    const UClass* SourceClass = SourceBuilding->GetClass();
+    const FVector PlacementSize = USFBuildableSizeRegistry::GetProfile(SourceClass).DefaultSize;
+    const FVector TargetCenter = SourceBuilding->GetActorLocation() + DirAxis * PlacementSize.X;
+    FVector ProbeSize = PlacementSize;
+    if (!USFBuildableSizeRegistry::HasProfile(SourceClass))
     {
-        BuildingSize = USFBuildableSizeRegistry::GetProfile(SourceBuilding->GetClass()).DefaultSize;
+        // Placement uses the fallback pitch. Fit its actual body at that cell in the same
+        // local frame as the oriented overlap box, so yaw cannot change its dimensions.
+        const FBox LocalBounds = SourceBuilding->CalculateComponentsBoundingBoxInLocalSpace(true);
+        if (LocalBounds.IsValid) ProbeSize = LocalBounds.GetSize() * SourceBuilding->GetActorScale3D().GetAbs();
     }
-    else
-    {
-        // Real bounds instead of an oversized fixed default (avoids over-blocking).
-        FVector BoundsOrigin, BoxExtent;
-        SourceBuilding->GetActorBounds(false, BoundsOrigin, BoxExtent);
-        BuildingSize = BoxExtent * 2.0f;
-    }
-
-    const FVector TargetCenter = SourceBuilding->GetActorLocation() + DirAxis * BuildingSize.X;
     // [#385] Same-level wrong-side probe. The horizontal extent stays within the next cell so a
     // machine already occupying that cell beside us still blocks the direction. But the VERTICAL
     // extent is clamped to a thin slab: overlap is allowed (vanilla allows it), and a manifold
     // stacked a few walls above/below was never "the wrong side". Previously HalfExtent scaled
     // with full building height, so the box reached onto other floors and blocked a legitimate
     // stacked manifold (a 3-wall gap failed while a 4-wall gap worked â€” reporter @maxstudy).
-    FVector HalfExtent = BuildingSize * 0.45f; // horizontal: stays within the next cell
+    FVector HalfExtent = ProbeSize * 0.45f;
     HalfExtent.Z = 50.0f;                       // vertical: same level only, ignore stacked neighbours
 
     TArray<FOverlapResult> Overlaps;
