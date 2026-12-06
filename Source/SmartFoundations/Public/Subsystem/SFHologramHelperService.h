@@ -30,6 +30,9 @@ class UWorld;
  */
 class SMARTFOUNDATIONS_API FSFHologramHelperService
 {
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FSFScalingSpacingControlsTest;
+#endif
 public:
 	// ========================================
 	// Constants

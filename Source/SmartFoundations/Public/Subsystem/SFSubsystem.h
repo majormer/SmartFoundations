@@ -114,7 +114,12 @@ class SMARTFOUNDATIONS_API USFSubsystem : public UWorldSubsystem, public FTickab
     friend class FSFExtendAuthorityIsolationTest;
     friend class FSFWalkInputCleanupTest;
     friend class FSFWalkPanelRefreshTest;
+    friend class FSFScalingSpacingControlsTest;
 	GENERATED_BODY()
+#if WITH_DEV_AUTOMATION_TESTS
+    // An isolated Editor world has no SML settings store. Exercise both live input policies.
+    TOptional<bool> PlayerRelativeControlsForTest;
+#endif
 
 public:
     /** Ensure GridSpawnerService exists (lazy init) */

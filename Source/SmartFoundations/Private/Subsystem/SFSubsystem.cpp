@@ -1931,7 +1931,7 @@ static bool SF_ComputePlayerRelativeAxes(USFSubsystem* SS, AFGHologram* Holo,
 {
 	PrimAxis = ESFScaleAxis::X; PrimSign = +1;
 	LatAxis  = ESFScaleAxis::Y; LatSign  = +1;
-	if (!SS || !Holo || !FSmart_ConfigStruct::GetActiveConfig(SS).bPlayerRelativeControls)
+	if (!SS || !Holo || !SS->IsPlayerRelativeEnabled())
 	{
 		return false;
 	}
@@ -2007,6 +2007,9 @@ static void SF_ResolveStaggerTarget(bool bStackFamily, USFSubsystem::ESFPlayerRe
 
 bool USFSubsystem::IsPlayerRelativeEnabled() const
 {
+#if WITH_DEV_AUTOMATION_TESTS
+    if (PlayerRelativeControlsForTest.IsSet()) return PlayerRelativeControlsForTest.GetValue();
+#endif
 	return FSmart_ConfigStruct::GetActiveConfig(const_cast<USFSubsystem*>(this)).bPlayerRelativeControls;
 }
 

@@ -121,6 +121,7 @@ SmartFoundations.Scaling.NativePillarFrame
 SmartFoundations.Scaling.SelectedPoleInterval
 SmartFoundations.Scaling.SignSupportEdge
 SmartFoundations.Scaling.SignSupportHeight
+SmartFoundations.Scaling.SpacingControls
 SmartFoundations.Scaling.StructuralProfiles
 SmartFoundations.Scaling.TiltFootprint
 SmartFoundations.Scaling.WallOutletPlacement

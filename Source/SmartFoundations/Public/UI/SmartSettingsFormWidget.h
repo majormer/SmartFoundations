@@ -48,6 +48,7 @@ class SMARTFOUNDATIONS_API USmartSettingsFormWidget : public UFGInteractWidget
     friend class FSFInterfaceOwnershipTest;
     friend class FSFPanelToggleCloseTest;
     friend class FSFExtendPanelWorkflowTest;
+    friend class FSFScalingSpacingControlsTest;
 
 public:
     // Called by subsystem to populate form with current values
