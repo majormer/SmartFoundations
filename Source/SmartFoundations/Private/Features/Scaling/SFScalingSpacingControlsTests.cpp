@@ -55,15 +55,15 @@ bool ReadSavedIncrements(FAutomationTestBase& Test, FSmart_ConfigStruct& Config)
     const auto* Class = LoadClass<USmartFoundationsModConfiguration>(nullptr,
         TEXT("/SmartFoundations/SmartFoundations/Config/Smart_Config.Smart_Config_C"));
     if (!Test.TestNotNull(TEXT("Published Mod Settings Blueprint"), Class)) return false;
-    const auto* Template = Class->GetDefaultObject<USmartFoundationsModConfiguration>()->RootSection.Get();
-    if (!Test.TestNotNull(TEXT("Authored property tree"), Template)) return false;
-    auto* Values = DuplicateObject(Template, GetTransientPackage());
+    auto* Instance = NewObject<USmartFoundationsModConfiguration>(GetTransientPackage(), Class, NAME_None, RF_Transient);
+    auto* Values = Instance->RootSection.Get();
+    if (!Test.TestTrue(TEXT("Independent authored property tree"), Values && Values->IsIn(Instance))) return false;
     auto* Building = Cast<UConfigPropertySection>(Values->SectionProperties.FindRef(TEXT("BuildingBehavior")));
-    if (!Test.TestTrue(TEXT("Independent instance of the Building Behavior section"), Building && Building->IsIn(Values))) return false;
+    if (!Test.TestTrue(TEXT("Independent instance of the Building Behavior section"), Building && Building->IsIn(Instance))) return false;
     for (const TCHAR* Name : {TEXT("SpacingIncrement"), TEXT("StepsIncrement")})
     {
         const UConfigProperty* Leaf = Building->SectionProperties.FindRef(Name);
-        if (!Test.TestTrue(Name, Leaf && Leaf->IsIn(Values))) return false;
+        if (!Test.TestTrue(Name, Leaf && Leaf->IsIn(Instance))) return false;
     }
     Values->Deserialize(FJsonRawFormatConverter::ConvertToRawFormat(Values, MakeShared<FJsonValueObject>(Saved)));
     FSmart_ConfigStruct_Sections Sections{};
