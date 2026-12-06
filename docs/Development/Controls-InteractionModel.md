@@ -47,9 +47,11 @@ any control, HUD-navigation, or transform-input code.
 4. Test the [registered settings asset](../../Source/SmartFoundations/Private/Config/SmartConfigAssetTests.cpp)
    and a reloaded non-default preference. Exercise a rebound key, wheel-only input and the actual Panel's draft, Apply and Cancel.
    Compare the resulting preview at two headings in both coordinate modes. For a placement change,
-   check the built result and its charge. The [Scaling spacing regression from #664](https://github.com/majormer/SmartFoundations/blob/022b09bbc9cc20fc3417c1441d911194ffce662b/Source/SmartFoundations/Private/Features/Scaling/SFScalingSpacingControlsTests.cpp)
-   shows how to register the authored context, rebind and unbind a key, load the Panel class and
-   inspect the child poses. Register new automation names in the [CI manifest](../../scripts/ci/expected-automation-tests.txt)
+   check the built result and its charge. The [maintained Scaling spacing test](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingSpacingControlsTests.cpp)
+   registers the authored context, rebinds and unbinds a key, and reads preview children through
+   `GetSpawnedChildren()`. For Slate events or visibility, mount the Panel or call `TakeWidget()`
+   on the isolated control. Before exercising a button, check its task is active and the button is visible and enabled.
+   Register new automation names in the [CI manifest](../../scripts/ci/expected-automation-tests.txt)
    and confirm that disconnecting a required binding in a disposable checkout makes a test fail.
    For a mode-specific shortcut, exercise the active mode and the same input after leaving
    it or entering a neighboring mode. Check the intended state change and whether the
