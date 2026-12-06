@@ -74,19 +74,18 @@ bool FSFUnprofiledFactoryPitch::RunTest(const FString& Parameters)
         TestTrue(TEXT("Independent factory measurement leaves registered classes to their existing policy"),
             AuthorityPitch.Equals(bKnown ? OldPitch : Measured, 0.1));
         RemoteParent->Destroy();
-        for (float Yaw : {0.f, 90.f, 180.f, 270.f, 37.f})
+        auto CheckPose = [&](const FVector& Origin, float Yaw)
         {
             AFGFactoryHologram* Hologram = World->SpawnActor<AFGFactoryHologram>();
             if (!TestNotNull(TEXT("Factory hologram"), Hologram)) return false;
             BuildProperty->SetObjectPropertyValue_InContainer(Hologram, BuildClass);
             const FRotator Rotation(0, Yaw, 0);
-            const FVector Origin(2361.25, -5380.5, 148.75);
             Hologram->SetActorLocationAndRotation(Origin, Rotation);
             Smart->RegisterActiveHologram(Hologram);
             FSFScalingSpec Spec;
             if (!TestTrue(TEXT("Capture construction specification"), SFScalingSpecExpansion::CaptureScalingSpec(Hologram, Spec))) return false;
             const FVector PreviewSize = Smart->GetCachedBuildingSize();
-            const FString Label = FString::Printf(TEXT("%s at %.0f degrees"), *BuildClass->GetName(), Yaw);
+            const FString Label = FString::Printf(TEXT("%s at %s, %.0f degrees"), *BuildClass->GetName(), *Origin.ToCompactString(), Yaw);
             if (!bKnown)
                 TestTrue(Label + TEXT(" preview retains the measured local pitch"), PreviewSize.Equals(Measured, 0.1));
             for (FIntVector Cell : {FIntVector(1,0,0), FIntVector(0,1,0)})
@@ -98,6 +97,11 @@ bool FSFUnprofiledFactoryPitch::RunTest(const FString& Parameters)
             }
             Smart->UnregisterActiveHologram(Hologram);
             Hologram->Destroy();
+            return true;
+        };
+        for (float Yaw : {0.f, 90.f, 180.f, 270.f, 37.f})
+        {
+            if (!CheckPose(FVector(2400, -5600, 0), Yaw) || !CheckPose(FVector(2361.25, -5380.5, 148.75), Yaw)) return false;
         }
     }
     return true;
