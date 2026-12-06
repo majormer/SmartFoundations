@@ -192,6 +192,26 @@ public:
         FSFCounterState& State,
         int32 AccumulatedSteps,
         int32 Direction,
+        bool bRecipeModeActive,
+        bool bSpacingModeActive,
+        bool bStepsModeActive,
+        bool bStaggerModeActive,
+        bool bRotationModeActive,
+        const FSFScrollIncrements& Inc,
+        bool bUseAxisOverride = false,
+        ESFScaleAxis OverrideAxis = ESFScaleAxis::X,
+        int32 OverrideSign = +1)
+    {
+        const auto Transform = SFLatchedTransform::ResolveScalingAdjustment(
+            bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive);
+        return DispatchScalingAdjustment(State, AccumulatedSteps, Direction, Transform, bRecipeModeActive,
+            Inc, bUseAxisOverride, OverrideAxis, OverrideSign);
+    }
+
+    EValueAdjustResult DispatchScalingAdjustment(
+        FSFCounterState& State,
+        int32 AccumulatedSteps,
+        int32 Direction,
         ESFLatchedTransformMode Transform,
         bool bRecipeModeActive,
         const FSFScrollIncrements& Inc,

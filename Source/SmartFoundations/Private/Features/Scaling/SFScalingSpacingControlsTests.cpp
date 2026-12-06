@@ -270,6 +270,14 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     if (!ReadSavedIncrements(*this, Smart->CachedConfig)) return false;
     Smart->RefreshScrollIncrements();
     TestEqual(TEXT("Independent saved step-height increment in centimeters"), Smart->CachedScrollIncrements.StepsCm, 70);
+    FSFCounterState PublicEdit = Initial;
+    FSFCounterState ResolvedEdit = Initial;
+    const auto PublicResult = Smart->GridStateService->DispatchValueAdjust(PublicEdit, 1, -1,
+        false, true, false, true, false, Smart->CachedScrollIncrements);
+    const auto ResolvedResult = Smart->GridStateService->DispatchScalingAdjustment(ResolvedEdit, 1, -1,
+        ESFLatchedTransformMode::Spacing, false, Smart->CachedScrollIncrements);
+    TestTrue(TEXT("Public dispatch preserves its original mixed-hold result and default axis"),
+        PublicResult == ResolvedResult && PublicEdit.Equals(ResolvedEdit) && PublicEdit.SpacingX != Initial.SpacingX);
     Smart->PlayerRelativeControlsForTest = false;
     const float Yaws[] = {0.f, 90.f, 180.f, 270.f, 37.f};
     SendKey(Mode->Key, IE_Pressed, 1.f);

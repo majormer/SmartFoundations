@@ -35,7 +35,7 @@ bool USFSubsystem::ApplyPlacementValueAdjust(int32 Steps, int32 Direction, bool 
 {
 	// Resolving a modal key also selects its axis in the input state. Commit that selection with its value.
 	FSFCounterState Edit = CounterState;
-	const auto Result = GridStateService->DispatchValueAdjust(Edit, Steps, Direction,
+	const auto Result = GridStateService->DispatchScalingAdjustment(Edit, Steps, Direction,
 		GetEffectiveScalingAdjustment(), bRecipeModeActive,
 		CachedScrollIncrements, bUseAxisOverride, Axis, AxisSign);
 	if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)

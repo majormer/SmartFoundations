@@ -1973,13 +1973,13 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 		// Only spacing has a vertical target (steps ARE vertical; rotation is yaw; stagger's
 		// vertical key selects the family instead - handled by the caller). Extend spacing
         // includes vertical layers alongside its stable Chain/Rows frame.
-		if (DesiredSlot == ESFPlayerRelativeSlot::Vertical && !(Adjustment == ESFLatchedTransformMode::Spacing))
+		if (DesiredSlot == ESFPlayerRelativeSlot::Vertical && Adjustment != ESFLatchedTransformMode::Spacing)
 		{
 			return false;
 		}
 		*Slot = DesiredSlot;
 	}
-	else if (bExtendActive && !(Adjustment == ESFLatchedTransformMode::Spacing) && *Slot == ESFPlayerRelativeSlot::Vertical)
+	else if (bExtendActive && Adjustment != ESFLatchedTransformMode::Spacing && *Slot == ESFPlayerRelativeSlot::Vertical)
 	{
 		// A spacing slot selected before entering Extend must not keep driving Z invisibly.
 		*Slot = ESFPlayerRelativeSlot::Forward;
