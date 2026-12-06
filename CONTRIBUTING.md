@@ -21,11 +21,23 @@ Thank you for your interest in contributing to Smart! Contributions are welcome 
 
 For a change that protects stored data, see the [Restore preset writer](Source/SmartFoundations/Private/Features/Restore/SFRestoreService_PresetWrite.cpp). `SavePreset` creates a new entry. To update one, capture its revision with `GetPresetOverwriteToken`, ask the player, then pass that revision to `ReplaceConfirmedPreset` on Yes. If the file changed in the meantime, the caller must obtain fresh confirmation. The [writer tests](Source/SmartFoundations/Private/Features/Restore/SFPresetReplacementTests.cpp) check the original bytes after a failed write, and the [Panel tests](Source/SmartFoundations/Private/UI/SFInterfaceWorkflowTests.cpp) exercise the actual confirmation callbacks.
 
+For a HUD change that describes placement, find the function that decides what will build.
+For example, the wall-floodlight indicator uses the same row check as construction and the
+power quote. Its regression reads the actual HUD text for wall and pole lights, positive and
+negative row directions, and an explicit player override.
+[Row eligibility](Source/SmartFoundations/Private/Holograms/Core/SFScalingSpecExpansion.cpp) ·
+[HUD regression](Source/SmartFoundations/Private/Services/SFHudDaisyChainTests.cpp)
+
 ### World-grid alignment checks
 
 For changes to placement, guides, previews, connections, or copies of building settings, repeat the same layout at world yaws of 0°, 90°, 180°, and 270°. Add two separate comparisons. Translate the layout by a measured offset that the native snap grid cannot absorb, then rotate the layout by a supported non-cardinal angle. Use the same surface, settings, and relative positions for each comparison.
 
 Record the actual position and yaw after snapping. If the game snaps a test back onto the world grid, record that outcome and use a supported offset fixture for the off-grid check. Start with a known-good control and change one input at a time. For multiplayer previews, capture the builder and observer at the same stage, including cancellation and placement. For placed objects, verify positions, connections or copied settings as applicable, and the material charge.
+
+For player-relative controls, turn the player while keeping the layout fixed. For directional
+connections, reverse the target port while keeping the player and source fixed. Include one
+supported layout that combines translation with rotation. If the behavior changes, record
+the first failing case and its passing neighbor in a linked issue.
 
 ## Contribution License Agreement
 
