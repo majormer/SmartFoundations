@@ -31,6 +31,7 @@ SmartFoundations.AutoConnect.LiftModeSettings
 SmartFoundations.AutoConnect.LiftRoutePlanBounds
 SmartFoundations.AutoConnect.NativeSupportLength
 SmartFoundations.AutoConnect.PipeControlUnlocks
+SmartFoundations.AutoConnect.SupportPipeTier
 SmartFoundations.Camera.ExtendRestoreRunFrame
 SmartFoundations.Camera.OptionalProviderLifecycle
 SmartFoundations.Camera.RestoreMaterializedFrame

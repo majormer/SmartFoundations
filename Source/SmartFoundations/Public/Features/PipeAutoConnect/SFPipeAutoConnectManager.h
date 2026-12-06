@@ -100,6 +100,7 @@ public:
 	const TMap<AFGHologram*, TSharedPtr<FPipePreviewHelper>>& GetManifoldPipePreviews() const { return ManifoldPipePreviews; }
 
 private:
+	friend class FSFSupportPipeTierTest;
 	friend class FSFPipeEmptySearchCleanupTest;
 	friend class FSFPipeJunctionGridLifetimeTest;
 	void CleanupOrphanedPreviews(const TSet<AFGHologram*>& CurrentJunctions);

@@ -32,6 +32,7 @@ class SMARTFOUNDATIONS_API USFWalkService : public UObject
     GENERATED_BODY()
     friend class FSFWalkPanelRefreshTest;
     friend class FSFWalkDetachedPreviewTest;
+    friend class FSFSupportPipeTierTest;
 
 public:
     void Initialize(USFSubsystem* InSubsystem);
