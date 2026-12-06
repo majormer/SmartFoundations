@@ -6,6 +6,7 @@
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Holograms/Core/SFFactoryHologram.h"
 #include "Internationalization/TextLocalizationManager.h"
+#include "Internationalization/TextLocalizationResource.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/PackageName.h"
 #include "Misc/Paths.h"
@@ -45,16 +46,52 @@ bool FSFHudBeltTierTest::RunTest(const FString& Parameters)
     Smart->bConfigLoaded = true;
     Smart->AutoConnectRuntimeSettings.InitFromConfig(Smart->GetCachedConfig());
 
-    // Load the same compiled labels shipped to players. Restore the Editor's active resources afterward.
+    // Exercise the shipped rows without changing the Editor language or other targets.
     FTextLocalizationManager& Localization = FTextLocalizationManager::Get();
     Localization.WaitForAsyncTasks();
-    ON_SCOPE_EXIT { Localization.RefreshResources(); Localization.WaitForAsyncTasks(); };
+    const TSet<FTextKey> HudKeys = {
+        TEXT("HUD_Settings"), TEXT("HUD_SettingsActive"), TEXT("HUD_SettingsCurrent"), TEXT("ACSetting_Summary"),
+        TEXT("ACSetting_BeltTierMain"), TEXT("ACSetting_BeltTierToBuilding"), TEXT("ACSetting_StackableBeltTier"),
+        TEXT("SignSupportValue_Auto")};
+    FTextLocalizationResource Original;
+    ON_SCOPE_EXIT
+    {
+        Localization.UpdateFromLocalizationResource(Original);
+        for (const auto& Row : Original.Entries)
+        {
+            FString RestoredId;
+            Localization.GetLocResID(Row.Key.GetNamespace(), Row.Key.GetKey(), RestoredId);
+            const auto Text = Localization.FindDisplayString(Row.Key.GetNamespace(), Row.Key.GetKey());
+            TestTrue(TEXT("Original HUD wording restored"), Text.IsValid() && *Text == *Row.Value.LocalizedString);
+            TestEqual(TEXT("Original HUD resource restored"), RestoredId, Row.Value.LocResID.ToString());
+        }
+    };
     using ESetting = USFSubsystem::EAutoConnectSetting;
     for (const FString Language : {FString(TEXT("en")), FString(TEXT("de"))})
     {
         const FString Resource = LocalizationRoot / Language / TEXT("SmartFoundations.locres");
-        if (!TestTrue(Language + TEXT(" compiled translations exist"), FPaths::FileExists(Resource))) return false;
-        Localization.UpdateFromLocalizationResource(Resource);
+        FTextLocalizationResource Rows;
+        if (!TestTrue(Language + TEXT(" compiled translations load"), Rows.LoadFromFile(Resource, 0))) return false;
+        for (auto It = Rows.Entries.CreateIterator(); It; ++It)
+        {
+            const FTextId& Id = It.Key();
+            if (Id.GetNamespace() != TEXT("SmartFoundations") || !HudKeys.Contains(Id.GetKey()))
+            {
+                It.RemoveCurrent();
+                continue;
+            }
+            if (Language == TEXT("en"))
+            {
+                FString Origin;
+                Localization.GetLocResID(Id.GetNamespace(), Id.GetKey(), Origin);
+                const auto Saved = Localization.FindDisplayString(Id.GetNamespace(), Id.GetKey());
+                if (!TestTrue(TEXT("Original Smart HUD label is loaded"), Saved.IsValid())) return false;
+                Original.AddEntry(Id.GetNamespace(), Id.GetKey(), It.Value().SourceStringHash,
+                    Saved.ToSharedRef(), 0, FTextKey(Origin));
+            }
+        }
+        if (!TestEqual(Language + TEXT(" has every HUD label"), Rows.Entries.Num(), HudKeys.Num())) return false;
+        Localization.UpdateFromLocalizationResource(Rows);
         const FText Row = NSLOCTEXT("SmartFoundations", "HUD_Settings", "Settings: {0}");
         const FString Prefix = FText::Format(Row, FText::GetEmpty()).ToString();
         TestEqual(Language + TEXT(" compiled language is active"), Prefix,
