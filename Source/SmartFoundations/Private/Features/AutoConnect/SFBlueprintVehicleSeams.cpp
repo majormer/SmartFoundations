@@ -538,6 +538,13 @@ bool FSFBlueprintVehicleWorldTeardownTest::RunTest(const FString& Parameters)
     };
     Stage(A.Root, 1);
     Stage(B.Root, 2);
+    // A world can shut down before the native replacement's second-tick callback.
+    auto* PathA = A.World->SpawnActor<AFGVehiclePathSegment>();
+    auto* PathB = B.World->SpawnActor<AFGVehiclePathSegment>();
+    const auto OwnerA = MakeShared<FReplacementOwnership>();
+    const auto OwnerB = MakeShared<FReplacementOwnership>();
+    ReplacementOwners.Add(PathA, OwnerA);
+    ReplacementOwners.Add(PathB, OwnerB);
     auto* Orphan = A.World->SpawnActor<AFGBlueprintHologram>();
     const TWeakObjectPtr<AFGBlueprintHologram> InvalidKey(Orphan);
     Stage(Orphan, 3);
@@ -552,12 +559,17 @@ bool FSFBlueprintVehicleWorldTeardownTest::RunTest(const FString& Parameters)
     FSFBlueprintVehicleSeams::Capture(A.Root, PlanA);
     FSFBlueprintVehicleSeams::Capture(B.Root, PlanB);
     TestTrue(TEXT("World A vehicle plan retired"), PlanA.IsEmpty());
+    TestFalse(TEXT("World A retired its outstanding path replacement"), ReplacementOwners.Contains(PathA));
+    TestTrue(TEXT("World B retains its own outstanding path replacement"), ReplacementOwners.FindRef(PathB) == OwnerB);
     TestFalse(TEXT("A stale vehicle session was retired"), Sessions.Contains(InvalidKey));
     TestTrue(TEXT("World B vehicle plan remains prepared"), FSFBlueprintVehicleSeams::IsPrepared(B.Root));
     TestTrue(TEXT("World B can capture its original vehicle endpoint"),
         PlanB.Num() == 1 && PlanB[0].Tail.Cell == FIntVector(2, 0, 0));
     B.Service->Shutdown();
     TestFalse(TEXT("World B can retire its own vehicle plan"), FSFBlueprintVehicleSeams::IsPrepared(B.Root));
+    TestFalse(TEXT("World B can retire its own outstanding replacement"), ReplacementOwners.Contains(PathB));
+    ReplacementOwners.Remove(PathA);
+    ReplacementOwners.Remove(PathB);
     return !HasAnyErrors();
 }
 #endif
