@@ -11,14 +11,13 @@
 bool USFExtendService::CanOfferPanel(AFGHologram* Hologram) const
 {
     return IsValid(Hologram) && Hologram->GetBuildClass() && DetectionService
-        && DetectionService->IsValidExtendTarget(Hologram->GetBuildClass()->GetDefaultObject<AFGBuildable>());
+        && IsValidExtendTarget(Hologram->GetBuildClass()->GetDefaultObject<AFGBuildable>());
 }
 
 bool USFExtendService::CanSelectPanelSource(AFGBuildable* Source, AFGHologram* Hologram) const
 {
     return CanOfferPanel(Hologram) && IsValid(Source) && !Source->IsActorBeingDestroyed()
-        && DetectionService->IsValidExtendTarget(Source)
-        && DetectionService->DoesTypeMatch(Source, Hologram)
+        && USFExtendDetectionService::MatchSource(Source, Hologram) == ESFExtendSourceMatch::Eligible
         && Subsystem.IsValid() && !Subsystem->IsExtendDisabled();
 }
 

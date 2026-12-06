@@ -75,6 +75,7 @@ SmartFoundations.Extend.Power.ServerMergedPlan
 SmartFoundations.Extend.Power.SourceWireRotation
 SmartFoundations.Extend.RepeatedModulePose
 SmartFoundations.Extend.RouteSupports.SurvivingRoutes
+SmartFoundations.Extend.TargetEligibility
 SmartFoundations.Extend.TopologyReply.BoundedValues
 SmartFoundations.Extend.TopologyReply.ExactOwnerIdentity
 SmartFoundations.Extend.TopologyReply.NativeNetworkMaps

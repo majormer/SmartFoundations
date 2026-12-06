@@ -83,15 +83,12 @@
 #include "Buildables/FGBuildablePipeline.h"
 #include "Buildables/FGBuildablePipelineJunction.h"
 #include "Buildables/FGBuildablePipelinePump.h"  // Issue #288: Phase 3.8b pump power wiring
-#include "Buildables/FGBuildableManufacturer.h"
 #include "Buildables/FGBuildableFactory.h"
-#include "Buildables/FGBuildableGenerator.h"
 #include "Buildables/FGBuildablePowerPole.h"
 #include "Buildables/FGBuildableWire.h"
 #include "Buildables/FGBuildablePassthrough.h"
 #include "FGPowerConnectionComponent.h"
 #include "FGCircuitConnectionComponent.h"
-#include "Buildables/FGBuildableResourceExtractorBase.h"
 #include "FGFactoryConnectionComponent.h"
 #include "FGPipeConnectionComponent.h"
 #include "FGPipeSubsystem.h"
@@ -1439,43 +1436,7 @@ void USFExtendService::ClearTopology()
 
 bool USFExtendService::IsValidExtendTarget(AFGBuildable* Building) const
 {
-    // Delegate to detection service
-    if (DetectionService)
-    {
-        return DetectionService->IsValidExtendTarget(Building);
-    }
-
-    // Fallback if detection service not initialized
-    if (!IsValid(Building))
-    {
-        return false;
-    }
-
-    // Reject node-bound extractors; vanilla Water Extractors use destination validation.
-    // Water Extractors alone use the per-destination water contract below.
-    // EXCEPTION: Allow FICSMAS Gift Trees (Build_TreeGiftProducer_C) which are technically resource extractors but work with Extend
-    if (ASFWaterPumpChildHologram::IsVanillaWaterExtractor(Building->GetClass())) return true;
-
-    if (Building->IsA(AFGBuildableResourceExtractorBase::StaticClass()))
-    {
-        // check if it's a gift tree
-        if (Building->GetName().Contains(TEXT("TreeGiftProducer")))
-        {
-             return true;
-        }
-
-        return false;
-    }
-
-    // Allow power generators/plants
-    if (Building->IsA(AFGBuildableGenerator::StaticClass()))
-    {
-        return true;
-    }
-
-    // Must be a production building.
-    // NOTE: Intentionally excludes logistics (splitters/mergers/belts/pipes) as EXTEND targets.
-    return (Cast<AFGBuildableManufacturer>(Building) != nullptr);
+    return USFExtendDetectionService::SupportsSource(Building);
 }
 
 // FindPolesForConveyor and FindPolesForPipeline REMOVED
@@ -1545,14 +1506,10 @@ bool USFExtendService::TryExtendFromBuilding(AFGBuildable* HitBuilding, AFGHolog
     // STICKY EXTEND: Once committed (first scale action), Extend stays active when looking away.
     // Before committing, looking away deactivates Extend normally (allows middle-click sampling).
     // Only CleanupExtension (build gun clear, recipe change, build) tears down committed Extend.
+    const ESFExtendSourceMatch SourceMatch = USFExtendDetectionService::MatchSource(HitBuilding, SourceHologram);
     if (bHasValidTarget)
     {
-        bool bStillValid = IsValid(HitBuilding) && IsValid(SourceHologram)
-            && SourceHologram->GetBuildClass()
-            && HitBuilding->IsA(SourceHologram->GetBuildClass())
-            && IsValidExtendTarget(HitBuilding);
-
-        if (!bStillValid)
+        if (SourceMatch != ESFExtendSourceMatch::Eligible)
         {
             if (bExtendCommitted || bExtendManualHold)
             {
@@ -1586,21 +1543,20 @@ bool USFExtendService::TryExtendFromBuilding(AFGBuildable* HitBuilding, AFGHolog
         // saves. The earlier vanilla-only gate (added while auto-connect designer support was
         // unproven) is removed; #312's proxy-grouping guards remain - those are orthogonal.
 
-        UClass* HologramBuildClass = SourceHologram->GetBuildClass();
-        if (!HologramBuildClass || !HitBuilding->IsA(HologramBuildClass))
+        if (SourceMatch == ESFExtendSourceMatch::WrongBuildClass)
         {
             // [EXTEND-MP] TEMP: class mismatch is a common client failure (proxy class vs hologram build class).
             static double LastBail1 = 0; const double Now1 = FPlatformTime::Seconds();
             if (Now1 - LastBail1 > 1.0)
             {
                 UE_LOG(LogSmartExtend, Verbose, TEXT("[EXTEND-MP] activation bail: IsA mismatch - building=%s holoBuildClass=%s"),
-                    *HitBuilding->GetClass()->GetName(), HologramBuildClass ? *HologramBuildClass->GetName() : TEXT("NULL"));
+                    *HitBuilding->GetClass()->GetName(), *GetNameSafe(SourceHologram->GetBuildClass().Get()));
                 LastBail1 = Now1;
             }
             return false;
         }
 
-        if (!IsValidExtendTarget(HitBuilding))
+        if (SourceMatch == ESFExtendSourceMatch::IneligibleBuilding)
         {
             // [EXTEND-MP] TEMP: target rejected (resource extractor / not a manufacturer / detection-service check).
             static double LastBail2 = 0; const double Now2 = FPlatformTime::Seconds();
