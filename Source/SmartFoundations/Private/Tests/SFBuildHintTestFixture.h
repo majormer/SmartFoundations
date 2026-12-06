@@ -21,9 +21,9 @@ public:
         // The service discovers the active vanilla HUD globally.
         for (TObjectIterator<UUserWidget> It; It; ++It)
         {
-            if (It->IsA(Class) && It->GetName().StartsWith(TEXT("Widget_BuildMode")) && !It->IsTemplate())
+            if (IsValid(*It) && It->IsA(Class) && It->GetName().StartsWith(TEXT("Widget_BuildMode")) && !It->IsTemplate())
             {
-                Test.AddError(TEXT("Run hint verification in an Editor without an active build-mode HUD."));
+                Test.AddError(FString::Printf(TEXT("A build-mode HUD is already active: %s"), *It->GetPathName()));
                 return false;
             }
         }
@@ -62,7 +62,8 @@ public:
         if (Hints) Hints->Shutdown();
         if (Hud)
         {
-            Hud->Rename(nullptr, GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
+            const FName RetiredName = MakeUniqueObjectName(GetTransientPackage(), Hud->GetClass(), TEXT("RetiredSmartHintTest"));
+            Hud->Rename(*RetiredName.ToString(), GetTransientPackage(), REN_DontCreateRedirectors | REN_NonTransactional);
             Hud->MarkAsGarbage();
         }
     }
