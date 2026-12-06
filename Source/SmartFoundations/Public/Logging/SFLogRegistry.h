@@ -113,8 +113,8 @@ public:
 	static ESFLogVerbosity GetCategoryVerbosity(ESFLogCategory Category);
 	
 	/**
-	 * Load category verbosity settings from Config/SmartFoundationsLogging.ini
-	 * Called automatically during module startup
+	 * Apply built-in defaults and the category overrides from GGameIni.
+	 * Called automatically during module startup.
 	 */
 	static void LoadFromConfig();
 	
