@@ -11,6 +11,7 @@
 #include "Input/FGEnhancedInputComponent.h"
 #include "Input/FGInputMappingContext.h"
 #include "InputAction.h"
+#include "UserSettings/EnhancedInputUserSettings.h"
 #include "UI/SmartSettingsFormWidget.h"
 #include "UObject/UnrealType.h"
 #include "Components/SpinBox.h"
@@ -129,10 +130,9 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     USFInputRegistry::BindInputActionsToSubsystem(Smart, Input);
     UFGInputMappingContext* Authored = USFInputRegistry::GetSmartInputMappingContext();
     if (!TestNotNull(TEXT("Authored build-gun input mapping"), Authored)) return false;
-    auto* Context = DuplicateObject<UFGInputMappingContext>(Authored, GetTransientPackage());
     auto FindAction = [&](FName Name) -> const UInputAction*
     {
-        for (const auto& Mapping : Context->GetMappings())
+        for (const auto& Mapping : Authored->GetMappings())
             if (Mapping.Action && Mapping.Action->GetFName() == Name) return Mapping.Action;
         return nullptr;
     };
@@ -142,13 +142,32 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
     const auto* Wheel = FindAction(TEXT("IA_Smart_MouseWheel"));
     if (!TestNotNull(TEXT("Spacing hold mapping"), Mode) || !TestNotNull(TEXT("Increase mapping"), Increase)
         || !TestNotNull(TEXT("Decrease mapping"), Decrease) || !TestNotNull(TEXT("Wheel mapping"), Wheel)) return false;
-    Context->MapKey(Increase, EKeys::F11);
+    // The same profile API used to rebuild player bindings. This profile exists only in this test.
+    auto* Settings = NewObject<UEnhancedInputUserSettings>();
+    FPlayerMappableKeyProfileCreationArgs NewProfile;
+    NewProfile.ProfileType = UEnhancedPlayerMappableKeyProfile::StaticClass();
+    NewProfile.ProfileStringIdentifier = TEXT("SpacingFixture");
+    NewProfile.bSetAsCurrentProfile = true;
+    auto* Profile = Settings->CreateNewKeyProfile(NewProfile);
+    if (!TestNotNull(TEXT("Transient user key profile"), Profile)
+        || !TestTrue(TEXT("Authored context can register in user settings"), Settings->RegisterInputMappingContext(Authored))) return false;
+    const auto* IncreaseMapping = Authored->GetMappings().FindByPredicate([Increase](const FEnhancedActionKeyMapping& Mapping)
+    {
+        return Mapping.Action == Increase && Mapping.IsPlayerMappable();
+    });
+    if (!TestNotNull(TEXT("Increase has a player-remappable settings entry"), IncreaseMapping)) return false;
+    FMapPlayerKeyArgs Remap;
+    Remap.MappingName = IncreaseMapping->GetMappingName();
+    Remap.Slot = EPlayerMappableKeySlot::First;
+    Remap.NewKey = EKeys::F11;
+    FGameplayTagContainer Failures;
+    Settings->MapPlayerKey(Remap, Failures);
+    if (!TestTrue(TEXT("User profile accepted the alternative key"), Failures.IsEmpty())) return false;
     auto SendRemappedKey = [&]()
     {
-        for (const auto& Mapping : Context->GetMappings())
-            if (Mapping.Key == EKeys::F11 && Mapping.Action == Increase)
-                return Dispatch(Input, Mapping.Action, ETriggerEvent::Started, FInputActionValue(1.f));
-        return false;
+        TArray<FKey> Keys;
+        Profile->GetPlayerMappedKeysForRebuildControlMappings(*IncreaseMapping, Keys);
+        return Keys.Contains(EKeys::F11) && Dispatch(Input, Increase, ETriggerEvent::Started, FInputActionValue(1.f));
     };
 
     const FVector Origin(783.75, -196.5, 423.25);
@@ -185,8 +204,9 @@ bool FSFScalingSpacingControlsTest::RunTest(const FString& Parameters)
         TestTrue(TEXT("Decrease bound"), Dispatch(Input, Decrease, ETriggerEvent::Started, FInputActionValue(1.f)));
         CheckChild(TEXT("Decrease key"), 240);
     }
-    // Deliberately disconnect only the cloned mapping. The now-unbound key must not move the child.
-    Context->UnmapKey(Increase, EKeys::F11);
+    // Deliberately disconnect only the fixture profile. The now-unbound key must not move the child.
+    Settings->UnMapPlayerKey(Remap, Failures);
+    TestTrue(TEXT("User profile accepted the unbind"), Failures.IsEmpty());
     TestFalse(TEXT("Remapped key ceases to drive a disconnected action"), SendRemappedKey());
     CheckChild(TEXT("Disconnected key"), 240);
 
