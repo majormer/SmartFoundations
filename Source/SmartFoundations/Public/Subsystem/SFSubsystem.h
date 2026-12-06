@@ -1817,6 +1817,7 @@ public:
 	UClass* GetHypertubeClassFromConfig(AFGPlayerController* PlayerController);
 
 private:
+	EAutoConnectSetting ResolveSelectableAutoConnectSetting(EAutoConnectSetting Setting);
 
 	/** Load configuration from SML config system */
 	void LoadConfiguration();
