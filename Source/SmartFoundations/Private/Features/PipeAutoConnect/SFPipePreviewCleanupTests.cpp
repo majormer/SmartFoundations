@@ -118,9 +118,10 @@ bool FSFPipeJunctionGridLifetimeTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("The stale pipe leaves the middle cell's construction children"), MiddleChildren.Num(), 0);
 
         auto* Replacement = SpawnJunction(1);
+        Replacement->SetActorTransform(Middle->GetActorTransform());
         Entry->SetObjectPropertyValue(Children.GetRawPtr(0), Replacement);
         Manager.ProcessAllJunctions(Parent);
-        TestNotNull(TEXT("A replacement at the same interior position is evaluated"), FindCell(Replacement));
+        TestNotNull(TEXT("A replacement with the identical interior pose is evaluated"), FindCell(Replacement));
         TestNull(TEXT("Replacing an unconnected cell retires its transform"), FindCell(Middle));
 
         Children.RemoveValues(0);
