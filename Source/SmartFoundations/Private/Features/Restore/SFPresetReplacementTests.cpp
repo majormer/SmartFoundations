@@ -14,6 +14,10 @@ bool FSFPresetReplacementTest::RunTest(const FString&)
     FSFRestorePreset Draft;
     Draft.Name = TEXT("Legacy");
     Draft.Description = TEXT("First confirmed revision");
+    Draft.RotationZ = 37.f;
+    Draft.RotationAxis = ESFScaleAxis::Y;
+    Draft.SpacingX = 75;
+    Draft.SpacingY = -125;
     const FString Path = Files.Path(Draft.Name);
     const FString Legacy = TEXT("{\"version\":1,\"name\":\"Legacy\",\"buildingClassName\":\"\",\"createdAt\":\"2020-01-01T00:00:00Z\"}");
     if (!TestTrue(TEXT("Seed former supported schema"), FFileHelper::SaveStringToFile(Legacy, *Path))) return false;
@@ -50,6 +54,10 @@ bool FSFPresetReplacementTest::RunTest(const FString&)
     const auto Reloaded = Service->LoadPreset(Draft.Name, bFound);
     TestTrue(TEXT("Confirmed replacement reloads"), bFound);
     TestEqual(TEXT("Reloaded content is the confirmed draft"), Reloaded.Description, Draft.Description);
+    TestEqual(TEXT("Non-cardinal rotation survives replacement"), Reloaded.RotationZ, Draft.RotationZ);
+    TestTrue(TEXT("Rotation uses the selected building axis"), Reloaded.RotationAxis == Draft.RotationAxis);
+    TestEqual(TEXT("Positive local X spacing survives replacement"), Reloaded.SpacingX, Draft.SpacingX);
+    TestEqual(TEXT("Negative local Y spacing survives replacement"), Reloaded.SpacingY, Draft.SpacingY);
     TestEqual(TEXT("Replacement preserves the old creation timestamp"), Reloaded.CreatedAt, FString(TEXT("2020-01-01T00:00:00Z")));
     TArray<uint8> NewBytes;
     if (!TestTrue(TEXT("Read replacement bytes"), Files.Read(Draft.Name, NewBytes))) return false;
