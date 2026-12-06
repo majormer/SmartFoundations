@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Services/SFHudService.h"
+#include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "Holograms/Core/SFSignSupportMode.h"
 // NOTE: SFDeferredCostService removed - child holograms automatically aggregate costs via GetCost()
 #include "Subsystem/SFSubsystem.h"
@@ -651,11 +652,11 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 
 	// Issue #487: factory daisy chaining is a per-build Smart Panel override, not part of the
 	// U-held pole settings cycle (factories use U for recipes). Keep the HUD passive: show the
-	// effective value when an X chain is planned or when the player has overridden the default.
+	// effective value when a chain is planned or when the player has overridden the default.
 	if (AFGHologram* ActiveHologram = Subsystem->GetActiveHologram();
 		ActiveHologram && Subsystem->IsScaleDaisyChainAvailable(ActiveHologram))
 	{
-		const bool bPlanned = FMath::Abs(Subsystem->GetCounterState().GridCounters.X) >= 2;
+		const bool bPlanned = SFScalingSpecExpansion::HasScaleDaisyChainRow(ActiveHologram->GetBuildClass(), State);
 		if (bPlanned || Subsystem->IsScaleDaisyChainPowerOverrideDirty())
 		{
 			const bool bEnabled = Subsystem->GetAutoConnectRuntimeSettings().bScaleDaisyChainPower;
