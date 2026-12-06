@@ -71,6 +71,7 @@ SmartFoundations.Extend.TopologyReply.NativeNetworkMaps
 SmartFoundations.Extend.TopologyReply.UnreplicatedConveyors
 SmartFoundations.Extend.WaterExtractorDestinations
 SmartFoundations.Extend.WaterRootSerialization
+SmartFoundations.HUD.LocalizedBeltTierRows
 SmartFoundations.HUD.ScaleDaisyChainIndicator
 SmartFoundations.Input.LatchedTransform.DecideInput
 SmartFoundations.Input.LatchedTransform.Transition
