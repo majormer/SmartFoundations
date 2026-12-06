@@ -38,8 +38,9 @@ namespace
 
     AFGBuildable* MakeTarget(UWorld* World, const FVector& Location, bool bFloorHole)
     {
-        auto* Actor = bFloorHole ? static_cast<AFGBuildable*>(World->SpawnActor<AFGBuildablePassthrough>())
-            : World->SpawnActor<AFGBuildable>();
+        AFGBuildable* Actor = bFloorHole ? static_cast<AFGBuildable*>(World->SpawnActor<AFGBuildablePassthrough>())
+            : static_cast<AFGBuildable*>(World->SpawnActor<AFGBuildablePipeline>());
+        if (!Actor) return nullptr;
         auto* Port = NewObject<UFGPipeConnectionComponent>(Actor, TEXT("TestPort"));
         Actor->AddInstanceComponent(Port);
         Port->RegisterComponent();
@@ -113,6 +114,8 @@ bool FSFDeferredPipeWiringTest::RunTest(const FString& Parameters)
         auto* FarOrdinary = MakeTarget(A, Pos(800, 3200, -200), false);
         auto* BFloor = MakeTarget(B, Pos(0, 0, -200), true);
         auto* BOrdinary = MakeTarget(B, Pos(850, 0, 0), false);
+        if (!TestTrue(TEXT("Native target actors exist in each world"), ExplicitFloor && ExplicitOrdinary
+            && TaggedFloor && TaggedOrdinary && OffAxisFloor && FarOrdinary && BFloor && BOrdinary)) return false;
         SmartA->RegisterPipeForDeferredWiring(Explicit);
         SmartA->RegisterPipeForDeferredWiring(Explicit);
         TagOnly->Tags.Add(TEXT("SF_PipeAutoConnectChild"));
