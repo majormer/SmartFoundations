@@ -4,7 +4,7 @@
 #include "Features/Scaling/SFBeamHologramState.h"
 #include "Components/StaticMeshComponent.h"
 #include "Hologram/FGBeamHologram.h"
-#include "Subsystem/SFHologramDataService.h"
+#include "Features/Scaling/Holograms/SFNativePreviewConstruction.h"
 #include "UObject/UnrealType.h"
 
 // SP/MP DIVERGENCE MAP — beam preview materialization
@@ -120,21 +120,6 @@ AActor* ASFBeamPreviewHologram::Construct(TArray<AActor*>& OutChildren, FNetCons
 {
 	AFGBeamHologram* Parent = Cast<AFGBeamHologram>(GetParentHologram());
 	if (!IsValid(Parent) || !bGeometryReady) return nullptr;
-	const FTransform Pose = GetActorTransform();
-	AFGHologram* Native = AFGHologram::SpawnChildHologramFromRecipe(this,
-		TEXT("NativeBeamConstruction"), GetRecipe(), GetOwner(), Pose.GetLocation(), [&Pose](AFGHologram* Cell)
-		{
-			Cell->SetActorTransform(Pose);
-			Cell->Tags.AddUnique(FName(TEXT("SF_GridChild")));
-		});
-	if (!IsValid(Native)) return nullptr;
-	Native->SetConstructionInstigator(GetConstructionInstigator());
-	USFHologramDataService::MarkAsChild(Native, Parent, ESFChildHologramType::ScalingGrid);
-	SFBeamHologramState::Sync(Parent, Native);
-	Native->SetActorTransform(Pose);
-	if (Parent->GetBlueprintDesigner()) Native->SetInsideBlueprintDesigner(Parent->GetBlueprintDesigner());
-	AActor* Built = Native->Construct(OutChildren, ConstructionID);
-	for (AFGHologram* Child : Native->GetHologramChildren()) if (IsValid(Child)) Child->Destroy();
-	if (IsValid(Native)) Native->Destroy();
-	return Built;
+	return SFNativePreviewConstruction::ConstructCell(*this, *Parent, TEXT("NativeBeamConstruction"),
+		SFBeamHologramState::Sync, OutChildren, ConstructionID);
 }
