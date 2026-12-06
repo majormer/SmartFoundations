@@ -1,3 +1,4 @@
+SmartFoundations.Arrows.DeferredDetach
 SmartFoundations.AutoConnect.BlueprintHypertubePortKinds
 SmartFoundations.AutoConnect.BlueprintHypertubeTransforms
 SmartFoundations.AutoConnect.BlueprintLiftAnyFlow
@@ -25,6 +26,7 @@ SmartFoundations.AutoConnect.LiftModeSettings
 SmartFoundations.AutoConnect.LiftRoutePlanBounds
 SmartFoundations.AutoConnect.NativeSupportLength
 SmartFoundations.Camera.ExtendRestoreRunFrame
+SmartFoundations.Camera.OptionalProviderLifecycle
 SmartFoundations.Camera.RestoreMaterializedFrame
 SmartFoundations.Config.AssetParity
 SmartFoundations.Config.ShippedFallbacks

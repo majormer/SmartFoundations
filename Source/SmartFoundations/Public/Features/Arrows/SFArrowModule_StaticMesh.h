@@ -174,6 +174,7 @@ public:
 	void SetLabelsVisible(bool bVisible);
 
 private:
+    friend class FSFArrowDeferredDetachTest;
 	// ===== Arrow Head Components (Cone) =====
 	TWeakObjectPtr<UStaticMeshComponent> ArrowX;
 	TWeakObjectPtr<UStaticMeshComponent> ArrowY;
