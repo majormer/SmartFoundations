@@ -361,58 +361,9 @@ void USFUpgradeExecutionService::Cleanup()
 	UE_LOG(LogSmartUpgrade, Verbose, TEXT("UpgradeExecutionService: Cleaned up"));
 }
 
-void USFUpgradeExecutionService::Tick(float DeltaTime)
+void USFUpgradeExecutionService::Tick(float)
 {
-	// No longer used - processing moved to timer callback to avoid parallel tick conflicts
-}
-
-void USFUpgradeExecutionService::ProcessUpgradeTimer()
-{
-	if (!bUpgradeInProgress || PendingUpgrades.Num() == 0)
-	{
-		return;
-	}
-
-	UWorld* World = Subsystem ? Subsystem->GetWorld() : nullptr;
-
-	// Process one item per timer callback
-	if (CurrentUpgradeIndex < PendingUpgrades.Num())
-	{
-		AFGBuildable* Buildable = PendingUpgrades[CurrentUpgradeIndex];
-
-		if (IsValid(Buildable))
-		{
-            TStrongObjectPtr<AFGBuildable> KeepTargetAlive(Buildable);
-			TSubclassOf<UFGRecipe> TargetRecipe = GetTargetRecipeForBuildable(Buildable, CurrentTargetRecipe);
-			if (TargetRecipe && ProcessSingleUpgrade(Buildable, TargetRecipe))
-			{
-				WorkingResult.SuccessCount++;
-				// Chain rebuild is now batched at end in CompleteUpgrade() to avoid
-				// race conditions with parallel factory tick during large batch upgrades
-			}
-			else
-			{
-				WorkingResult.FailCount++;
-			}
-		}
-		else
-		{
-			WorkingResult.SkipCount++;
-		}
-
-		WorkingResult.TotalProcessed++;
-		CurrentUpgradeIndex++;
-	}
-
-	// Broadcast progress
-	float Progress = static_cast<float>(CurrentUpgradeIndex) / static_cast<float>(PendingUpgrades.Num());
-	OnUpgradeProgressUpdated.Broadcast(Progress, WorkingResult.SuccessCount, PendingUpgrades.Num());
-
-	// Check if complete
-	if (CurrentUpgradeIndex >= PendingUpgrades.Num())
-	{
-		CompleteUpgrade();
-	}
+	// Retained for native callers. StartUpgrade dispatches the batch.
 }
 
 void USFUpgradeExecutionService::StartUpgrade(const FSFUpgradeExecutionParams& Requested)
@@ -516,7 +467,6 @@ void USFUpgradeExecutionService::StartUpgrade(const FSFUpgradeExecutionParams& R
 	WorkingResult.RequestId = Params.RequestId;
 	WorkingResult.RequestSequence = Params.RequestSequence;
 	WorkingResult.AuthorityWorldGeneration = Params.AuthorityWorldGeneration;
-	CurrentUpgradeIndex = 0;
 	PendingUpgrades.Empty();
 	CachedChainConveyors.Empty();
 	bChainCached = false;
@@ -657,19 +607,12 @@ void USFUpgradeExecutionService::CancelUpgrade()
 		return;
 	}
 
-	// Stop the timer
-	if (UWorld* World = Subsystem ? Subsystem->GetWorld() : nullptr)
-	{
-		World->GetTimerManager().ClearTimer(UpgradeTimerHandle);
-	}
-
 	bUpgradeInProgress = false;
 	WorkingResult.bCompleted = false;
 	WorkingResult.ErrorMessage = NSLOCTEXT("SmartFoundations", "Upgrade_Cancelled", "Cancelled by user").ToString();
 	LastResult = WorkingResult;
 
 	PendingUpgrades.Empty();
-	CurrentUpgradeIndex = 0;
 
 	OnUpgradeExecutionCompleted.Broadcast(LastResult);
 	UE_LOG(LogSmartUpgrade, Verbose, TEXT("UpgradeExecutionService: Upgrade cancelled after %d items"), WorkingResult.TotalProcessed);
@@ -1888,12 +1831,7 @@ bool USFUpgradeExecutionService::IsConstructingPowerReplacement(const UWorld* Wo
 
 void USFUpgradeExecutionService::CompleteUpgrade()
 {
-	// Stop the timer
 	UWorld* World = Subsystem ? Subsystem->GetWorld() : nullptr;
-	if (World)
-	{
-		World->GetTimerManager().ClearTimer(UpgradeTimerHandle);
-	}
 
 	// Fix connections between conveyors that were both upgraded in this batch
 	// (e.g., two lifts connected to each other - both need to point to the new versions)
@@ -1974,7 +1912,6 @@ void USFUpgradeExecutionService::CompleteUpgrade()
         SavedConnectionPairs.Empty();
         SavedPipeConnectionPairs.Empty();
         ExpectedConnectionEdges.Empty();
-        CurrentUpgradeIndex = 0;
     }
     else
     {

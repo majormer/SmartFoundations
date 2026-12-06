@@ -337,11 +337,7 @@ void USmartSettingsFormWidget::OnImportFromExtendClicked()
 
 void USmartSettingsFormWidget::OnPresetSelectionChanged(FString SelectedItem, ESelectInfo::Type SelectionType)
 {
-    // #427: selecting ONLY shows details (read-only pane). The old auto-load into the panel is
-    // gone - it made users believe selection had already applied the preset. Loading is now the
-    // explicit "Load to Panel" action; committing is "Apply & Build". Note: the old
-    // UpdateRestorePresetDetails is deliberately NOT called - it wrote the selected preset's
-    // description into the AUTHORING input (the overloaded-description-box bug).
+    // Selection only updates the details pane. Load to Panel stages the selected preset for editing.
     UpdateGridPresetDetails(SelectedItem);
 }
 
@@ -453,49 +449,6 @@ void USmartSettingsFormWidget::RefreshPresetDropdown(const FString& PreferredSel
         PresetDropdown->SetSelectedOption(SelectionToApply);
     }
     UpdateGridPresetDetails(SelectionToApply);
-}
-
-void USmartSettingsFormWidget::UpdateRestorePresetDetails(const FString& PresetName)
-{
-    if (!CachedSubsystem.IsValid())
-    {
-        return;
-    }
-
-    if (PresetName.IsEmpty())
-    {
-        if (PresetDescriptionInput)
-        {
-            PresetDescriptionInput->SetText(FText::GetEmpty());
-        }
-        if (PresetCreatedAtValue)
-        {
-            PresetCreatedAtValue->SetText(LOCTEXT("Panel_Restore_NotSaved", "Not saved"));
-        }
-        return;
-    }
-
-    USFRestoreService* RestoreSvc = CachedSubsystem->GetRestoreService();
-    if (!RestoreSvc)
-    {
-        return;
-    }
-
-    bool bFound = false;
-    const FSFRestorePreset Preset = RestoreSvc->LoadPreset(PresetName, bFound);
-    if (!bFound)
-    {
-        return;
-    }
-
-    if (PresetDescriptionInput)
-    {
-        PresetDescriptionInput->SetText(FText::FromString(Preset.Description));
-    }
-    if (PresetCreatedAtValue)
-    {
-        PresetCreatedAtValue->SetText(FText::FromString(FormatPresetTimestampForDisplay(Preset.CreatedAt)));
-    }
 }
 
 void USmartSettingsFormWidget::PopulateSmartPanelFromPreset(const FSFRestorePreset& Preset)

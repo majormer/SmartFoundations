@@ -315,7 +315,7 @@ Current flow:
 11. Abort remaining targets if materials run out.
 12. Call `CompleteUpgrade`.
 
-Older docs said execution should be throttled N items per tick. That is no longer the active implementation. The timer-era functions and constants still exist, but the current code processes synchronously because async/timer upgrades allowed factory tick workers to observe partially upgraded conveyor state.
+Upgrade processes each batch synchronously. Spreading replacements across timer ticks allowed factory workers to observe a partially upgraded conveyor network.
 
 ---
 

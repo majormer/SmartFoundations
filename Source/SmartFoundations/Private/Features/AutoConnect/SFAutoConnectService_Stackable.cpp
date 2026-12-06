@@ -1585,7 +1585,6 @@ void USFAutoConnectService::ClearAllPowerPreviews()
 		if (Pair.Value.IsValid())
 		{
 			Pair.Value->ClearPowerLinePreviews();
-			Pair.Value->ClearAllReservations();
 			Pair.Value->ResetSpacingState();
 		}
 	}
@@ -1733,49 +1732,6 @@ TArray<FPowerPoleGridNode> USFAutoConnectService::AnalyzeGridTopology(const TArr
 	}
 	
 	return GridNodes;
-}
-
-bool USFAutoConnectService::AreGridAxisNeighbors(AFGHologram* PoleA, AFGHologram* PoleB, 
-	const FVector& GridXAxis, const FVector& GridYAxis, bool bXAxis)
-{
-	if (!PoleA || !PoleB)
-	{
-		return false;
-	}
-	
-	FVector PosA = PoleA->GetActorLocation();
-	FVector PosB = PoleB->GetActorLocation();
-	
-	// Maximum connection distance: 100m (10000cm)
-	float Distance = FVector::Dist(PosA, PosB);
-	if (Distance > 10000.0f)
-	{
-		return false;
-	}
-	
-	FVector Delta = PosB - PosA;
-	
-	// Project delta onto grid axes
-	// GridXAxis = Forward (columns), GridYAxis = Right (rows)
-	float DeltaGridX = FVector::DotProduct(Delta, GridXAxis);  // Component along grid X (Forward)
-	float DeltaGridY = FVector::DotProduct(Delta, GridYAxis);  // Component along grid Y (Right)
-	float DeltaZ = Delta.Z; // Z is always world Z (height)
-	
-	// Tolerance for "same axis" detection (1m = 100cm)
-	const float AxisTolerance = 100.0f;
-	
-	if (bXAxis)
-	{
-		// X-axis neighbors: Small Y component and Z difference, significant X component
-		// This checks if they're on the same axis, but NOT if they're immediate neighbors
-		// The immediate neighbor check is done in ConnectPoleToNeighbors by finding closest
-		return FMath::Abs(DeltaGridY) < AxisTolerance && FMath::Abs(DeltaZ) < AxisTolerance;
-	}
-	else
-	{
-		// Y-axis neighbors: Small X component and Z difference, significant Y component
-		return FMath::Abs(DeltaGridX) < AxisTolerance && FMath::Abs(DeltaZ) < AxisTolerance;
-	}
 }
 
 int32 USFAutoConnectService::CalculateCableCost(float Distance)

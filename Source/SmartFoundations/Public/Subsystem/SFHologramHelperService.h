@@ -515,28 +515,6 @@ private:
 	 */
 	void CompleteBatchReposition();
 
-	/**
-	 * Spawn a single child hologram at specified position/rotation.
-	 *
-	 * VANILLA-DELEGATE path (Tier 3, docs/Features/Scaling/DESIGN_Scaling_ChildTypeSelection.md):
-	 * spawns the recipe's own vanilla hologram class. Only STACKABLE conveyor/pipe/hypertube
-	 * supports use this - their vanilla holograms carry stack/connection behavior the stackable
-	 * AC preview depends on (#341/#354/#364). Vanilla children have no drift override and rely
-	 * on the intended-transform re-apply to hold position.
-	 *
-	 * @param ParentHologram Parent to spawn from
-	 * @param ChildName Unique name for child (prevents collision assertions)
-	 * @param Position World position for child
-	 * @param Rotation World rotation for child
-	 * @return Spawned child hologram, or nullptr if failed
-	 */
-	AFGHologram* SpawnChildHologram(
-		AFGHologram* ParentHologram,
-		FName ChildName,
-		const FVector& Position,
-		const FRotator& Rotation
-	);
-
 public:
 	/**
 	 * #418 Tier 1 (docs/Features/Scaling/DESIGN_Scaling_ChildTypeSelection.md): spawn the generic

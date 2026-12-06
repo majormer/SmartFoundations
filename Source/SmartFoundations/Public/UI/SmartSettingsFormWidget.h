@@ -571,8 +571,7 @@ private:
     UCanvasPanelSlot* BackgroundPanelSlot = nullptr;
     UCanvasPanelSlot* RestoreSidePanelSlot = nullptr;
 
-    // Issue #231: Snapshot all SpinBox values on any change. On commit, UMG may
-    // overwrite internal values from stale text. We restore from our snapshot.
+    // Retained for native layout compatibility. Programmatic updates use the guard below.
     TMap<USpinBox*, float> SpinBoxValueSnapshot;
     bool bRestoringSpinBoxValues = false;
 
@@ -733,9 +732,6 @@ private:
 
     // Refresh the preset dropdown from disk
     void RefreshPresetDropdown(const FString& PreferredSelection = FString());
-
-    // Update description/timestamp display for the selected preset
-    void UpdateRestorePresetDetails(const FString& PresetName);
 
     // Populate the main Smart Panel counter inputs from a selected Restore preset without applying them yet
     void PopulateSmartPanelFromPreset(const FSFRestorePreset& Preset);

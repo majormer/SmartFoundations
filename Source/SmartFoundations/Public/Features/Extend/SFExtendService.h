@@ -719,7 +719,7 @@ private:
     UPROPERTY()
     TWeakObjectPtr<AFGHologram> CurrentExtendHologram;
 
-    /** Counters for unique child hologram naming (NEVER reset - engine uses name TMap that persists) */
+    // These retired naming counters retain the layout published in 35.1.7.
     int32 ExtendDistributorCounter = 0;
     int32 ExtendMergerCounter = 0;
     int32 ExtendInputBeltCounter = 0;
@@ -728,7 +728,6 @@ private:
     int32 ExtendInputPipeCounter = 0;
     int32 ExtendOutputPipeCounter = 0;
 
-    /** Counter for unique lift hologram naming */
     int32 ExtendInputLiftCounter = 0;
     int32 ExtendOutputLiftCounter = 0;
 
@@ -736,21 +735,16 @@ private:
     /** Key: ChainId, Value: Map of ChainIndex to built conveyor (belt or lift) */
     TMap<int32, TMap<int32, AFGBuildableConveyorBase*>> BuiltChainElements;
 
-    /** Track which chains are input vs output for connection direction */
+    // Retired direction map kept for the published native layout.
     TMap<int32, bool> ChainIsInputMap;
 
     // ==================== Hologram Connection Wiring (prevents child pole spawning) ====================
 
-    /** Per-chain tracking of pipe holograms in spawn order (ChainId â†’ array of pipe holograms) */
+    // Native clients compiled with the published header access later fields inline.
+    // Keep these four retired preview maps in their original slots until an ABI break.
     TMap<int32, TArray<ASFPipelineHologram*>> PipeChainHologramMap;
-
-    /** Junction hologram for each pipe chain (ChainId â†’ junction hologram) */
     TMap<int32, class ASFPipelineJunctionChildHologram*> PipeChainJunctionMap;
-
-    /** Unified chain map for all conveyors (belts + lifts) indexed by position (ChainId â†’ ChainIndex â†’ Hologram) */
     TMap<int32, TMap<int32, AFGHologram*>> UnifiedConveyorChainMap;
-
-    /** Distributor hologram for each belt chain (ChainId â†’ distributor hologram) */
     TMap<int32, AFGHologram*> BeltChainDistributorMap;
 
     /** Built conveyor buildables per chain, indexed by position (ChainId â†’ (Index â†’ Conveyor)) */
@@ -780,9 +774,6 @@ private:
     /** Distributor connector name per chain (ChainId â†’ ConnectorName like "Output1", "Output2") */
     /** Used during Construct() to find the correct output on the cloned distributor */
     TMap<int32, FName> DistributorConnectorNameByChain;
-
-    // WirePipeChainConnections / WireBeltChainConnections / FindPipe/FactoryConnectionByIndex
-    // moved to USFExtendWiringService (slice E2a).
 
     /** Clear all connection wiring tracking maps (forwards to WiringService) */
     void ClearConnectionWiringMaps();

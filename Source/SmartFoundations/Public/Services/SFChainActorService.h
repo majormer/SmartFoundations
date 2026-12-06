@@ -7,7 +7,6 @@
 #include "SFChainActorService.generated.h"
 
 class USFSubsystem;
-class AFGBuildableSubsystem;
 class AFGConveyorChainActor;
 class AFGBuildableConveyorBase;
 struct FConveyorTickGroup;
@@ -150,8 +149,6 @@ public:
         const AFGConveyorChainActor* Zombie, const FString& Phase,
         const TArray<TPair<FString, FString>>& PreMigrateBackptrs = TArray<TPair<FString, FString>>()) const;
 private:
-    AFGBuildableSubsystem* GetBuildableSubsystem() const;
-
     UPROPERTY()
     TWeakObjectPtr<USFSubsystem> Subsystem;
 };

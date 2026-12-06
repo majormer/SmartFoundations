@@ -9,7 +9,6 @@
 #include "Core/Net/SFNetworkHelper.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Engine/StaticMesh.h"
-#include "UObject/ConstructorHelpers.h"
 #include "TimerManager.h"
 #include "Engine/World.h"
 #include "Hologram/FGHologram.h"
@@ -705,26 +704,6 @@ void FSFArrowModule_StaticMesh::SetArrowConfig(const FArrowConfig& NewConfig)
 	Config = NewConfig;
 }
 
-ELastAxisInput FSFArrowModule_StaticMesh::CalculateHighlightedAxis() const
-{
-	// Priority 1: Modifier keys override LastAxis
-	if (bLeftShiftPressed && bLeftCtrlPressed)
-	{
-		return ELastAxisInput::Z;
-	}
-	else if (bLeftShiftPressed)
-	{
-		return ELastAxisInput::X;
-	}
-	else if (bLeftCtrlPressed)
-	{
-		return ELastAxisInput::Y;
-	}
-
-	// Priority 2: Use LastAxis
-	return CurrentLastAxis;
-}
-
 void FSFArrowModule_StaticMesh::UpdateSingleArrow(
 	UStaticMeshComponent* Head,
 	UStaticMeshComponent* Shaft,
@@ -777,34 +756,6 @@ void FSFArrowModule_StaticMesh::UpdateSingleArrow(
 	Head->SetRelativeRotation(RelativeRotation);
 	Head->SetRelativeScale3D(FVector(HeadThickness, HeadThickness, HeadLengthScale));
 	Head->UpdateComponentToWorld();
-}
-
-bool FSFArrowModule_StaticMesh::LoadAssets()
-{
-	// Load arrow mesh from engine
-	// Using a simple cone primitive - guaranteed to exist
-	ArrowMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cone"));
-	
-	if (!ArrowMesh.IsValid())
-	{
-		UE_LOG(LogSmartArrows, Verbose, TEXT("Failed to load arrow mesh from /Engine/BasicShapes/Cone"));
-		return false;
-	}
-
-	// Load or create basic material
-	// For now, we'll use a simple unlit material
-	// TODO: Create proper materials in Content if needed
-	MaterialX = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial"));
-	MaterialY = MaterialX;
-	MaterialZ = MaterialX;
-
-	if (!MaterialX.IsValid())
-	{
-		UE_LOG(LogSmartArrows, Verbose, TEXT("Failed to load material, arrows will use default"));
-	}
-
-	UE_LOG(LogSmartArrows, Verbose, TEXT("FSFArrowModule_StaticMesh: Assets loaded successfully"));
-	return true;
 }
 
 UStaticMeshComponent* FSFArrowModule_StaticMesh::CreateArrowComponent(UObject* Outer, const FName& Name)
@@ -1249,70 +1200,6 @@ FVector FSFArrowModule_StaticMesh::GetBuildableSize() const
 	
 	
 	return DetectedSize;
-}
-
-float FSFArrowModule_StaticMesh::CalculateHighestChildZ() const
-{
-	
-	// Check if we have subsystem reference
-	if (!SubsystemRef.IsValid())
-	{
-		return 200.0f;  // Default single foundation height
-	}
-	
-	
-	// Get active hologram from subsystem
-	AFGHologram* ActiveHologram = SubsystemRef->GetActiveHologram();
-	if (!ActiveHologram)
-	{
-		return 200.0f;  // Default single foundation height
-	}
-	
-	
-	// Get hologram children to determine grid structure
-	const TArray<AFGHologram*>& Children = ActiveHologram->GetHologramChildren();
-	
-	if (Children.Num() == 0)
-	{
-		// Single hologram - use its height
-		FVector BuildableSize = GetBuildableSize();
-		return BuildableSize.Z;
-	}
-	
-	// Multi-hologram grid - find highest child
-	float HighestZ = 0.0f;
-	FVector BuildableSize = GetBuildableSize();
-	
-	
-	for (int32 i = 0; i < Children.Num(); i++)
-	{
-		AFGHologram* Child = Children[i];
-		if (!Child) 
-		{
-			continue;
-		}
-		
-		// Get child's world position
-		FVector ChildPosition = Child->GetActorLocation();
-		
-		// Calculate child's top Z (position + half height)
-		float ChildTopZ = ChildPosition.Z + (BuildableSize.Z / 2.0f);
-		
-		
-		if (ChildTopZ > HighestZ)
-		{
-			HighestZ = ChildTopZ;
-		}
-	}
-	
-	// If no valid children found, use base height
-	if (HighestZ == 0.0f)
-	{
-		HighestZ = BuildableSize.Z;
-	}
-	
-	
-	return HighestZ;
 }
 
 #undef LOCTEXT_NAMESPACE

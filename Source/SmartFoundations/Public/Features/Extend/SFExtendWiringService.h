@@ -1,25 +1,5 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
-/**
- * SFExtendWiringService - Post-Build Connection Wiring Interface
- * 
- * Provides a service interface for post-build connection wiring in EXTEND feature.
- * 
- * Current Implementation (Dec 2025):
- * - This service acts as a facade/interface for wiring operations
- * - Actual wiring logic remains in SFExtendService due to tight coupling with:
- *   - Built element tracking maps (populated during hologram Construct())
- *   - Topology data access
- *   - JSON-based wiring manifest
- * 
- * Future Migration:
- * - Move tracking maps to this service
- * - Move wiring implementation here
- * - SFExtendService would then delegate to this service
- * 
- * Part of EXTEND feature refactor (Dec 2025).
- */
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -31,17 +11,11 @@ class AFGBuildable;
 class AFGBuildableFactory;
 class AFGBuildableConveyorBase;
 class AFGBuildablePipeline;
-class AFGBuildableConveyorBelt;
-class AFGHologram;
 class UFGPipeConnectionComponentBase;
-class UFGFactoryConnectionComponent;
 class USFSubsystem;
 class USFExtendService;
 
-/**
- * Service interface for post-build connection wiring in EXTEND feature.
- * Currently delegates to SFExtendService; future versions will own the implementation.
- */
+/** Applies post-build Extend connections using the actors recorded by USFExtendService. */
 UCLASS()
 class SMARTFOUNDATIONS_API USFExtendWiringService : public UObject
 {
@@ -68,7 +42,7 @@ public:
     /** Clear all connection wiring tracking maps */
     void ClearConnectionWiringMaps();
 
-    /** Connect all chain elements (belts/lifts) after they've been built (deferred post-build) */
+    /** Compatibility notification. The owning construction operation applies the captured graph. */
     void ConnectAllChainElements(AFGBuildableFactory* NewFactory);
 
     // ==================== Manifold connections (slice E2 unit G) ====================
@@ -96,23 +70,11 @@ public:
     void WireBuiltChildConnections(AFGBuildableFactory* NewFactory);
 
 private:
-    /** Wire up pipe hologram connections after all holograms in a chain are spawned */
-    void WirePipeChainConnections(int32 ChainId, AFGHologram* ParentHologram, bool bIsInputChain);
-
-    /** Wire up belt hologram connections after all holograms in a chain are spawned */
-    void WireBeltChainConnections(int32 ChainId, AFGHologram* ParentHologram, bool bIsInputChain);
-
-    /** Find a pipe connection component on a hologram by index (0 or 1) */
-    UFGPipeConnectionComponentBase* FindPipeConnectionByIndex(AFGHologram* Hologram, int32 Index) const;
-
-    /** Find a factory connection component on a hologram by index (0 or 1) */
-    UFGFactoryConnectionComponent* FindFactoryConnectionByIndex(AFGHologram* Hologram, int32 Index) const;
-
     /** Owning subsystem */
     UPROPERTY()
     TWeakObjectPtr<USFSubsystem> Subsystem;
 
-    /** Parent extend service (owns wiring implementation for now) */
+    /** Owns the shared construction and connection records. */
     UPROPERTY()
     TObjectPtr<USFExtendService> ExtendService = nullptr;
 };

@@ -62,8 +62,5 @@ protected:
 	virtual FVector GetConnectorLocation(UFGPipeConnectionComponent* Connector) const override;
 
 private:
-	void UpdateSplineEndpoints(UFGPipeConnectionComponent* Start, UFGPipeConnectionComponent* End);
-
-private:
 	bool bPipeWithIndicator = true;  // true=Normal (with indicators), false=Clean (no indicators)
 };

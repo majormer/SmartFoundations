@@ -503,58 +503,6 @@ UFGPipeConnectionComponentBase* FSFWiringManifest::FindPipeConnection(AActor* Ac
     return nullptr;
 }
 
-bool FSFWiringManifest::WireBeltConnection(const FSFWiringConnection& Connection, UWorld* World) const
-{
-    AActor* SourceActor = Connection.Source.ResolvedActor;
-    AActor* TargetActor = Connection.Target.ResolvedActor;
-
-    if (!SourceActor || !TargetActor)
-    {
-        SF_EXTEND_DIAGNOSTIC_LOG(LogSmartExtend, Warning, TEXT("🔌 WIRE BELT: Failed - actors not resolved for %s"),
-            *Connection.Description);
-        return false;
-    }
-
-    UFGFactoryConnectionComponent* SourceConn = FindBeltConnection(SourceActor, Connection.Source.Connector);
-    UFGFactoryConnectionComponent* TargetConn = FindBeltConnection(TargetActor, Connection.Target.Connector);
-
-    if (!SourceConn)
-    {
-        SF_EXTEND_DIAGNOSTIC_LOG(LogSmartExtend, Warning, TEXT("🔌 WIRE BELT: Source connector %s not found on %s"),
-            *Connection.Source.Connector, *SourceActor->GetName());
-        return false;
-    }
-
-    if (!TargetConn)
-    {
-        SF_EXTEND_DIAGNOSTIC_LOG(LogSmartExtend, Warning, TEXT("🔌 WIRE BELT: Target connector %s not found on %s"),
-            *Connection.Target.Connector, *TargetActor->GetName());
-        return false;
-    }
-
-    // Check if already connected
-    if (SourceConn->IsConnected())
-    {
-        UE_LOG(LogSmartExtend, VeryVerbose, TEXT("🔌 WIRE BELT: %s already connected, skipping"),
-            *Connection.Description);
-        return true; // Not a failure, just already done
-    }
-
-    // Check compatibility
-    if (!SourceConn->CanConnectTo(TargetConn))
-    {
-        SF_EXTEND_DIAGNOSTIC_LOG(LogSmartExtend, Warning, TEXT("🔌 WIRE BELT: Cannot connect %s - incompatible"),
-            *Connection.Description);
-        return false;
-    }
-
-    // Wire the connection
-    SourceConn->SetConnection(TargetConn);
-
-    UE_LOG(LogSmartExtend, VeryVerbose, TEXT("🔌 WIRE BELT: ✅ %s"), *Connection.Description);
-    return true;
-}
-
 bool FSFWiringManifest::WirePipeConnection(const FSFWiringConnection& Connection, UWorld* World) const
 {
     AActor* SourceActor = Connection.Source.ResolvedActor;
