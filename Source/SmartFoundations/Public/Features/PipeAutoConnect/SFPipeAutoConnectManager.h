@@ -103,6 +103,7 @@ private:
 	friend class FSFSupportPipeTierTest;
 	friend class FSFPipeEmptySearchCleanupTest;
 	friend class FSFPipeJunctionGridLifetimeTest;
+	friend class FSFPipeManifoldRowsTest;
 	void CleanupOrphanedPreviews(const TSet<AFGHologram*>& CurrentJunctions);
 	struct FEvaluatedJunction
 	{
@@ -170,7 +171,8 @@ private:
 		AFGHologram* SourceJunction,
 		AFGHologram* TargetJunction,
 		UFGPipeConnectionComponent*& OutSourceConnector,
-		UFGPipeConnectionComponent*& OutTargetConnector);
+		UFGPipeConnectionComponent*& OutTargetConnector,
+		const TSet<UFGPipeConnectionComponent*>& Claimed = {});
 
 	USFSubsystem* Subsystem = nullptr;
 	USFAutoConnectService* AutoConnectService = nullptr;

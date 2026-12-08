@@ -1,10 +1,13 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/PipeAutoConnect/SFPipeAutoConnectManager.h"
+#include "Features/PipeAutoConnect/SFPipeManifoldRows.h"
+#include "Features/Scaling/SFGridCoordComponent.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Holograms/Logistics/SFPipelineJunctionChildHologram.h"
 #include "Holograms/Logistics/SFPipelineHologram.h"
 #include "Subsystem/SFSubsystem.h"
 #include "Components/SceneComponent.h"
+#include "FGPipeConnectionComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/World.h"
 #include "UObject/UnrealType.h"
@@ -12,6 +15,143 @@
 #include "Misc/ScopeExit.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFPipeManifoldRowsTest, "SmartFoundations.PipeAutoConnect.ManifoldRows",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFPipeManifoldRowsTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    if (!TestNotNull(TEXT("Scratch world"), World)) return false;
+    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    UClass* Tee = LoadClass<AActor>(nullptr,
+        TEXT("/Game/FactoryGame/Buildable/Factory/PipeJunction/Build_PipelineJunction_T.Build_PipelineJunction_T_C"));
+    if (!TestNotNull(TEXT("Vanilla tee"), Tee)) return false;
+    auto* BuildClass = FindFProperty<FClassProperty>(AFGHologram::StaticClass(), TEXT("mBuildClass"));
+    if (!TestNotNull(TEXT("Hologram build class"), BuildClass)) return false;
+    FSFPipeAutoConnectManager Manager;
+    auto MakeTee = [&](const FVector& Position, const FRotator& Rotation)
+    {
+        auto* Junction = World->SpawnActor<ASFPipelineJunctionChildHologram>();
+        if (!Junction->GetRootComponent())
+        {
+            auto* Root = NewObject<USceneComponent>(Junction);
+            Junction->SetRootComponent(Root);
+            Root->RegisterComponent();
+        }
+        Junction->SetActorLocationAndRotation(Position, Rotation);
+        BuildClass->SetObjectPropertyValue_InContainer(Junction, Tee);
+        const FName Names[] = {TEXT("Connection0"), TEXT("Connection1"), TEXT("Connection2")};
+        const float LocalYaw[] = {180.f, 0.f, -90.f};
+        for (int32 Index = 0; Index < 3; ++Index)
+        {
+            auto* Port = NewObject<UFGPipeConnectionComponent>(Junction, Names[Index]);
+            Junction->AddInstanceComponent(Port);
+            Port->SetupAttachment(Junction->GetRootComponent());
+            Port->SetRelativeRotation(FRotator(0, LocalYaw[Index], 0));
+            Port->RegisterComponent();
+        }
+        Manager.ParentConnectorNames.Add(Junction, TEXT("Connection2"));
+        return Junction;
+    };
+    for (const double Yaw : {0., 90., 180., 270., 37.})
+    {
+        const FRotator Rotation(0, Yaw, 0);
+        const FVector Origin(937, -1571, 283);
+        auto* Source = MakeTee(Origin, Rotation);
+        auto Check = [&](const FVector& Offset, bool Expected, const TCHAR* Label)
+        {
+            auto* Target = MakeTee(Origin + Rotation.RotateVector(Offset), Rotation);
+            UFGPipeConnectionComponent* From = nullptr;
+            UFGPipeConnectionComponent* To = nullptr;
+            Manager.FindBestManifoldConnectorPair(Source, Target, From, To);
+            const FString Case = FString::Printf(TEXT("%s at %.0f degrees"), Label, Yaw);
+            TestEqual(Case, From != nullptr && To != nullptr, Expected);
+            if (Expected && From && To)
+            {
+                TestEqual(Case + TEXT(" source mouth"), From->GetFName(), FName(TEXT("Connection1")));
+                TestEqual(Case + TEXT(" target mouth"), To->GetFName(), FName(TEXT("Connection0")));
+            }
+        };
+        Check(FVector(800, 0, 0), true, TEXT("Straight manifold"));
+        Check(FVector(800, 0, 100), true, TEXT("Gently stepped manifold"));
+        TArray<AFGHologram*> Grid;
+        for (int32 Column = 3; Column >= 0; --Column)
+        {
+            for (int32 Level = 0; Level < 2; ++Level)
+            {
+                for (int32 Row = 0; Row < 5; ++Row)
+                {
+                    const FIntVector Cell(Column, Row, Level);
+                    auto* TeeActor = Cell == FIntVector::ZeroValue ? Source :
+                        MakeTee(Origin + Rotation.RotateVector(FVector(Column*800, Row*800, Level*1200)), Rotation);
+                    if (TeeActor != Source) USFGridCoordComponent::AssignCell(TeeActor, Cell);
+                    Grid.Add(TeeActor);
+                }
+            }
+        }
+        TArray<SFPipeManifold::FRow> Rows;
+        SFPipeManifold::AppendRows(TEXT("Input0"), Grid, Source, Manager.ParentConnectorNames, Rows);
+        TestEqual(TEXT("Five rows on each of two floors"), Rows.Num(), 10);
+        TSet<UFGPipeConnectionComponent*> Claimed;
+        int32 Links = 0;
+        for (const auto& Row : Rows)
+        {
+            TestEqual(TEXT("Four tees in each row"), Row.Junctions.Num(), 4);
+            for (int32 Index = 1; Index < Row.Junctions.Num(); ++Index)
+            {
+                auto* Previous = Row.Junctions[Index-1];
+                auto* Next = Row.Junctions[Index];
+                const FVector Step = Rotation.UnrotateVector(Next->GetActorLocation()-Previous->GetActorLocation());
+                TestTrue(TEXT("Connection goes to the next tee on the same floor and in the same row"), Step.Equals(FVector(800,0,0), .01));
+                UFGPipeConnectionComponent *From = nullptr, *To = nullptr;
+                Manager.FindBestManifoldConnectorPair(Previous, Next, From, To, Claimed);
+                if (!TestNotNull(TEXT("Free source mouth"), From) || !TestNotNull(TEXT("Free target mouth"), To)) continue;
+                Claimed.Add(From); Claimed.Add(To); ++Links;
+                Manager.FindBestManifoldConnectorPair(Previous, Next, From, To, Claimed);
+                TestTrue(TEXT("Used mouths cannot serve a second pipe"), !From && !To);
+            }
+        }
+        TestEqual(TEXT("Three distinct pipes per row"), Links, 30);
+        TestEqual(TEXT("Sixty distinct mouths used"), Claimed.Num(), 60);
+        auto CheckTaggedRows = [&](bool bVertical)
+        {
+            const FRotator PortOrientation = bVertical ? FRotator(90, Yaw, 0) : Rotation;
+            TArray<AFGHologram*> Members;
+            for (int32 Along = 0; Along < 4; ++Along)
+                for (int32 Across = 0; Across < 2; ++Across)
+                {
+                    const FVector Local = bVertical ? FVector(800*Across, 0, 800*Along) :
+                        FVector(800*Along, 800*Across + 100*(Along%2), 0);
+                    const FIntVector Cell = bVertical ? FIntVector(Across,0,Along) : FIntVector(Along,Across,0);
+                    auto* Member = MakeTee(Origin + Rotation.RotateVector(Local), PortOrientation);
+                    USFGridCoordComponent::AssignCell(Member, Cell);
+                    Members.Add(Member);
+                }
+            TArray<SFPipeManifold::FRow> Tagged;
+            SFPipeManifold::AppendRows(TEXT("Input0"), Members, Members[0], Manager.ParentConnectorNames, Tagged);
+            TestEqual(TEXT("Staggered or vertical grid retains both logical rows"), Tagged.Num(), 2);
+            for (const auto& Row : Tagged)
+            {
+                TestEqual(TEXT("Each tagged row keeps four tees"), Row.Junctions.Num(), 4);
+                for (int32 Index = 1; Index < Row.Junctions.Num(); ++Index)
+                {
+                    FIntVector A, B;
+                    USFGridCoordComponent::TryGetCell(Row.Junctions[Index-1], A);
+                    USFGridCoordComponent::TryGetCell(Row.Junctions[Index], B);
+                    TestTrue(TEXT("Adjacent cells remain in their logical row"),
+                        B-A == (bVertical ? FIntVector(0,0,1) : FIntVector(1,0,0)));
+                    UFGPipeConnectionComponent *From = nullptr, *To = nullptr;
+                    Manager.FindBestManifoldConnectorPair(Row.Junctions[Index-1], Row.Junctions[Index], From, To);
+                    TestTrue(TEXT("Assigned staggered or vertical mouths can connect"), From && To);
+                }
+            }
+        };
+        CheckTaggedRows(false);
+        CheckTaggedRows(true);
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFPipeEmptySearchCleanupTest, "SmartFoundations.PipeAutoConnect.EmptySearchCleanup",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
