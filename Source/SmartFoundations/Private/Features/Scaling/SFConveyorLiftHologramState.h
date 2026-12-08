@@ -15,6 +15,7 @@ namespace SFConveyorLiftHologramState
     bool TryGetDimensions(AFGHologram* Root, FVector& OutDimensions);
     bool HasProxyGrid(AFGHologram* Root);
     bool MatchesSelectedPassthroughs(AFGHologram* Root, AFGHologram* Cell, const FTransform& Pose);
+    int32 FirstEndScrollYaw(double BodyYaw, double FloorYaw);
     bool CanReplayFloorPlacement(AFGHologram* Root, const FHitResult& Hit);
     bool CanReplayFloorOwner(AActor* Floor, AFGBuildableBlueprintDesigner* Designer, const FVector& Normal);
     bool ValidatePreview(ASFConveyorLiftPreviewHologram* Preview, bool& bSpacingOffGrid);
