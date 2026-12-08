@@ -426,21 +426,22 @@ namespace
                 if (!IsValid(Hit.GetActor()) || !Cell->IsValidHitResult(Hit)) continue;
                 Parent->SetObjectPropertyValue_InContainer(Cell, nullptr);
                 ON_SCOPE_EXIT { Parent->SetObjectPropertyValue_InContainer(Cell, Root); };
-                Step->SetPropertyValue_InContainer(Cell, 0);
-                // Native floor snapping adds the supporting foundation's yaw to the
-                // first-end scroll. The second-end scroll independently turns the mouth.
-                const auto* Floor = !bAttachedStart && !bPassthroughStart
-                    ? Cast<AFGBuildableFoundation>(Hit.GetActor()) : nullptr;
-                const double FloorYaw = Floor ? Floor->GetActorRotation().Yaw : 0.0;
-                Cell->SetScrollRotateValue(SFConveyorLiftHologramState::FirstEndScrollYaw(Pose.Rotator().Yaw, FloorYaw));
-                Cell->SetActorTransform(BasePose);
-                Cell->ResetConstructDisqualifiers();
-                Cell->PreHologramPlacement(Hit, false);
-                // The build gun tries native attachment snapping before the ordinary
-                // location update. A successful snap owns the pose and endpoint state;
-                // running the location update instead does not reproduce that contract.
-                if (!Cell->TrySnapToActor(Hit)) Cell->UpdateHologramPlacement(Hit);
-                Cell->PostHologramPlacement(Hit, false);
+                auto PlaceFirstEnd = [&](int32 Scroll)
+                {
+                    Step->SetPropertyValue_InContainer(Cell, 0);
+                    Cell->SetScrollRotateValue(Scroll);
+                    Cell->SetActorTransform(BasePose);
+                    Cell->ResetConstructDisqualifiers();
+                    Cell->PreHologramPlacement(Hit, false);
+                    if (!Cell->TrySnapToActor(Hit)) Cell->UpdateHologramPlacement(Hit);
+                    Cell->PostHologramPlacement(Hit, false);
+                    return Cell->GetActorRotation().Yaw;
+                };
+                const double BodyYaw = Pose.Rotator().Yaw;
+                if (!bAttachedStart && !bPassthroughStart && Hit.GetActor()->IsA<AFGBuildableFoundation>())
+                    SFConveyorLiftHologramState::ReplayFloorFacing(BodyYaw, PlaceFirstEnd);
+                else
+                    PlaceFirstEnd(FMath::RoundToInt(FRotator::NormalizeAxis(BodyYaw)));
                 if (Cell->GetUpgradedActor()
                     || (bAttachedStart && !MatchesRequestedBinding(Cell, Root, 0, BasePose))) continue;
                 FVector FloorCorrection = FVector::ZeroVector;
@@ -499,9 +500,13 @@ namespace
     }
 }
 
-int32 SFConveyorLiftHologramState::FirstEndScrollYaw(double BodyYaw, double FloorYaw)
+void SFConveyorLiftHologramState::ReplayFloorFacing(double BodyYaw, TFunctionRef<double(int32)> PlaceFirstEnd)
 {
-    return FMath::RoundToInt(FMath::FindDeltaAngleDegrees(FloorYaw, BodyYaw));
+    // Native zero scroll can face world zero on a quarter-turned square floor.
+    // Measure this hit's actual snap before applying the selected first-end turn.
+    const double NativeYaw = PlaceFirstEnd(0);
+    const int32 Scroll = FMath::RoundToInt(FMath::FindDeltaAngleDegrees(NativeYaw, BodyYaw));
+    if (Scroll != 0) PlaceFirstEnd(Scroll);
 }
 
 bool SFConveyorLiftHologramState::CanReplayFloorPlacement(AFGHologram* Root, const FHitResult& Hit)

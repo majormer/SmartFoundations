@@ -145,6 +145,7 @@ SmartFoundations.Scaling.BeamChildState
 SmartFoundations.Scaling.GridPaymentRequestLifetime
 SmartFoundations.Scaling.HypertubeSupportSelectedState
 SmartFoundations.Scaling.LadderSelectedHeight
+SmartFoundations.Scaling.LiftFloorFacing
 SmartFoundations.Scaling.LiftFloorPlacement
 SmartFoundations.Scaling.LiftFoundationSeam
 SmartFoundations.Scaling.LiftPassthroughSlots
