@@ -29,7 +29,7 @@
 #include "Templates/UnrealTemplate.h"
 #include "UObject/UnrealType.h"
 
-// SP/MP DIVERGENCE MAP â€” conveyor lift scaling
+// SP/MP DIVERGENCE MAP — conveyor lift scaling
 //  1. Preview: selected meshes and one reusable native recipe validator per root.
 //  2. [MP-AUTH] Local commits resolve all native cells before construction/payment.
 //  3. [MP-SEAM] Authority independently resolves staged poses before parent validation;
