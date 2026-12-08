@@ -20,6 +20,7 @@ public:
         bool bEntered = false;
     };
     static bool HasBelts(const FSFScalingSpec& Spec);
+    static bool MatchesPreviewQuote(const FSFScalingSpec& Spec, const TArray<FItemAmount>& DaisyChainCost);
     static bool Prepare(AFGHologram* Root, const FSFScalingSpec& Spec, bool bReconstruct);
     static bool IsPrepared(const AFGHologram* Root);
     static bool IsComputingQuote(const AFGHologram* Root);

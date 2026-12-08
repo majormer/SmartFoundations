@@ -30,6 +30,7 @@ SmartFoundations.AutoConnect.DirectLiftDocking
 SmartFoundations.AutoConnect.FactoryBranchSides
 SmartFoundations.AutoConnect.LiftModeSettings
 SmartFoundations.AutoConnect.LiftRoutePlanBounds
+SmartFoundations.AutoConnect.MixedConveyorQuote
 SmartFoundations.AutoConnect.NativeSupportLength
 SmartFoundations.AutoConnect.PipeControlUnlocks
 SmartFoundations.AutoConnect.SupportPipeTier

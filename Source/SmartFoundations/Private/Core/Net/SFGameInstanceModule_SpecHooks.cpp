@@ -510,7 +510,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
                 if (!Walking)
                 {
                     FSFScalingSpec BeltInput;
-                    SFScalingSpecExpansion::CaptureConduitPlan(Holo, BeltInput);
+                    if (!SFScalingSpecExpansion::CaptureConduitPlan(Holo, BeltInput)) { scope.Cancel(); return; }
                     if (FSFConveyorBeltPlan::HasBelts(BeltInput))
                     {
                         auto* Player = Cast<AFGCharacterPlayer>(Holo->GetConstructionInstigator());

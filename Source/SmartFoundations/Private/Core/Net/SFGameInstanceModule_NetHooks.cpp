@@ -559,8 +559,8 @@ void USFGameInstanceModule::RegisterClientGridChunkFireHook()
 				if (bScalable)
 				{
 					SFScalingSpecExpansion::CaptureScalingSpec(Holo, Spec);
-					SFScalingSpecExpansion::CaptureConduitPlan(Holo, Spec);
-                    if (!SFLiftRoutePlan::ValidateTree(Holo) || !SFLiftRoutePlan::IsBounded(Spec.LiftRoutes)
+                    if (!SFScalingSpecExpansion::CaptureConduitPlan(Holo, Spec)
+                        || !SFLiftRoutePlan::ValidateTree(Holo) || !SFLiftRoutePlan::IsBounded(Spec.LiftRoutes)
                         || !FSFBlueprintRailSeams::IsBounded(Spec.BlueprintRailSeams)
                         || !FSFBlueprintVehicleSeams::IsBounded(Spec.BlueprintVehicleSeams)
                         || !FSFBlueprintLiftSeams::IsBounded(Spec.BlueprintLiftSeams)
