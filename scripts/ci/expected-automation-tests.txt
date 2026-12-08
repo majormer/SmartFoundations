@@ -120,6 +120,7 @@ SmartFoundations.Network.ConduitSchemaIdentity
 SmartFoundations.ObserverPreview.BoundedSnapshots
 SmartFoundations.PipeAutoConnect.EmptySearchCleanup
 SmartFoundations.PipeAutoConnect.JunctionGridLifetime
+SmartFoundations.PipeAutoConnect.ManifoldRows
 SmartFoundations.PipeAutoConnect.NativeSnapReservations
 SmartFoundations.Power.BlueprintNetworks
 SmartFoundations.Power.BlueprintSocketTransforms

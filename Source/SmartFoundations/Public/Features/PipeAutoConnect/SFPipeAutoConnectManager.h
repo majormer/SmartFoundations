@@ -103,6 +103,7 @@ private:
 	friend class FSFSupportPipeTierTest;
 	friend class FSFPipeEmptySearchCleanupTest;
 	friend class FSFPipeJunctionGridLifetimeTest;
+	friend class FSFPipeManifoldRowsTest;
 	void CleanupOrphanedPreviews(const TSet<AFGHologram*>& CurrentJunctions);
 	struct FEvaluatedJunction
 	{
