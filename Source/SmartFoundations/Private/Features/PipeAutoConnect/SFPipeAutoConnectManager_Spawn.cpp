@@ -31,10 +31,7 @@
 
 namespace
 {
-	constexpr double RowToleranceCm = 5.0;
-	constexpr double ParallelDot = 0.9999;
-
-	FVector HorizontalRun(AFGHologram* Junction, FName FactoryPort)
+	FVector ManifoldRun(AFGHologram* Junction, FName FactoryPort)
 	{
 		const auto Topology = FSFDistributorTopologyResolver::Resolve(Junction->GetBuildClass(), FactoryPort);
 		if (!Topology.bRecognized || !Topology.bValidManifold) return FVector::ZeroVector;
@@ -42,73 +39,84 @@ namespace
 		for (const auto* Port : Ports)
 		{
 			if (Port->GetFName() == Topology.LanePortA || Port->GetFName() == Topology.LanePortB)
-				return Port->GetConnectorNormal().GetSafeNormal2D();
+				return Port->GetConnectorNormal();
 		}
 		return FVector::ZeroVector;
 	}
-}
-
-bool SFPipeManifold::AreDifferentParallelRows(const FVector& Delta, const FVector& FromNormal, const FVector& ToNormal)
-{
-	const FVector Run = FromNormal.GetSafeNormal2D();
-	return FVector::DotProduct(Run, ToNormal.GetSafeNormal2D()) < -ParallelDot &&
-		FMath::Abs(FVector::CrossProduct(Run, Delta).Z) > RowToleranceCm;
 }
 
 void SFPipeManifold::AppendRows(FName BuildingPort, const TArray<AFGHologram*>& Junctions, const AFGHologram* Parent,
 	const TMap<AFGHologram*, FName>& FactoryPorts, TArray<FRow>& Out)
 {
 	if (Junctions.IsEmpty()) return;
-	FVector Run = HorizontalRun(Junctions[0], FactoryPorts.FindRef(Junctions[0]));
-	const bool bParallel = !Run.IsNearlyZero() && !Junctions.ContainsByPredicate([&](AFGHologram* Junction)
-	{
-		return FMath::Abs(FVector::DotProduct(Run, HorizontalRun(Junction, FactoryPorts.FindRef(Junction)))) < ParallelDot;
-	});
-	if (!bParallel)
-	{
-		// Curved lanes and third-party fittings without named manifold ports keep the original ordering.
-		FBox Bounds(ForceInit);
-		for (const auto* Junction : Junctions) Bounds += Junction->GetActorLocation();
-		Run = Bounds.GetSize().Y > Bounds.GetSize().X ? FVector::RightVector : FVector::ForwardVector;
-	}
-	else
-	{
-		const double Forward = FVector::DotProduct(Run, Parent->GetActorForwardVector());
-		const double Right = FVector::DotProduct(Run, Parent->GetActorRightVector());
-		if ((FMath::Abs(Forward) > FMath::Abs(Right) ? Forward : Right) < 0) Run *= -1;
-	}
-	struct FMember { AFGHologram* Junction; double Across; double Along; int32 Layer; };
+	struct FMember { AFGHologram* Junction; FVector Run; FIntVector Cell; };
 	TArray<FMember> Members;
+	TMap<FIntVector, int32> At;
 	for (auto* Junction : Junctions)
 	{
-		const FVector Offset = Junction->GetActorLocation() - Parent->GetActorLocation();
 		FIntVector Cell = FIntVector::ZeroValue;
-		if (bParallel) USFGridCoordComponent::TryGetCell(Junction, Cell);
-		Members.Add({Junction, bParallel ? FVector::CrossProduct(Run, Offset).Z : 0.0,
-			FVector::DotProduct(Run, Offset), Cell.Z});
+		const FVector Run = ManifoldRun(Junction, FactoryPorts.FindRef(Junction));
+		if (Run.IsNearlyZero() || (Junction != Parent && !USFGridCoordComponent::TryGetCell(Junction, Cell)) || At.Contains(Cell)) break;
+		At.Add(Cell, Members.Add({Junction, Run, Cell}));
 	}
-	Members.Sort([](const FMember& A, const FMember& B)
+	int32 Along = INDEX_NONE;
+	if (Members.Num() == Junctions.Num())
 	{
-		if (A.Layer != B.Layer) return A.Layer < B.Layer;
-		if (A.Across != B.Across) return A.Across < B.Across;
-		return A.Along < B.Along;
-	});
-	for (int32 Start = 0; Start < Members.Num();)
-	{
-		int32 End = Start + 1;
-		while (End < Members.Num() && Members[End].Layer == Members[Start].Layer &&
-			Members[End].Across - Members[Start].Across <= RowToleranceCm) ++End;
-		FRow& Row = Out.AddDefaulted_GetRef();
-		Row.BuildingPort = BuildingPort;
-		for (int32 Index = Start; Index < End; ++Index) Row.Junctions.Add(Members[Index].Junction);
-		Row.Junctions.Sort([&](const AFGHologram& A, const AFGHologram& B)
+		// Use the actual grid poses to identify which cell coordinate follows the transfer mouths.
+		// A player's scaling frame can differ from the world, the root actor, and the axis of a modded machine.
+		double Best = 0;
+		for (int32 Axis = 0; Axis < 3; ++Axis)
 		{
-			const double Along = FVector::DotProduct(A.GetActorLocation() - B.GetActorLocation(), Run);
-			if (Along != 0) return Along < 0;
-			if (A.GetActorLocation().Z != B.GetActorLocation().Z) return A.GetActorLocation().Z < B.GetActorLocation().Z;
-			return A.GetFName().LexicalLess(B.GetFName());
+			double Alignment = 0;
+			int32 Samples = 0;
+			for (const auto& Member : Members)
+			{
+				FIntVector Neighbor = Member.Cell;
+				++Neighbor[Axis];
+				const int32* Index = At.Find(Neighbor);
+				if (!Index) continue;
+				const auto& Next = Members[*Index];
+				const FVector Travel = (Next.Junction->GetActorLocation() - Member.Junction->GetActorLocation()).GetSafeNormal();
+				Alignment += (FMath::Abs(FVector::DotProduct(Member.Run, Travel)) + FMath::Abs(FVector::DotProduct(Next.Run, Travel))) * 0.5;
+				++Samples;
+			}
+			if (Samples && Alignment / Samples > Best)
+			{
+				Best = Alignment / Samples;
+				Along = Axis;
+			}
+		}
+	}
+	if (Along == INDEX_NONE)
+	{
+		// Restored and third-party previews may have no scaling cells or named transfer ports.
+		// Keep their geometric ordering and let the existing facing and distance checks choose the pair.
+		auto& Row = Out.AddDefaulted_GetRef();
+		Row.BuildingPort = BuildingPort;
+		Row.Junctions = Junctions;
+		FBox Bounds(ForceInit);
+		for (const auto* Junction : Junctions) Bounds += Junction->GetActorLocation();
+		const int32 Axis = Bounds.GetSize().Y > Bounds.GetSize().X ? 1 : 0;
+		Row.Junctions.Sort([Axis](const AFGHologram& A, const AFGHologram& B)
+		{
+			const double APos = A.GetActorLocation()[Axis], BPos = B.GetActorLocation()[Axis];
+			return APos != BPos ? APos < BPos : A.GetFName().LexicalLess(B.GetFName());
 		});
-		Start = End;
+		return;
+	}
+	const int32 Across = (Along + 1) % 3, Layer = (Along + 2) % 3;
+	Members.Sort([=](const FMember& A, const FMember& B)
+	{
+		if (A.Cell[Layer] != B.Cell[Layer]) return A.Cell[Layer] < B.Cell[Layer];
+		if (A.Cell[Across] != B.Cell[Across]) return A.Cell[Across] < B.Cell[Across];
+		return A.Cell[Along] < B.Cell[Along];
+	});
+	for (int32 Index = 0; Index < Members.Num(); ++Index)
+	{
+		const auto& Member = Members[Index];
+		if (!Index || Member.Cell[Across] != Members[Index-1].Cell[Across] || Member.Cell[Layer] != Members[Index-1].Cell[Layer])
+			Out.AddDefaulted_GetRef().BuildingPort = BuildingPort;
+		Out.Last().Junctions.Add(Member.Junction);
 	}
 }
 
@@ -235,9 +243,13 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 			}
 			
 			// This source junction has a valid manifold connection - track it
-			ValidManifoldSources.Add(SourceJunction);
-			Claimed.Add(SourceConnector);
-			Claimed.Add(TargetConnector);
+			auto RecordChild = [&]()
+			{
+				ValidManifoldSources.Add(SourceJunction);
+				Claimed.Add(SourceConnector);
+				Claimed.Add(TargetConnector);
+				ManifoldTargetJunctions.Add(SourceJunction, TargetJunction);
+			};
 			
 			// Check if we already have a child hologram for this manifold
 			TWeakObjectPtr<ASFPipelineHologram>* ExistingChild = ManifoldPipeChildren.Find(SourceJunction);
@@ -266,8 +278,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 					// Recreate with current endpoints, tier and style.
 					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE MANIFOLD: Recreating pipe for changed endpoints or tier on junction %s (old=%s, new=%s)"),
 						*SourceJunction->GetName(),
-						CurrentBuildClass ? *CurrentBuildClass->GetName() : TEXT("null"),
-						*ExpectedBuildClass->GetName());
+						*GetNameSafe(CurrentBuildClass), *GetNameSafe(ExpectedBuildClass));
 					
 					RemovePipeChild(SourceJunction, PipeChild);
 					ManifoldPipeChildren.Remove(SourceJunction);
@@ -283,7 +294,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 					if (NewChild)
 					{
 						ManifoldPipeChildren.Add(SourceJunction, NewChild);
-						ManifoldTargetJunctions.Add(SourceJunction, TargetJunction);
+						RecordChild();
 						UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE MANIFOLD: Recreated with new tier for junction %s"),
 							*SourceJunction->GetName());
 					}
@@ -385,7 +396,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 				PipeChild->SetPlacementMaterialState(USFHologramDataService::GetRawPlacementMaterialState(SourceJunction));
 				
 				// Update target junction tracking (in case target changed)
-				ManifoldTargetJunctions.Add(SourceJunction, TargetJunction);
+				RecordChild();
 				
 				UE_LOG(LogSmartAutoConnect, Verbose, TEXT("         🔄 Updated existing manifold pipe child (parentLocked=%d, childRelocked=%d)"),
 					bParentLocked ? 1 : 0, bParentLocked ? 1 : 0);
@@ -402,7 +413,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 				if (NewChild)
 				{
 					ManifoldPipeChildren.Add(SourceJunction, NewChild);
-					ManifoldTargetJunctions.Add(SourceJunction, TargetJunction);  // Track target for cleanup
+					RecordChild();
 					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("         ✅ Created manifold pipe child (now have %d manifold children)"),
 						ManifoldPipeChildren.Num());
 				}
@@ -526,8 +537,6 @@ void FSFPipeAutoConnectManager::FindBestManifoldConnectorPair(
 		{
 			if (Claimed.Contains(TargetConnector) || TargetConnector->GetFName() == SecondTarget) continue;
 			const FVector ToNormal = TargetConnector->GetConnectorNormal();
-			if (SourceTopology.bRecognized && TargetTopology.bRecognized &&
-				SFPipeManifold::AreDifferentParallelRows(Delta, FromNormal, ToNormal)) continue;
 			const float TargetAlignment = FVector::DotProduct(ToNormal, -DirectionToTarget);
 			if (TargetAlignment < 0.30f) continue;
 			const float Facing = -FVector::DotProduct(FromNormal, ToNormal);

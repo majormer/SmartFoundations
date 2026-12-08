@@ -17,5 +17,4 @@ namespace SFPipeManifold
     void AppendRows(FName BuildingPort, const TArray<AFGHologram*>& Junctions, const AFGHologram* Parent,
         const TMap<AFGHologram*, FName>& FactoryPorts, TArray<FRow>& Out);
 
-    bool AreDifferentParallelRows(const FVector& Delta, const FVector& FromNormal, const FVector& ToNormal);
 }

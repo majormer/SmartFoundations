@@ -74,7 +74,6 @@ bool FSFPipeManifoldRowsTest::RunTest(const FString& Parameters)
         };
         Check(FVector(800, 0, 0), true, TEXT("Straight manifold"));
         Check(FVector(800, 0, 100), true, TEXT("Gently stepped manifold"));
-        Check(FVector(800, 800, 0), false, TEXT("Skip diagonal to adjacent row"));
         TArray<AFGHologram*> Grid;
         for (int32 Column = 3; Column >= 0; --Column)
         {
@@ -114,6 +113,41 @@ bool FSFPipeManifoldRowsTest::RunTest(const FString& Parameters)
         }
         TestEqual(TEXT("Three distinct pipes per row"), Links, 30);
         TestEqual(TEXT("Sixty distinct mouths used"), Claimed.Num(), 60);
+        auto CheckTaggedRows = [&](bool bVertical)
+        {
+            const FRotator PortOrientation = bVertical ? FRotator(90, Yaw, 0) : Rotation;
+            TArray<AFGHologram*> Members;
+            for (int32 Along = 0; Along < 4; ++Along)
+                for (int32 Across = 0; Across < 2; ++Across)
+                {
+                    const FVector Local = bVertical ? FVector(800*Across, 0, 800*Along) :
+                        FVector(800*Along, 800*Across + 100*(Along%2), 0);
+                    const FIntVector Cell = bVertical ? FIntVector(Across,0,Along) : FIntVector(Along,Across,0);
+                    auto* Member = MakeTee(Origin + Rotation.RotateVector(Local), PortOrientation);
+                    USFGridCoordComponent::AssignCell(Member, Cell);
+                    Members.Add(Member);
+                }
+            TArray<SFPipeManifold::FRow> Tagged;
+            SFPipeManifold::AppendRows(TEXT("Input0"), Members, Members[0], Manager.ParentConnectorNames, Tagged);
+            TestEqual(TEXT("Staggered or vertical grid retains both logical rows"), Tagged.Num(), 2);
+            for (const auto& Row : Tagged)
+            {
+                TestEqual(TEXT("Each tagged row keeps four tees"), Row.Junctions.Num(), 4);
+                for (int32 Index = 1; Index < Row.Junctions.Num(); ++Index)
+                {
+                    FIntVector A, B;
+                    USFGridCoordComponent::TryGetCell(Row.Junctions[Index-1], A);
+                    USFGridCoordComponent::TryGetCell(Row.Junctions[Index], B);
+                    TestTrue(TEXT("Adjacent cells remain in their logical row"),
+                        B-A == (bVertical ? FIntVector(0,0,1) : FIntVector(1,0,0)));
+                    UFGPipeConnectionComponent *From = nullptr, *To = nullptr;
+                    Manager.FindBestManifoldConnectorPair(Row.Junctions[Index-1], Row.Junctions[Index], From, To);
+                    TestTrue(TEXT("Assigned staggered or vertical mouths can connect"), From && To);
+                }
+            }
+        };
+        CheckTaggedRows(false);
+        CheckTaggedRows(true);
     }
     return true;
 }
