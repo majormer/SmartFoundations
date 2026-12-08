@@ -107,15 +107,20 @@ bool GatherMountHits(AFGHologram* Root, AFGHologram* Child, const FTransform& Po
     FCollisionQueryParams Query(SCENE_QUERY_STAT(SmartNativeFloorHole), false, Root);
     Query.AddIgnoredActor(Root->GetConstructionInstigator());
     Query.AddIgnoredActor(Child);
-    TArray<AFGHologram*> PendingHolograms{Root};
-    TSet<AFGHologram*> Seen;
-    // Preview only proves absence. A hit on any other hologram can conservatively
+    // Preview only proves absence. A hit on another hologram can conservatively
     // defer to the exact click-time replay without walking a large preview tree.
-    while (!bAnyHit && !PendingHolograms.IsEmpty())
+    if (!bAnyHit)
     {
-        auto* Holo = PendingHolograms.Pop(EAllowShrinking::No);
-        if (!IsValid(Holo) || Seen.Contains(Holo)) continue;
-        Seen.Add(Holo); Query.AddIgnoredActor(Holo); PendingHolograms.Append(Holo->GetHologramChildren());
+        TArray<AFGHologram*> PendingHolograms{Root};
+        TSet<AFGHologram*> Seen;
+        while (!PendingHolograms.IsEmpty())
+        {
+            auto* Holo = PendingHolograms.Pop(EAllowShrinking::No);
+            if (!IsValid(Holo) || Seen.Contains(Holo)) continue;
+            Seen.Add(Holo);
+            Query.AddIgnoredActor(Holo);
+            PendingHolograms.Append(Holo->GetHologramChildren());
+        }
     }
     // The recipe's native validator bounds legal thickness. Bound the query too;
     // malformed preset data must not turn a placement into an unbounded world probe.

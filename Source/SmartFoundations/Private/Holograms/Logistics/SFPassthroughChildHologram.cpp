@@ -44,7 +44,6 @@ void ASFPassthroughChildHologram::CopyBlueprintPlacementPermissionFrom(AFGHologr
 
 void ASFPassthroughChildHologram::CheckValidPlacement()
 {
-    ResetConstructDisqualifiers();
     auto* Root = GetParentHologram();
     if (Root && ActorHasTag(TEXT("SF_ExtendChild")))
     {
@@ -52,6 +51,7 @@ void ASFPassthroughChildHologram::CheckValidPlacement()
         const APawn* Builder = Root->GetConstructionInstigator();
         if (Builder && Builder->IsLocallyControlled())
         {
+            ResetConstructDisqualifiers();
             const double Now = GetWorld()->GetTimeSeconds();
             const FTransform& Pose = GetActorTransform();
             // A second player can change the floor while the builder holds a still preview.
@@ -67,8 +67,12 @@ void ASFPassthroughChildHologram::CheckValidPlacement()
                 SetPlacementMaterialState(EHologramMaterialState::HMS_ERROR);
                 return;
             }
+            SetPlacementMaterialState(EHologramMaterialState::HMS_OK);
+            return;
         }
     }
+    const auto* Data = USFHologramDataRegistry::GetData(this);
+    if (!Data || Data->bNeedToCheckPlacement) ResetConstructDisqualifiers();
     SetPlacementMaterialState(EHologramMaterialState::HMS_OK);
 }
 
