@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/Scaling/SFConveyorLiftHologramState.h"
+#include "Features/Scaling/SFConveyorLiftFloorSeam.h"
 #include "SmartFoundations.h"
 #include "Core/SFNativeHit.h"
 #include "Features/Scaling/Holograms/SFConveyorLiftPreviewHologram.h"
@@ -355,25 +356,13 @@ namespace
         const FVector Nudge = Root->GetHologramNudgeOffset();
         FTransform BasePose = Pose;
         BasePose.AddToTranslation(-Nudge);
-        if (!FSFConveyorLiftNativePlacement::SetInternalLock(Cell, false)) return false;
-        Cell->SetNudgeOffset(FVector::ZeroVector);
-        // A reusable validator must not retain a peer from an earlier grid cell.
-        for (const TCHAR* Name : {TEXT("mSnappedConnectionComponents"), TEXT("mUpgradedConveyorLift")})
-            if (const FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(AFGConveyorLiftHologram::StaticClass(), Name))
-                for (int32 Index = 0; Index < Property->ArrayDim; ++Index)
-                    Property->SetObjectPropertyValue(Property->ContainerPtrToValuePtr<void>(Cell, Index), nullptr);
-        if (const FArrayProperty* Holes = FindFProperty<FArrayProperty>(AFGConveyorLiftHologram::StaticClass(), TEXT("mSnappedPassthroughs")))
-            if (const FObjectPropertyBase* Inner = CastField<FObjectPropertyBase>(Holes->Inner))
-            {
-                FScriptArrayHelper Array(Holes, Holes->ContainerPtrToValuePtr<void>(Cell));
-                for (int32 Index = 0; Index < Array.Num(); ++Index) Inner->SetObjectPropertyValue(Array.GetRawPtr(Index), nullptr);
-            }
         // Resolve the initial floor/attachment as an ordinary native lift. Each cell
         // acquires its own bindings; selected root connection pointers are never copied.
         TArray<FHitResult> Hits;
         FCollisionQueryParams Query(SCENE_QUERY_STAT(SmartLiftGridCell), false, Cell);
         Query.AddIgnoredActor(Root);
         if (Root->GetConstructionInstigator()) Query.AddIgnoredActor(Root->GetConstructionInstigator());
+        FVector FloorStart, FloorEnd;
         const bool bAttachedStart = GetBinding(Root, 0) != nullptr;
         const bool bPassthroughStart = GetPassthrough(Root, 0) != nullptr;
         if (bPassthroughStart) AppendPassthroughHits(Hits, Root, 0, BasePose, Query);
@@ -390,9 +379,9 @@ namespace
             // nudge operations below still enforce step size, range and legality.
             const double OriginZ = Root->GetActorLocation().Z - Nudge.Z;
             const double Drop = 500.0 + FMath::Max(0.0, BasePose.GetLocation().Z - OriginZ);
-            const FVector Start = BasePose.GetLocation() + FVector(0, 0, 150);
-            const FVector End = BasePose.GetLocation() - FVector(0, 0, Drop);
-            Root->GetWorld()->LineTraceMultiByChannel(Hits, Start, End, ECC_Visibility, Query);
+            FloorStart = BasePose.GetLocation() + FVector(0, 0, 150);
+            FloorEnd = BasePose.GetLocation() - FVector(0, 0, Drop);
+            Root->GetWorld()->LineTraceMultiByChannel(Hits, FloorStart, FloorEnd, ECC_Visibility, Query);
             if (bRequireExactSpacing && !Hits.IsEmpty())
             {
                 const FHitResult& Front = Hits.Last();
@@ -404,9 +393,10 @@ namespace
                     // The downwards probe may meet a belt before a foundation that
                     // native placement can reach from the side. Reveal the floor to
                     // snapping only. Native clearance still tests the obstruction.
-                    Query.AddIgnoredComponent(Blocker);
+                    FCollisionQueryParams FloorQuery = Query;
+                    FloorQuery.AddIgnoredComponent(Blocker);
                     FHitResult Floor;
-                    if (Root->GetWorld()->LineTraceSingleByChannel(Floor, Start, End, ECC_Visibility, Query))
+                    if (Root->GetWorld()->LineTraceSingleByChannel(Floor, FloorStart, FloorEnd, ECC_Visibility, FloorQuery))
                     {
                         SFNativeHit::ResolveForPlacement(Floor);
                         if (SFConveyorLiftHologramState::CanReplayFloorPlacement(Root, Floor))
@@ -415,73 +405,97 @@ namespace
                 }
             }
         }
-        for (FHitResult Hit : Hits)
+        auto ResolveHits = [&](TConstArrayView<FHitResult> Candidates, bool bSeamRetry)
         {
-            SFNativeHit::ResolveForPlacement(Hit);
-            if (!IsValid(Hit.GetActor()) || !Cell->IsValidHitResult(Hit)) continue;
-            Parent->SetObjectPropertyValue_InContainer(Cell, nullptr);
-            ON_SCOPE_EXIT { Parent->SetObjectPropertyValue_InContainer(Cell, Root); };
-            Step->SetPropertyValue_InContainer(Cell, 0);
-            // Native floor snapping adds the supporting foundation's yaw to the
-            // first-end scroll. The second-end scroll independently turns the mouth.
-            const auto* Floor = !bAttachedStart && !bPassthroughStart
-                ? Cast<AFGBuildableFoundation>(Hit.GetActor()) : nullptr;
-            const double FloorYaw = Floor ? Floor->GetActorRotation().Yaw : 0.0;
-            Cell->SetScrollRotateValue(SFConveyorLiftHologramState::FirstEndScrollYaw(Pose.Rotator().Yaw, FloorYaw));
-            Cell->SetActorTransform(BasePose);
-            Cell->ResetConstructDisqualifiers();
-            Cell->PreHologramPlacement(Hit, false);
-            // The build gun tries native attachment snapping before the ordinary
-            // location update. A successful snap owns the pose and endpoint state;
-            // running the location update instead does not reproduce that contract.
-            if (!Cell->TrySnapToActor(Hit)) Cell->UpdateHologramPlacement(Hit);
-            Cell->PostHologramPlacement(Hit, false);
-            if (Cell->GetUpgradedActor()
-                || (bAttachedStart && !MatchesRequestedBinding(Cell, Root, 0, BasePose))) continue;
-            FVector FloorCorrection = FVector::ZeroVector;
-            FTransform ResolvedPose = Cell->GetActorTransform();
-            const bool bMatchesFloorSnap = MatchesNativeFloorSnap(Root, Cell, Hit, BasePose);
-            const bool bSnapChangesSpacing = bRequireExactSpacing && bMatchesFloorSnap
-                && !MatchesSelectedPose(ResolvedPose, BasePose);
-            if (!bMatchesFloorSnap || bSnapChangesSpacing)
+            if (!FSFConveyorLiftNativePlacement::SetInternalLock(Cell, false)) return false;
+            Cell->SetNudgeOffset(FVector::ZeroVector);
+            // A reusable validator must not retain a peer from an earlier grid cell.
+            for (const TCHAR* Name : {TEXT("mSnappedConnectionComponents"), TEXT("mUpgradedConveyorLift")})
+                if (const FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(AFGConveyorLiftHologram::StaticClass(), Name))
+                    for (int32 Index = 0; Index < Property->ArrayDim; ++Index)
+                        Property->SetObjectPropertyValue(Property->ContainerPtrToValuePtr<void>(Cell, Index), nullptr);
+            if (const FArrayProperty* Holes = FindFProperty<FArrayProperty>(AFGConveyorLiftHologram::StaticClass(), TEXT("mSnappedPassthroughs")))
+                if (const FObjectPropertyBase* Inner = CastField<FObjectPropertyBase>(Holes->Inner))
+                {
+                    FScriptArrayHelper Array(Holes, Holes->ContainerPtrToValuePtr<void>(Cell));
+                    for (int32 Index = 0; Index < Array.Num(); ++Index) Inner->SetObjectPropertyValue(Array.GetRawPtr(Index), nullptr);
+                }
+            for (FHitResult Hit : Candidates)
             {
-                // Unlocking native nudge retains the selected position but clears its
-                // offset. Reconstruct that legal floor displacement with native nudge,
-                // rather than assigning a pose or rejecting a player's valid placement.
-                // Native step size, CanNudge and range checks still authorize every move.
-                if (!SFConveyorLiftHologramState::CanReplayFloorPlacement(Root, Hit) || bAttachedStart
-                    || GetPassthrough(Root, 0)
-                    || !ResolvedPose.GetRotation().Equals(BasePose.GetRotation(), 0.001)
-                    || !ResolvedPose.GetScale3D().Equals(BasePose.GetScale3D(), 0.001)) continue;
-                FloorCorrection = BasePose.GetLocation() - ResolvedPose.GetLocation();
+                SFNativeHit::ResolveForPlacement(Hit);
+                if (!IsValid(Hit.GetActor()) || !Cell->IsValidHitResult(Hit)) continue;
+                Parent->SetObjectPropertyValue_InContainer(Cell, nullptr);
+                ON_SCOPE_EXIT { Parent->SetObjectPropertyValue_InContainer(Cell, Root); };
+                Step->SetPropertyValue_InContainer(Cell, 0);
+                // Native floor snapping adds the supporting foundation's yaw to the
+                // first-end scroll. The second-end scroll independently turns the mouth.
+                const auto* Floor = !bAttachedStart && !bPassthroughStart
+                    ? Cast<AFGBuildableFoundation>(Hit.GetActor()) : nullptr;
+                const double FloorYaw = Floor ? Floor->GetActorRotation().Yaw : 0.0;
+                Cell->SetScrollRotateValue(SFConveyorLiftHologramState::FirstEndScrollYaw(Pose.Rotator().Yaw, FloorYaw));
+                Cell->SetActorTransform(BasePose);
+                Cell->ResetConstructDisqualifiers();
+                Cell->PreHologramPlacement(Hit, false);
+                // The build gun tries native attachment snapping before the ordinary
+                // location update. A successful snap owns the pose and endpoint state;
+                // running the location update instead does not reproduce that contract.
+                if (!Cell->TrySnapToActor(Hit)) Cell->UpdateHologramPlacement(Hit);
+                Cell->PostHologramPlacement(Hit, false);
+                if (Cell->GetUpgradedActor()
+                    || (bAttachedStart && !MatchesRequestedBinding(Cell, Root, 0, BasePose))) continue;
+                FVector FloorCorrection = FVector::ZeroVector;
+                FTransform ResolvedPose = Cell->GetActorTransform();
+                if (bSeamRetry && (!MatchesSelectedPose(ResolvedPose, BasePose)
+                    || !ResolvedPose.GetLocation().Equals(BasePose.GetLocation(), 0.1))) continue;
+                const bool bMatchesFloorSnap = MatchesNativeFloorSnap(Root, Cell, Hit, BasePose);
+                const bool bSnapChangesSpacing = bRequireExactSpacing && bMatchesFloorSnap
+                    && !MatchesSelectedPose(ResolvedPose, BasePose);
+                if (!bMatchesFloorSnap || bSnapChangesSpacing)
+                {
+                    // Unlocking native nudge retains the selected position but clears its
+                    // offset. Reconstruct that legal floor displacement with native nudge,
+                    // rather than assigning a pose or rejecting a player's valid placement.
+                    // Native step size, CanNudge and range checks still authorize every move.
+                    if (!SFConveyorLiftHologramState::CanReplayFloorPlacement(Root, Hit) || bAttachedStart
+                        || GetPassthrough(Root, 0)
+                        || !ResolvedPose.GetRotation().Equals(BasePose.GetRotation(), 0.001)
+                        || !ResolvedPose.GetScale3D().Equals(BasePose.GetScale3D(), 0.001)) continue;
+                    FloorCorrection = BasePose.GetLocation() - ResolvedPose.GetLocation();
+                }
+                ResolvedPose.AddToTranslation(FloorCorrection + Nudge);
+                SFConveyorLiftHologramState::Sync(Root, Cell);
+                if (!ReplaySelectedNudge(Cell, FloorCorrection, Nudge) || !MatchesSelectedPose(Cell->GetActorTransform(), ResolvedPose))
+                {
+                    if (bSpacingOffGrid && bSnapChangesSpacing) *bSpacingOffGrid = true;
+                    continue;
+                }
+                const FTransform NativePose = Cell->GetActorTransform();
+                const bool bAttachedEnd = GetBinding(Root, 1) || GetPassthrough(Root, 1);
+                // Native end selection follows an unlocked, already-positioned first end.
+                // Clearing internal lock state preserves its resolved pose without UI markers.
+                if (bAttachedEnd && !FSFConveyorLiftNativePlacement::SetInternalLock(Cell, false)) continue;
+                if (!ResolveSelectedEnd(Cell, Root, bAttachedEnd ? Pose : NativePose)) continue;
+                // A copied selected state does not make an unattached cell equivalent to
+                // a snapped parent. Require independently resolved native endpoint bindings.
+                bool bBindingsMatch = true;
+                for (int32 Index = 0; Index < 2; ++Index)
+                    bBindingsMatch &= !GetBinding(Root, Index) || IsValid(GetBinding(Cell, Index));
+                bBindingsMatch &= SFConveyorLiftHologramState::MatchesSelectedPassthroughs(Root, Cell, Cell->GetActorTransform());
+                if (!bBindingsMatch) continue;
+                if (Root->GetBlueprintDesigner()) Cell->SetInsideBlueprintDesigner(Root->GetBlueprintDesigner());
+                AFGCharacterPlayer* Player = Cast<AFGCharacterPlayer>(Root->GetConstructionInstigator());
+                Cell->SetActorHiddenInGame(false);
+                Cell->ValidatePlacementAndCost(Player ? Player->GetInventory() : nullptr);
+                return Cell->CanConstruct();
             }
-            ResolvedPose.AddToTranslation(FloorCorrection + Nudge);
-            SFConveyorLiftHologramState::Sync(Root, Cell);
-            if (!ReplaySelectedNudge(Cell, FloorCorrection, Nudge) || !MatchesSelectedPose(Cell->GetActorTransform(), ResolvedPose))
-            {
-                if (bSpacingOffGrid && bSnapChangesSpacing) *bSpacingOffGrid = true;
-                continue;
-            }
-            const FTransform NativePose = Cell->GetActorTransform();
-            const bool bAttachedEnd = GetBinding(Root, 1) || GetPassthrough(Root, 1);
-            // Native end selection follows an unlocked, already-positioned first end.
-            // Clearing internal lock state preserves its resolved pose without UI markers.
-            if (bAttachedEnd && !FSFConveyorLiftNativePlacement::SetInternalLock(Cell, false)) continue;
-            if (!ResolveSelectedEnd(Cell, Root, bAttachedEnd ? Pose : NativePose)) continue;
-            // A copied selected state does not make an unattached cell equivalent to
-            // a snapped parent. Require independently resolved native endpoint bindings.
-            bool bBindingsMatch = true;
-            for (int32 Index = 0; Index < 2; ++Index)
-                bBindingsMatch &= !GetBinding(Root, Index) || IsValid(GetBinding(Cell, Index));
-            bBindingsMatch &= SFConveyorLiftHologramState::MatchesSelectedPassthroughs(Root, Cell, Cell->GetActorTransform());
-            if (!bBindingsMatch) continue;
-            if (Root->GetBlueprintDesigner()) Cell->SetInsideBlueprintDesigner(Root->GetBlueprintDesigner());
-            AFGCharacterPlayer* Player = Cast<AFGCharacterPlayer>(Root->GetConstructionInstigator());
-            Cell->SetActorHiddenInGame(false);
-            Cell->ValidatePlacementAndCost(Player ? Player->GetInventory() : nullptr);
-            return Cell->CanConstruct();
-        }
-        return false;
+            return false;
+        };
+        if (ResolveHits(Hits, false)) return true;
+        if (bAttachedStart || bPassthroughStart || GetBinding(Root, 1) || GetPassthrough(Root, 1)
+            || Root->GetBlueprintDesigner()) return false;
+        TArray<FHitResult> SeamHits;
+        return SFConveyorLiftFloorSeam::FindHits(Root->GetWorld(), BasePose, FloorStart, FloorEnd, Query, Hits, SeamHits)
+            && ResolveHits(SeamHits, true);
     }
 }
 
