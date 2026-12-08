@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "ItemAmount.h"
 class AFGHologram;
+struct FSFScalingSpec;
 
 namespace SFProxyGridConstructionCost
 {
@@ -21,6 +22,8 @@ namespace SFProxyGridConstructionCost
 		FRequestScope* Previous;
 	};
 	void RetainForRequest(AFGHologram* Parent, const TArray<FItemAmount>& Cost);
+	/** Preserve the validated root price when native payment cannot see all built children. */
+	void RetainStagedCostForRequest(AFGHologram* Parent, const FSFScalingSpec& Spec);
 
 	/** Retain the accepted grid price through local native materialization and payment. */
 	class FScope
