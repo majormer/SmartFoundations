@@ -69,6 +69,7 @@ SmartFoundations.Extend.NativeInputTicket
 SmartFoundations.Extend.NativeWiringInvocation
 SmartFoundations.Extend.NativeWiringPlan
 SmartFoundations.Extend.Passthrough.CapturedPlan
+SmartFoundations.Extend.Passthrough.PreviewMount
 SmartFoundations.Extend.Passthrough.ScopedIdentity
 SmartFoundations.Extend.Pipes.RowIndependentAxis
 SmartFoundations.Extend.PipeWorldGeometry
@@ -78,6 +79,7 @@ SmartFoundations.Extend.Power.MultipleFactoryWires
 SmartFoundations.Extend.Power.Persistence
 SmartFoundations.Extend.Power.PoleFedDaisyPlan
 SmartFoundations.Extend.Power.PreviewConstructionScope
+SmartFoundations.Extend.Power.QuotedSocketPosition
 SmartFoundations.Extend.Power.Reservations
 SmartFoundations.Extend.Power.ServerMergedPlan
 SmartFoundations.Extend.Power.SourceWireRotation
@@ -98,6 +100,7 @@ SmartFoundations.HologramData.StoredRecipe
 SmartFoundations.Input.AuthoredBindingParity
 SmartFoundations.Input.LatchedTransform.DecideInput
 SmartFoundations.Input.LatchedTransform.Transition
+SmartFoundations.Input.LocalizedControlLabels
 SmartFoundations.Input.PublishedMappingIds
 SmartFoundations.Interface.AppearanceValidation
 SmartFoundations.Interface.ContextHelp

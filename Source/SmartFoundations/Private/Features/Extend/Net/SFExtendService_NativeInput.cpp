@@ -9,6 +9,8 @@
 #include "FGCharacterPlayer.h"
 #include "FGConstructDisqualifier.h"
 #include "FGPlayerController.h"
+#include "FGRecipe.h"
+#include "Core/Construction/SFNativeFloorHolePlacement.h"
 #include "Hologram/FGHologram.h"
 #include "Hologram/FGSplineHologram.h"
 #include "Hologram/FGConveyorLiftHologram.h"
@@ -454,9 +456,9 @@ bool USFExtendService::ValidateCapturedConstructionPlan(AFGHologram* Root) const
         for (const auto& Child : Plan.ChildHolograms)
         {
             if (Child.bPreviewOnly || !Child.bConstructible) continue;
-            const bool bLiftHole = Child.Role == TEXT("passthrough") && (Child.BuildClass == TEXT("Build_FoundationPassthrough_Lift_C")
-                || Child.BuildClass == TEXT("Build_FoundationPassthrough_Pipe_C"));
-            if (Child.Role != TEXT("distributor") && !bLiftHole) continue;
+            const bool bFloorHole = Child.Role == TEXT("passthrough")
+                && FSFNativeFloorHolePlacement::SupportsBuildClass(FName(*Child.BuildClass));
+            if (Child.Role != TEXT("distributor") && !bFloorHole) continue;
             const FHologramFrame* Frame = Frames.FindByPredicate([&](const FHologramFrame& Value)
             {
                 const auto* Data = USFHologramDataRegistry::GetData(Value.Actor.Get());
@@ -464,11 +466,19 @@ bool USFExtendService::ValidateCapturedConstructionPlan(AFGHologram* Root) const
             });
             UClass* Class = Frame ? Cast<UClass>(Frame->BuildClass.ResolveObjectPtr()) : nullptr;
             if (!Class) return false;
-            if (bLiftHole)
+            if (bFloorHole)
             {
                 FString Reason;
-                if (!FSFExtendLiftAttachmentReceipt::ValidatePlacement(Root, Frame->Actor.Get(), Child, Reason))
+                bool bMissingMount;
+                if (!FSFExtendLiftAttachmentReceipt::ValidatePlacement(Root, Frame->Actor.Get(), Child, Reason, bMissingMount))
                 {
+                    auto* Builder = Root->GetConstructionInstigator();
+                    if (auto* PC = Builder ? Cast<APlayerController>(Builder->GetController()) : nullptr)
+                    {
+                        const auto Disqualifier = bMissingMount ? UFGCDMustSnap::StaticClass() : UFGCDInvalidPlacement::StaticClass();
+                        PC->ClientMessage(UFGRecipe::GetRecipeName(Frame->Actor->GetRecipe()).ToString() + TEXT(" — ")
+                            + UFGConstructDisqualifier::GetDisqualifyingText(Disqualifier).ToString());
+                    }
                     UE_LOG(LogSmartFoundations, Warning, TEXT("Extend/Restore floor-hole plan rejected before construction: %s."), *Reason);
                     return false;
                 }
@@ -1573,8 +1583,8 @@ bool USFExtendService::ExecuteOwnedPowerWire(const FSFCloneHologram& Plan, UClas
         || !Operation->PowerQuotes.Contains(Plan.HologramId)
         || !IsValid(From) || !IsValid(To) || Plan.PowerFrom.Connector != From->GetName() || Plan.PowerTo.Connector != To->GetName()
         || !Plan.bHasSplineData || Plan.SplineData.Points.Num() < 2
-        || !From->GetComponentLocation().Equals(Plan.SplineData.Points[0].World.ToFVector(), 0.1)
-        || !To->GetComponentLocation().Equals(Plan.SplineData.Points.Last().World.ToFVector(), 0.1)) return Reject();
+        || !SFExtendPowerConnections::MatchesQuotedSocketPosition(From->GetComponentLocation(), Plan.SplineData.Points[0].World.ToFVector())
+        || !SFExtendPowerConnections::MatchesQuotedSocketPosition(To->GetComponentLocation(), Plan.SplineData.Points.Last().World.ToFVector())) return Reject();
     auto ResolveOwner = [&](const FString& Role) -> AActor*
     {
         if (Role.StartsWith(TEXT("source:")))
