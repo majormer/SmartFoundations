@@ -2,6 +2,13 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Features/Extend/SFExtendPassthroughLinks.h"
 #include "Misc/AutomationTest.h"
+#include "Core/Construction/SFNativeFloorHolePlacement.h"
+#include "Holograms/Logistics/SFPassthroughChildHologram.h"
+#include "Holograms/Core/SFFactoryHologram.h"
+#include "Buildables/FGBuildable.h"
+#include "Components/BoxComponent.h"
+#include "Engine/World.h"
+#include "Misc/ScopeExit.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFExtendPassthroughLinksTest, "SmartFoundations.Extend.Passthrough.ScopedIdentity",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -114,6 +121,39 @@ bool FSFExtendPassthroughCapturePlanTest::RunTest(const FString& Parameters)
     }
     TestEqual(TEXT("Chain and spatial captures share one physical hole"), HoleCount, 2);
     TestEqual(TEXT("Distinct holes have distinct clone IDs"), HoleIds.Num(), 2);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFExtendFloorHoleMountTest, "SmartFoundations.Extend.Passthrough.PreviewMount",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSFExtendFloorHoleMountTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    if (!TestNotNull(TEXT("Preview world"), World)) return false;
+    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    auto* Root = World->SpawnActor<ASFFactoryHologram>();
+    auto* Child = World->SpawnActor<ASFPassthroughChildHologram>();
+    if (!TestNotNull(TEXT("Extend root"), Root) || !TestNotNull(TEXT("Floor hole"), Child)) return false;
+    // The probe tests possible mounting geometry. Native recipe replay at build time
+    // separately checks that a hit is an eligible foundation of the right thickness.
+    Child->SetBuildClass(AFGBuildable::StaticClass());
+    TestFalse(TEXT("A copied hole in empty space has no possible mount"),
+        FSFNativeFloorHolePlacement::HasPotentialMount(Root, Child, 200.f));
+
+    AActor* Floor = World->SpawnActor<AActor>();
+    UBoxComponent* Surface = NewObject<UBoxComponent>(Floor);
+    Floor->AddInstanceComponent(Surface);
+    Floor->SetRootComponent(Surface);
+    Surface->InitBoxExtent(FVector(400.0, 400.0, 100.0));
+    Surface->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Surface->SetCollisionResponseToAllChannels(ECR_Block);
+    Surface->RegisterComponent();
+    TestTrue(TEXT("A real collision surface allows native placement to be checked"),
+        FSFNativeFloorHolePlacement::HasPotentialMount(Root, Child, 200.f));
+    Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    TestFalse(TEXT("Removing support at the same position changes the next probe"),
+        FSFNativeFloorHolePlacement::HasPotentialMount(Root, Child, 200.f));
+    TestTrue(TEXT("An unavailable preview context leaves the authoritative decision intact"),
+        FSFNativeFloorHolePlacement::HasPotentialMount(nullptr, Child, 200.f));
     return true;
 }
 #endif

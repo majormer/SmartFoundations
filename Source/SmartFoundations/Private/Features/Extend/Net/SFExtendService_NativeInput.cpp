@@ -9,6 +9,7 @@
 #include "FGCharacterPlayer.h"
 #include "FGConstructDisqualifier.h"
 #include "FGPlayerController.h"
+#include "FGRecipe.h"
 #include "Hologram/FGHologram.h"
 #include "Hologram/FGSplineHologram.h"
 #include "Hologram/FGConveyorLiftHologram.h"
@@ -467,8 +468,16 @@ bool USFExtendService::ValidateCapturedConstructionPlan(AFGHologram* Root) const
             if (bLiftHole)
             {
                 FString Reason;
-                if (!FSFExtendLiftAttachmentReceipt::ValidatePlacement(Root, Frame->Actor.Get(), Child, Reason))
+                bool bMissingMount;
+                if (!FSFExtendLiftAttachmentReceipt::ValidatePlacement(Root, Frame->Actor.Get(), Child, Reason, bMissingMount))
                 {
+                    auto* Builder = Root->GetConstructionInstigator();
+                    if (auto* PC = Builder ? Cast<APlayerController>(Builder->GetController()) : nullptr)
+                    {
+                        const auto Disqualifier = bMissingMount ? UFGCDMustSnap::StaticClass() : UFGCDInvalidPlacement::StaticClass();
+                        PC->ClientMessage(UFGRecipe::GetRecipeName(Frame->Actor->GetRecipe()).ToString() + TEXT(" — ")
+                            + UFGConstructDisqualifier::GetDisqualifyingText(Disqualifier).ToString());
+                    }
                     UE_LOG(LogSmartFoundations, Warning, TEXT("Extend/Restore floor-hole plan rejected before construction: %s."), *Reason);
                     return false;
                 }

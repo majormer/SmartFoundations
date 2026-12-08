@@ -27,7 +27,7 @@ class SMARTFOUNDATIONS_API ASFPassthroughChildHologram : public AFGPassthroughHo
 public:
     ASFPassthroughChildHologram();
 
-    /** Skip validation via data structure check (same as ConveyorAttachment pattern) */
+    /** Extend previews require a potential mounting surface for each copied floor hole. */
     virtual void CheckValidPlacement() override;
 
     /** Delegate to vanilla passthrough construction */
@@ -54,4 +54,8 @@ public:
 	 *  and dragged every extend child to world origin each tick (see the .cpp override). */
 	virtual void SetHologramNudgeLocation() override;
 
+private:
+    FTransform LastMountProbePose = FTransform::Identity;
+    double NextMountProbeTime = -1.0;
+    bool bHasPotentialMount = true;
 };

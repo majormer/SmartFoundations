@@ -7,8 +7,10 @@ class AFGPassthroughHologram;
 class FSFNativeFloorHolePlacement
 {
 public:
+    /** Conservative preview. A hit still requires the full native check at build time. */
+    static bool HasPotentialMount(AFGHologram* Root, AFGHologram* Child, float Thickness);
     static bool Validate(AFGHologram* Root, AFGHologram* Child,
-        const FTransform& Pose, float ExpectedThickness, FString& Reason);
+        const FTransform& Pose, float ExpectedThickness, FString& Reason, bool* bMissingMount = nullptr);
 private:
     static bool ReplayLiftHoleNudge(AFGPassthroughHologram* Native, const FTransform& Pose,
         bool bAllowFineLateralNudge, FString& Detail);

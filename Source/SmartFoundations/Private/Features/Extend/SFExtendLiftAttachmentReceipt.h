@@ -10,7 +10,7 @@ class AFGHologram;
 struct FSFExtendLiftAttachmentReceipt
 {
     /** Native recipe hologram replay, before physical construction/payment. */
-    static bool ValidatePlacement(AFGHologram* Root, AFGHologram* Child, const FSFCloneHologram& Plan, FString& Reason);
+    static bool ValidatePlacement(AFGHologram* Root, AFGHologram* Child, const FSFCloneHologram& Plan, FString& Reason, bool& bMissingMount);
     TSet<FObjectKey> Lifts;
     TSet<FObjectKey> Holes;
 

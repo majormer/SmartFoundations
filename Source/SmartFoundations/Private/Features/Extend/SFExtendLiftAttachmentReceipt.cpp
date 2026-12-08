@@ -15,11 +15,12 @@
 #include "Core/Construction/SFNativeFloorHolePlacement.h"
 
 bool FSFExtendLiftAttachmentReceipt::ValidatePlacement(AFGHologram* Root, AFGHologram* Child,
-    const FSFCloneHologram& Plan, FString& Reason)
+    const FSFCloneHologram& Plan, FString& Reason, bool& bMissingMount)
 {
+    bMissingMount = false;
     if (!IsValid(Child) || !Child->GetBuildClass() || Child->GetBuildClass()->GetName() != Plan.BuildClass)
     { Reason = TEXT("floor_hole_input_mismatch"); return false; }
-    return FSFNativeFloorHolePlacement::Validate(Root, Child, Plan.Transform.ToFTransform(), Plan.Thickness, Reason);
+    return FSFNativeFloorHolePlacement::Validate(Root, Child, Plan.Transform.ToFTransform(), Plan.Thickness, Reason, &bMissingMount);
 }
 
 bool FSFExtendLiftAttachmentReceipt::Verify(const FSFCloneTopology& Plan,

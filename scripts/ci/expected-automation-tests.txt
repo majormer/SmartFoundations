@@ -69,6 +69,7 @@ SmartFoundations.Extend.NativeInputTicket
 SmartFoundations.Extend.NativeWiringInvocation
 SmartFoundations.Extend.NativeWiringPlan
 SmartFoundations.Extend.Passthrough.CapturedPlan
+SmartFoundations.Extend.Passthrough.PreviewMount
 SmartFoundations.Extend.Passthrough.ScopedIdentity
 SmartFoundations.Extend.Pipes.RowIndependentAxis
 SmartFoundations.Extend.PipeWorldGeometry

@@ -2,6 +2,9 @@
 
 #include "Holograms/Logistics/SFPassthroughChildHologram.h"
 #include "SmartFoundations.h"
+#include "Core/Construction/SFNativeFloorHolePlacement.h"
+#include "GameFramework/Pawn.h"
+#include "Engine/World.h"
 #include "FGConstructDisqualifier.h"
 #include "Data/SFHologramDataRegistry.h"
 #include "Data/SFHologramData.h"
@@ -41,18 +44,31 @@ void ASFPassthroughChildHologram::CopyBlueprintPlacementPermissionFrom(AFGHologr
 
 void ASFPassthroughChildHologram::CheckValidPlacement()
 {
-    // Issue #187: Check data structure for validation control (same as ConveyorAttachment pattern)
-    if (const FSFHologramData* Data = USFHologramDataRegistry::GetData(this))
+    ResetConstructDisqualifiers();
+    auto* Root = GetParentHologram();
+    if (Root && ActorHasTag(TEXT("SF_ExtendChild")))
     {
-        if (!Data->bNeedToCheckPlacement)
+        while (Root->GetParentHologram()) Root = Root->GetParentHologram();
+        const APawn* Builder = Root->GetConstructionInstigator();
+        if (Builder && Builder->IsLocallyControlled())
         {
-            SetPlacementMaterialState(EHologramMaterialState::HMS_OK);
-            return;
+            const double Now = GetWorld()->GetTimeSeconds();
+            const FTransform& Pose = GetActorTransform();
+            // A second player can change the floor while the builder holds a still preview.
+            if (Now >= NextMountProbeTime || !Pose.Equals(LastMountProbePose, 0.1f))
+            {
+                LastMountProbePose = Pose;
+                NextMountProbeTime = Now + 0.5;
+                bHasPotentialMount = FSFNativeFloorHolePlacement::HasPotentialMount(Root, this, mSnappedBuildingThickness);
+            }
+            if (!bHasPotentialMount)
+            {
+                AddConstructDisqualifier(UFGCDMustSnap::StaticClass());
+                SetPlacementMaterialState(EHologramMaterialState::HMS_ERROR);
+                return;
+            }
         }
     }
-    
-    // Fallback: always skip validation for passthrough children
-    ResetConstructDisqualifiers();
     SetPlacementMaterialState(EHologramMaterialState::HMS_OK);
 }
 
@@ -118,6 +134,7 @@ void ASFPassthroughChildHologram::SetSnappedThickness(float InThickness)
 {
     // Access our own protected member via 'this' (valid C++)
     mSnappedBuildingThickness = InThickness;
+    NextMountProbeTime = -1.0;
     
     // Rebuild mesh to reflect the new thickness
     RebuildMeshesAndUpdateClearance();
