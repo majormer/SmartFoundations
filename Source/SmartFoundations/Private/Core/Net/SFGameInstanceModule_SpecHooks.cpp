@@ -46,6 +46,7 @@
 #include "Features/Scaling/SFRailroadAttachmentHologramState.h"
 #include "Features/Scaling/SFConveyorLiftHologramState.h"
 #include "Core/Construction/SFConveyorConstructionLinks.h"
+#include "Core/Construction/SFPipePassthroughLink.h"
 #include "Core/Construction/SFNativeConstructionContext.h"
 #include "Features/AutoConnect/SFBlueprintSeamService.h"
 #include "Features/AutoConnect/Net/SFConveyorBeltPlan.h"
@@ -177,6 +178,7 @@ static bool SFIsSmartGridChildOrDescendant(const AFGHologram* Holo)
 void USFGameInstanceModule::RegisterSpecConstructionHooks()
 {
     FSFConveyorConstructionLinks::InstallHooks();
+    SFPipePassthroughLink::RegisterLoadHook();
     SFNativeAttachmentGridState::InstallLiftSplitHook();
     SFConveyorLiftHologramState::InstallPreviewSnapHook();
 	static const FName GridChildTag(TEXT("SF_GridChild"));

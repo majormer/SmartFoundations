@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Refused Extend placements on dedicated servers** - If a copy needs more support, the full preview stays visible after you click. Add the missing support and you can place the same copy. (Issue #746)
 - **Extending machines through floor holes** - Extend finds supporting foundations inside placed Blueprints. If a copied conveyor lift floor hole has no support, the preview shows a foundation warning before you build. (Issue #652, reported by Gegenschein)
 - **Upgrading mixed conveyor lines** - Network Scan can follow a modded belt to reach standard belts on the other side. Upgrade replaces only the supported belts and keeps the modded section connected. (Issue #675)
+- **Reconnecting a pipe floor hole** - Dismantling a pipe that Smart! attached frees the same side of the floor hole for a new pipe. (Issue #651, reported by leanwrldd)
 
 ## [35.1.7] - 2026-12-02
 

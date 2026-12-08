@@ -46,6 +46,7 @@ SmartFoundations.Construction.FactorySettings.ApplyPolicy
 SmartFoundations.Construction.OperationRecord
 SmartFoundations.Construction.OperationRegistry
 SmartFoundations.Construction.PipeColor.RoundTrip
+SmartFoundations.Construction.PipePassthrough.SavedEnds
 SmartFoundations.Controls.CounterResetMirror
 SmartFoundations.Controls.ExpandedGrid
 SmartFoundations.Conveyor.CanonicalGeometry

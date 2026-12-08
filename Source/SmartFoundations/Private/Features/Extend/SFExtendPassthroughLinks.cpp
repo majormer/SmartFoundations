@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/Extend/SFExtendPassthroughLinks.h"
+#include "Core/Construction/SFPipePassthroughLink.h"
 #include "Buildables/FGBuildablePassthrough.h"
 #include "Buildables/FGBuildablePipeline.h"
 #include "FGPipeConnectionComponent.h"
@@ -117,12 +118,7 @@ int32 SFExtendPassthroughLinks::Apply(const FSFCloneTopology& Topology, const TM
         AFGBuildablePassthrough* Hole = Holes[Pair.Key];
         UFGConnectionComponent* Connection = Connections[Pair.Value];
         const bool Top = Faces[Pair.Key].bTop;
-        if (!IsValid(Hole) || !IsValid(Connection)) continue;
-        if (Top ? Hole->GetTopSnappedConnection<UFGConnectionComponent>() != nullptr
-                : Hole->GetBottomSnappedConnection<UFGConnectionComponent>() != nullptr) continue;
-        if (Top) Hole->SetTopSnappedConnection(Connection);
-        else Hole->SetBottomSnappedConnection(Connection);
-        ++Count;
+        if (SFPipePassthroughLink::TryRegister(Hole, Top, Connection)) ++Count;
     }
     return Count;
 }
