@@ -364,7 +364,8 @@ namespace
         Query.AddIgnoredActor(Root);
         if (Root->GetConstructionInstigator()) Query.AddIgnoredActor(Root->GetConstructionInstigator());
         const bool bAttachedStart = GetBinding(Root, 0) != nullptr;
-        if (GetPassthrough(Root, 0)) AppendPassthroughHits(Hits, Root, 0, BasePose, Query);
+        const bool bPassthroughStart = GetPassthrough(Root, 0) != nullptr;
+        if (bPassthroughStart) AppendPassthroughHits(Hits, Root, 0, BasePose, Query);
         else if (bAttachedStart)
         {
             const FVector Location = RequestedBindingLocation(Root, 0, BasePose);
@@ -410,10 +411,12 @@ namespace
             Parent->SetObjectPropertyValue_InContainer(Cell, nullptr);
             ON_SCOPE_EXIT { Parent->SetObjectPropertyValue_InContainer(Cell, Root); };
             Step->SetPropertyValue_InContainer(Cell, 0);
-            // Second-phase scroll rotates the top; mFirstStepYaw is not the body's
-            // selected world yaw. Resolve the first end with its requested body
-            // rotation, then restore the independently selected endpoint state.
-            Cell->SetScrollRotateValue(FMath::RoundToInt(Pose.Rotator().Yaw));
+            // Native floor snapping adds the supporting foundation's yaw to the
+            // first-end scroll. The second-end scroll independently turns the mouth.
+            const auto* Floor = !bAttachedStart && !bPassthroughStart
+                ? Cast<AFGBuildableFoundation>(Hit.GetActor()) : nullptr;
+            const double FloorYaw = Floor ? Floor->GetActorRotation().Yaw : 0.0;
+            Cell->SetScrollRotateValue(SFConveyorLiftHologramState::FirstEndScrollYaw(Pose.Rotator().Yaw, FloorYaw));
             Cell->SetActorTransform(BasePose);
             Cell->ResetConstructDisqualifiers();
             Cell->PreHologramPlacement(Hit, false);
@@ -469,6 +472,11 @@ namespace
         }
         return false;
     }
+}
+
+int32 SFConveyorLiftHologramState::FirstEndScrollYaw(double BodyYaw, double FloorYaw)
+{
+    return FMath::RoundToInt(FMath::FindDeltaAngleDegrees(FloorYaw, BodyYaw));
 }
 
 bool SFConveyorLiftHologramState::CanReplayFloorPlacement(AFGHologram* Root, const FHitResult& Hit)

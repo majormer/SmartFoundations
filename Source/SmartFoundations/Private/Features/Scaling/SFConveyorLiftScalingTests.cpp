@@ -17,6 +17,16 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFLiftFloorPlacementTest, "SmartFoundations.Sc
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSFLiftFloorPlacementTest::RunTest(const FString& Parameters)
 {
+    for (const double FloorYaw : {0.0, 37.0, 45.0, 90.0, 180.0, 270.0})
+    {
+        for (const double Turn : {-90.0, 0.0, 90.0, 180.0})
+        {
+            const double BodyYaw = FRotator::NormalizeAxis(FloorYaw + Turn);
+            const int32 Scroll = SFConveyorLiftHologramState::FirstEndScrollYaw(BodyYaw, FloorYaw);
+            TestTrue(*FString::Printf(TEXT("Floor %.0f, body %.0f: first-end scroll preserves facing"), FloorYaw, BodyYaw),
+                FMath::IsNearlyZero(FRotator::NormalizeAxis(FloorYaw + Scroll - BodyYaw)));
+        }
+    }
     UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
     AFGConveyorLiftHologram* Root = World->SpawnActor<AFGConveyorLiftHologram>();
     AFGBuildableBlueprintDesigner* Designer = World->SpawnActor<AFGBuildableBlueprintDesigner>();
