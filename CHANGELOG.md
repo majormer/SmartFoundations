@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Control names in the Controls menu** - Smart! keybind names and categories now follow the game language. Existing custom keybinds and deliberately unbound controls keep their settings. (Issue #703)
 - **Splitter grids with conveyor lifts** - Placing a splitter grid beside machines now builds the previewed belts and lifts for the displayed material cost, including when the rows are staggered. (Issue #739, reported by Erich Hartmann)
+- **Refused Extend placements on dedicated servers** - If a copy needs more support, the full preview stays visible after you click. Add the missing support and you can place the same copy. (Issue #746)
 - **Extending machines through floor holes** - Extend finds supporting foundations inside placed Blueprints. If a copied conveyor lift floor hole has no support, the preview shows a foundation warning before you build. (Issue #652, reported by Gegenschein)
 
 ## [35.1.7] - 2026-12-02
