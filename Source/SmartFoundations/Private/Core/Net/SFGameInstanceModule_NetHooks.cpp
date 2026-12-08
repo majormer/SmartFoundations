@@ -358,15 +358,20 @@ void USFGameInstanceModule::RegisterClientGridChunkFireHook()
 			{
 				return;
 			}
-			// [MP-CLIENT] Validate the intact grid before staging a replacement for its
-			// children. A refused native click leaves the same hologram alive, so
-			// stripping first can leave the next click building invisible cells.
+			// Both Scaling and Extend replace preview children with a network description.
+			// Let the native build gun judge the intact preview before either path stages it.
 			static const FName GridChildTag(TEXT("SF_GridChild"));
-			if (FSFNetworkHelper::IsClient(World)
-				&& Holo->GetHologramChildren().ContainsByPredicate([](const AFGHologram* Child)
+			static const FName ExtendChildTag(TEXT("SF_ExtendChild"));
+			const bool bNetworkClient = FSFNetworkHelper::IsClient(World);
+			auto HasChildWithTag = [Holo](FName Tag)
+			{
+				return Holo->GetHologramChildren().ContainsByPredicate([Tag](const AFGHologram* Child)
 				{
-					return IsValid(Child) && Child->Tags.Contains(GridChildTag);
-				}))
+					return IsValid(Child) && Child->ActorHasTag(Tag);
+				});
+			};
+			const bool bExtendFire = bNetworkClient && HasChildWithTag(ExtendChildTag);
+			if (bNetworkClient && (bExtendFire || HasChildWithTag(GridChildTag)))
 			{
 				const auto* Player = Cast<AFGCharacterPlayer>(Holo->GetConstructionInstigator());
 				Holo->ValidatePlacementAndCost(Player ? Player->GetInventory() : nullptr);
@@ -381,7 +386,7 @@ void USFGameInstanceModule::RegisterClientGridChunkFireHook()
 			// and preview teardown can reduce it to a new default-height shaft.
 			if (SFElevatorHologramState::GetSnappedElevator(Holo))
 			{
-				if (FSFNetworkHelper::IsClient(World))
+				if (bNetworkClient)
 				{
 					if (APawn* Pawn = Holo->GetConstructionInstigator())
 						if (AFGPlayerController* PC = Cast<AFGPlayerController>(Pawn->GetController()))
@@ -438,7 +443,7 @@ void USFGameInstanceModule::RegisterClientGridChunkFireHook()
 				}
 			}
 
-			if (!FSFNetworkHelper::IsClient(World))
+			if (!bNetworkClient)
 			{
 				return; // only a network client serializes the construct over the wire (Extend/scaling staging below)
 			}
@@ -452,17 +457,6 @@ void USFGameInstanceModule::RegisterClientGridChunkFireHook()
 			// stage it via the RCO with the exact preview cost, destroy the preview children, and
 			// fire the childless O(1) parent; the server's Construct hook reconstructs the clones.
 			{
-				static const FName ExtendChildTag(TEXT("SF_ExtendChild"));
-				bool bExtendFire = false;
-				for (AFGHologram* Child : Holo->GetHologramChildren())
-				{
-					if (Child && Child->Tags.Contains(ExtendChildTag))
-					{
-						bExtendFire = true;
-						break;
-					}
-				}
-
 				if (bExtendFire)
 				{
 					bool bCommitted = false;
