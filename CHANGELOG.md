@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Conveyor lifts between foundations** - A supported lift row now places across the shared edge of two level foundations at the positions shown in the preview. (Issue #646, reported by Beans42)
-- **Conveyor lift rows on rotated foundations** - A supported row keeps the facing shown in the preview on angled foundations. Rows also keep their selected facing on quarter-turned foundations. (Issue #649, reported by Beans42; regression check #759)
+- **Conveyor lift rows on rotated foundations** - Supported rows keep the facing you chose on angled foundations, including when the lifts face a different direction from the foundation underneath. (Issue #649, reported by Beans42, and #759)
 - **Large grids on dedicated servers** - When a scaled grid builds over several frames, the server now charges the materials shown for the whole grid. (Issue #750)
 - **Pipe tees in stacked rows** - Scaling pipe tees now connects neighboring tees along each row and feeds the machines beside them. The pipes follow the preview on each floor. (Issue #741, reported by Undead)
 - **Power cables in restored rows** - Restoring a row of Smelters now connects the power cable shown between them, including when the row is rotated. (Issue #745)
