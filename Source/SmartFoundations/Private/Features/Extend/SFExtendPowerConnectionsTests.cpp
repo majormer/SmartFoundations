@@ -47,8 +47,11 @@ bool FSFExtendQuotedSocketPositionTest::RunTest(const FString& Parameters)
     for (double Yaw : {0., 37., 90., 180., 270.})
     {
         const FRotator Rotation(0., Yaw, 0.);
+        const FVector RotatedQuote = Rotation.RotateVector(Quoted);
         TestTrue(TEXT("The restored Smelter's named socket matches after native placement"),
-            SFExtendPowerConnections::MatchesQuotedSocketPosition(Rotation.RotateVector(Built), Rotation.RotateVector(Quoted)));
+            SFExtendPowerConnections::MatchesQuotedSocketPosition(Rotation.RotateVector(Built), RotatedQuote));
+        TestFalse(TEXT("Moving the socket past one centimetre still refuses it on a rotated layout"),
+            SFExtendPowerConnections::MatchesQuotedSocketPosition(RotatedQuote + Rotation.RotateVector(FVector(1.15, 0., 0.)), RotatedQuote));
     }
     for (const FVector& Axis : {FVector::ForwardVector, FVector::RightVector, FVector::UpVector})
     {
