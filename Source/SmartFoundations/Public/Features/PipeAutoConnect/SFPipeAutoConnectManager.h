@@ -171,7 +171,8 @@ private:
 		AFGHologram* SourceJunction,
 		AFGHologram* TargetJunction,
 		UFGPipeConnectionComponent*& OutSourceConnector,
-		UFGPipeConnectionComponent*& OutTargetConnector);
+		UFGPipeConnectionComponent*& OutTargetConnector,
+		const TSet<UFGPipeConnectionComponent*>& Claimed = {});
 
 	USFSubsystem* Subsystem = nullptr;
 	USFAutoConnectService* AutoConnectService = nullptr;

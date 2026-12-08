@@ -1,5 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/PipeAutoConnect/SFPipeAutoConnectManager.h"
+#include "Features/PipeAutoConnect/SFPipeManifoldRows.h"
+#include "Features/Scaling/SFGridCoordComponent.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Holograms/Logistics/SFPipelineJunctionChildHologram.h"
 #include "Holograms/Logistics/SFPipelineHologram.h"
@@ -73,6 +75,45 @@ bool FSFPipeManifoldRowsTest::RunTest(const FString& Parameters)
         Check(FVector(800, 0, 0), true, TEXT("Straight manifold"));
         Check(FVector(800, 0, 100), true, TEXT("Gently stepped manifold"));
         Check(FVector(800, 800, 0), false, TEXT("Skip diagonal to adjacent row"));
+        TArray<AFGHologram*> Grid;
+        for (int32 Column = 3; Column >= 0; --Column)
+        {
+            for (int32 Level = 0; Level < 2; ++Level)
+            {
+                for (int32 Row = 0; Row < 5; ++Row)
+                {
+                    const FIntVector Cell(Column, Row, Level);
+                    auto* TeeActor = Cell == FIntVector::ZeroValue ? Source :
+                        MakeTee(Origin + Rotation.RotateVector(FVector(Column*800, Row*800, Level*1200)), Rotation);
+                    if (TeeActor != Source) USFGridCoordComponent::AssignCell(TeeActor, Cell);
+                    Grid.Add(TeeActor);
+                }
+            }
+        }
+        TArray<SFPipeManifold::FRow> Rows;
+        SFPipeManifold::AppendRows(TEXT("Input0"), Grid, Source, Manager.ParentConnectorNames, Rows);
+        TestEqual(TEXT("Five rows on each of two floors"), Rows.Num(), 10);
+        TSet<UFGPipeConnectionComponent*> Claimed;
+        int32 Links = 0;
+        for (const auto& Row : Rows)
+        {
+            TestEqual(TEXT("Four tees in each row"), Row.Junctions.Num(), 4);
+            for (int32 Index = 1; Index < Row.Junctions.Num(); ++Index)
+            {
+                auto* Previous = Row.Junctions[Index-1];
+                auto* Next = Row.Junctions[Index];
+                const FVector Step = Rotation.UnrotateVector(Next->GetActorLocation()-Previous->GetActorLocation());
+                TestTrue(TEXT("Connection goes to the next tee on the same floor and in the same row"), Step.Equals(FVector(800,0,0), .01));
+                UFGPipeConnectionComponent *From = nullptr, *To = nullptr;
+                Manager.FindBestManifoldConnectorPair(Previous, Next, From, To, Claimed);
+                if (!TestNotNull(TEXT("Free source mouth"), From) || !TestNotNull(TEXT("Free target mouth"), To)) continue;
+                Claimed.Add(From); Claimed.Add(To); ++Links;
+                Manager.FindBestManifoldConnectorPair(Previous, Next, From, To, Claimed);
+                TestTrue(TEXT("Used mouths cannot serve a second pipe"), !From && !To);
+            }
+        }
+        TestEqual(TEXT("Three distinct pipes per row"), Links, 30);
+        TestEqual(TEXT("Sixty distinct mouths used"), Claimed.Num(), 60);
     }
     return true;
 }
