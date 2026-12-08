@@ -4992,6 +4992,116 @@ msgctxt "SmartFoundationsConfig,root/PowerAutoConnect/tooltip"
 msgid "Automatically wire power between buildings and power poles as you build."
 msgstr "Câble automatiquement l'alimentation entre les bâtiments et les pylônes électriques pendant la construction."
 
+#: /SmartFoundations/SmartFoundations/Input/Actions/IA_Smart_EditLayout.IA_Smart_EditLayout:PlayerMappableKeySettings_0.DisplayCategory
+msgctxt "SmartInput,Group.Brand"
+msgid "Smart!"
+msgstr "Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_6.DisplayCategory
+msgctxt "SmartInput,Group.Controls"
+msgid "Smart! Mod Controls"
+msgstr "Commandes du mod Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session:SessionToggleSettings.DisplayCategory
+msgctxt "SmartInput,Group.Session"
+msgid "Smart! Session"
+msgstr "Session Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session.mDisplayName
+msgctxt "SmartInput,Group.SessionControls"
+msgid "Smart! Session Controls"
+msgstr "Commandes de session de Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_CycleAxis_10.DisplayName
+msgctxt "SmartInput,Label.CycleAxis"
+msgid "Cycle Axis"
+msgstr "Changer d’axe"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_DecreaseValue_12.DisplayName
+msgctxt "SmartInput,Label.DecreaseValue"
+msgid "Decrease value for active feature"
+msgstr "Diminuer la valeur de la fonction active"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleZ_9.DisplayName
+msgctxt "SmartInput,Label.GridDown"
+msgid "Grid Down (Decrease)"
+msgstr "Grille vers le bas (diminuer)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_7.DisplayName
+msgctxt "SmartInput,Label.GridLeft"
+msgid "Grid Left (Decrease)"
+msgstr "Grille vers la gauche (diminuer)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_6.DisplayName
+msgctxt "SmartInput,Label.GridRight"
+msgid "Grid Right (Increase)"
+msgstr "Grille vers la droite (augmenter)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleZ_8.DisplayName
+msgctxt "SmartInput,Label.GridUp"
+msgid "Grid Up (Increase)"
+msgstr "Grille vers le haut (augmenter)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_IncreaseValue_11.DisplayName
+msgctxt "SmartInput,Label.IncreaseValue"
+msgid "Increase value for active feature"
+msgstr "Augmenter la valeur de la fonction active"
+
+#: /SmartFoundations/SmartFoundations/Input/Actions/IA_Smart_EditLayout.IA_Smart_EditLayout:PlayerMappableKeySettings_0.DisplayName
+msgctxt "SmartInput,Label.Smart.EditLayout"
+msgid "Edit HUD Layout (without Smart Camera)"
+msgstr "Modifier la disposition du HUD (sans Smart Camera)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Modifier_ScaleX_0.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.ScaleX"
+msgid "Scale X"
+msgstr "Échelle X"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Modifier_ScaleY_1.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.ScaleY"
+msgid "Scale Y"
+msgstr "Échelle Y"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_RecipeMode_5.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Settings"
+msgid "Settings"
+msgstr "Paramètres"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Spacing_Mode_2.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Spacing"
+msgid "Spacing"
+msgstr "Espacement"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Stagger_Mode_4.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Stagger"
+msgid "Stagger"
+msgstr "Décalage"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Steps_Mode_3.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Steps"
+msgid "Steps"
+msgstr "Paliers"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:PlayerMappableKeySettings_Rotation.DisplayName
+msgctxt "SmartInput,Label.Smart_Rotation_Mode"
+msgid "Rotation Mode"
+msgstr "Mode rotation"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ToggleArrows_13.DisplayName
+msgctxt "SmartInput,Label.ToggleArrows"
+msgid "Toggle Arrows"
+msgstr "Basculer les flèches"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ToggleSettingsForm_14.DisplayName
+msgctxt "SmartInput,Label.ToggleSettings"
+msgid "Toggle Settings Form"
+msgstr "Basculer le formulaire de paramètres"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session:SessionToggleSettings.DisplayName
+msgctxt "SmartInput,Label.ToggleSmartSession"
+msgid "Toggle Smart (Session)"
+msgstr "Activer ou désactiver Smart pour cette session"
+
 #: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/HUD/SFHudLayoutEditorWidget.cpp(145)
 msgctxt "SmartInterface,Cancel"
 msgid "Cancel HUD changes"

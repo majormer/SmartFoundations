@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Control names in the Controls menu** - Smart! keybind names and categories now follow the game language. Existing custom keybinds and deliberately unbound controls keep their settings. (Issue #703)
 - **Splitter grids with conveyor lifts** - Placing a splitter grid beside machines now builds the previewed belts and lifts for the displayed material cost, including when the rows are staggered. (Issue #739, reported by Erich Hartmann)
 
 ## [35.1.7] - 2026-12-02

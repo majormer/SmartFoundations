@@ -9,7 +9,11 @@
 #include "Input/SFInputRegistry.h"
 #include "InputAction.h"
 #include "InputModifiers.h"
+#include "Internationalization/TextLocalizationResource.h"
+#include "Internationalization/TextNamespaceUtil.h"
 #include "Misc/AutomationTest.h"
+#include "Misc/PackageName.h"
+#include "Misc/Paths.h"
 #include "Misc/ScopeExit.h"
 #include "Subsystem/SFSubsystem.h"
 
@@ -145,6 +149,42 @@ bool FSFPublishedMappingIdsTest::RunTest(const FString& Parameters)
             }
         }
         TestTrue(Description + TEXT(" remains player-mappable"), bFound);
+    }
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFEffectiveControlLabelsTest, "SmartFoundations.Input.LocalizedControlLabels",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFEffectiveControlLabelsTest::RunTest(const FString& Parameters)
+{
+    FString Folder;
+    if (!FPackageName::TryConvertLongPackageNameToFilename(
+        FStringView(TEXT("/SmartFoundations/Localization/SmartFoundations")), Folder)) return false;
+    FTextLocalizationResource German;
+    if (!TestTrue(TEXT("Shipped German catalog loads"), German.LoadFromFile(Folder / TEXT("de/SmartFoundations.locres"), 0))) return false;
+    auto CheckText = [&](const FString& Field, const FText& Text)
+    {
+        const FString Namespace = TextNamespaceUtil::StripPackageNamespace(FTextInspector::GetNamespace(Text).Get(FString()));
+        const FString Key = FTextInspector::GetKey(Text).Get(FString());
+        const FTextId Id(*Namespace, *Key);
+        TestTrue(Field + TEXT(" resolves to a compiled label"), !Key.IsEmpty() && German.Entries.Contains(Id));
+    };
+    const auto* Layout = LoadObject<UFGInputMappingContext>(nullptr,
+        TEXT("/SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Layout.MC_Smart_Layout"));
+    const UFGInputMappingContext* Contexts[] = {
+        USFInputRegistry::GetSmartInputMappingContext(), USFInputRegistry::GetSmartSessionMappingContext(), Layout};
+    for (const auto* Context : Contexts)
+    {
+        if (!TestNotNull(TEXT("Shipped remap context"), Context)) return false;
+        CheckText(Context->GetName(), Context->mDisplayName);
+        for (const auto& Mapping : Context->GetMappings())
+        {
+            if (!Mapping.IsPlayerMappable()) continue;
+            // These accessors apply any context override, just as the Controls menu does.
+            const FString Row = Mapping.GetMappingName().ToString();
+            CheckText(Row + TEXT(" name"), Mapping.GetDisplayName());
+            CheckText(Row + TEXT(" category"), Mapping.GetDisplayCategory());
+        }
     }
     return true;
 }

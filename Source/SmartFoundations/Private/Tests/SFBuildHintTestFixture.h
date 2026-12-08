@@ -36,7 +36,7 @@ public:
             if (It->GetName().StartsWith(TEXT("Action_"))) Action = *It;
         if (!Test.TestNotNull(TEXT("Authored hint action field"), Action)) return false;
         FScriptArrayHelper Rows(RowsProperty, RowsProperty->ContainerPtrToValuePtr<void>(Hud));
-        const FText NativeRow = NSLOCTEXT("WaterExtendTest", "NativeRow", "Existing build control");
+        const FText NativeRow = FText::AsCultureInvariant(TEXT("Existing build control"));
         Action->SetPropertyValue_InContainer(Rows.GetRawPtr(Rows.AddValue()), NativeRow);
         Hints = NewObject<USFHintBarService>(Smart);
         Hints->Initialize(Smart);
