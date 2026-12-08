@@ -158,43 +158,21 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 		JunctionsByPortName.Num());
 	
 	TArray<SFPipeManifold::FRow> Rows;
-	for (const auto& Group : JunctionsByPortName)
-		SFPipeManifold::AppendRows(Group.Key, Group.Value, ParentJunctionHologram, ParentConnectorNames, Rows);
+	TArray<FName> PortNames;
+	JunctionsByPortName.GetKeys(PortNames);
+	PortNames.Sort(FNameLexicalLess());
+	for (FName Name : PortNames)
+		SFPipeManifold::AppendRows(Name, JunctionsByPortName.FindChecked(Name), ParentJunctionHologram, ParentConnectorNames, Rows);
 
 	TSet<UFGPipeConnectionComponent*> Claimed;
 	for (const auto& Row : Rows)
 	{
 		const FName InputPortName = Row.BuildingPort;
-		const TArray<AFGHologram*>& JunctionsInGroup = Row.Junctions;
-		
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("   📋 Port[%s]: %d junction(s)"),
-			*InputPortName.ToString(), JunctionsInGroup.Num());
-		
-		if (JunctionsInGroup.Num() < 2)
-		{
-			UE_LOG(LogSmartAutoConnect, Verbose, TEXT("      ⏭️ Skipping (need at least 2 junctions for manifold)"));
-			
-			// Clean up any existing manifold children for junctions in this group (no longer part of chain)
-			for (AFGHologram* Junction : JunctionsInGroup)
-			{
-				TWeakObjectPtr<ASFPipelineHologram>* ExistingManifoldChild = ManifoldPipeChildren.Find(Junction);
-				if (ExistingManifoldChild && ExistingManifoldChild->IsValid())
-				{
-					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE CHILD: Removing manifold child (group too small) for junction %s"),
-						*Junction->GetName());
-					RemovePipeChild(Junction, ExistingManifoldChild->Get());
-					ManifoldPipeChildren.Remove(Junction);
-					ManifoldTargetJunctions.Remove(Junction);
-				}
-			}
-			continue; // Need at least 2 junctions to chain
-		}
-		
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("   🔗 Port[%s]: Chaining %d junctions in manifold"),
-			*InputPortName.ToString(), JunctionsInGroup.Num());
-		
-		const auto& SortedJunctions = Row.Junctions;
-		
+		const TArray<AFGHologram*>& SortedJunctions = Row.Junctions;
+		if (SortedJunctions.Num() < 2) continue;  // Stale children are retired after every row has been evaluated.
+		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("Pipe manifold: %s row with %d junctions"),
+			*InputPortName.ToString(), SortedJunctions.Num());
+
 		// Chain junctions ONWARD in the lane - not necessarily to the immediate next member.
 		// [#464] Mirrors the belt manifold lookahead: a staggered two-level lane interleaves BOTH
 		// levels along the run, so the consecutive pair is cross-level (too steep / not facing) and
@@ -207,7 +185,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 		for (int32 i = 0; i < SortedJunctions.Num() - 1; i++)
 		{
 			AFGHologram* SourceJunction = SortedJunctions[i];
-			if (!SourceJunction)
+			if (!SourceJunction || ValidManifoldSources.Contains(SourceJunction))
 			{
 				continue;
 			}
@@ -285,8 +263,8 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 					Endpoints->PipeAutoConnectConn1 != TargetConnector;
 				if (bNewEndpoints || (ExpectedBuildClass && CurrentBuildClass != ExpectedBuildClass))
 				{
-					// Tier/style changed - destroy existing and spawn new with correct tier
-					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE MANIFOLD: Tier changed - recreating pipe for junction %s (old=%s, new=%s)"),
+					// Recreate with current endpoints, tier and style.
+					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE MANIFOLD: Recreating pipe for changed endpoints or tier on junction %s (old=%s, new=%s)"),
 						*SourceJunction->GetName(),
 						CurrentBuildClass ? *CurrentBuildClass->GetName() : TEXT("null"),
 						*ExpectedBuildClass->GetName());
