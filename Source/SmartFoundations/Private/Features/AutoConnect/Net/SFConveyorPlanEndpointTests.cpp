@@ -7,6 +7,7 @@
 #include "FGRecipe.h"
 #include "Resources/FGItemDescriptor.h"
 #include "Features/Scaling/SFScalingSpec.h"
+#include "Features/AutoConnect/Net/SFConveyorBeltPlan.h"
 #include "UObject/UnrealType.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFConveyorPlanEndpointRolesTest, "SmartFoundations.AutoConnect.ConveyorPlanEndpointRoles",
@@ -49,6 +50,41 @@ bool FSFConveyorPlanEndpointRolesTest::RunTest(const FString& Parameters)
     Entry.ConveyorFrom.Direction = static_cast<int32>(EFactoryConnectionDirection::FCD_SNAP_ONLY);
     Entry.ConveyorFrom.BuildClass = nullptr;
     TestFalse(TEXT("A selected anchor still requires an exact owner identity"), Entry.HasBoundedConveyorIntent());
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFMixedConveyorQuoteTest, "SmartFoundations.AutoConnect.MixedConveyorQuote",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFMixedConveyorQuoteTest::RunTest(const FString& Parameters)
+{
+    auto Material = [](int32 Amount)
+    {
+        FItemAmount Item;
+        Item.ItemClass = UFGItemDescriptor::StaticClass();
+        Item.Amount = Amount;
+        return Item;
+    };
+    FSFScalingSpec Spec;
+    Spec.ConduitPlan.AddDefaulted_GetRef().Cost = {Material(40)};
+    for (const int32 LiftCount : {3, 2})
+    {
+        Spec.LiftRoutes.SetNum(LiftCount);
+        for (auto& Lift : Spec.LiftRoutes) Lift.Cost = {Material(8)};
+        const int32 Expected = 40 + 8 * LiftCount;
+        Spec.ConduitPlanCost = {Material(Expected)};
+        TestTrue(TEXT("Whole grid accepts its displayed quote"), FSFConveyorBeltPlan::MatchesPreviewQuote(Spec, {}));
+        Spec.ConduitPlanCost = {Material(40)};
+        TestFalse(TEXT("Belt-only quote omits the lifts"), FSFConveyorBeltPlan::MatchesPreviewQuote(Spec, {}));
+        Spec.ConduitPlanCost = {Material(Expected + 8)};
+        TestFalse(TEXT("A repeated lift charge is rejected"), FSFConveyorBeltPlan::MatchesPreviewQuote(Spec, {}));
+    }
+    Spec.BlueprintLiftSeams.AddDefaulted_GetRef().Cost = {Material(1)};
+    Spec.BlueprintVehicleSeams.AddDefaulted_GetRef().Cost = {Material(2)};
+    Spec.BlueprintRailCost = {Material(3)};
+    Spec.ConduitPlanCost = {Material(66)};
+    TestTrue(TEXT("Seams and power spans contribute once"), FSFConveyorBeltPlan::MatchesPreviewQuote(Spec, {Material(4)}));
+    Spec.LiftRoutes[0].Cost = {Material(-1), Material(9)};
+    TestFalse(TEXT("A negative route cost cannot cancel a positive charge"), FSFConveyorBeltPlan::MatchesPreviewQuote(Spec, {Material(4)}));
     return true;
 }
 #endif

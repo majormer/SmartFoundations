@@ -75,6 +75,10 @@ namespace SFScalingSpecExpansion
 	 */
 	void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec);
 
+	/** Sum every routed preview once, including routes represented outside ConduitPlan. */
+	bool TryBuildConduitPlanCost(const FSFScalingSpec& Spec, const TArray<FItemAmount>& DaisyChainCost,
+		TArray<FItemAmount>& OutCost);
+
 	/** Buildable families supported by the scaling daisy-chain planner. */
 	bool IsScaleDaisyChainAvailable(const UClass* BuildClass, UWorld* World);
 
@@ -87,7 +91,7 @@ namespace SFScalingSpecExpansion
 	 * row policy used by construction: local Y for wall floodlights and local X otherwise.
 	 * Returns empty when disabled, locked, unsupported, or without a multi-cell row.
 	 */
-	TArray<struct FItemAmount> GetScaleDaisyChainPowerCost(AFGHologram* Parent);
+	TArray<struct FItemAmount> GetScaleDaisyChainPowerCost(AFGHologram* Parent, const FSFScalingSpec* Staged = nullptr);
 
 	/** [#487] Return the valid world-space connector spans used by both preview and cost. */
 	void GetScaleDaisyChainPowerSpans(AFGHologram* Parent, TArray<TPair<FVector, FVector>>& OutSpans);
