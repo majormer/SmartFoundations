@@ -1710,6 +1710,7 @@ void USFExtendService::RefreshExtension(AFGHologram* SourceHologram, bool bForce
     // Our ASFFactoryHologram::CheckValidPlacement override skips vanilla's clearance
     // checks during extend mode, so no encroachment disqualifiers get added.
     EHologramMaterialState ExtendMaterialState = EHologramMaterialState::HMS_OK;
+    bool bOnlyFloorHolesInvalid = false;
     const bool bWaterValid = ASFWaterPumpChildHologram::ValidateWaterTree(ActiveHologram);
     if (!bScaledExtendValid || !bWaterValid || !bDesignerValid)
     {
@@ -1744,16 +1745,15 @@ void USFExtendService::RefreshExtension(AFGHologram* SourceHologram, bool bForce
             ActiveHologram->SetPlacementMaterialState(EHologramMaterialState::HMS_OK);
         }
 
-        // Authoritative extend material state. Do NOT derive this from GetConstructDisqualifiers:
-        // child previews mirror this state by adding their own FGCDUnaffordable (see the child
-        // CheckValidPlacement overrides), and those child disqualifiers aggregate back onto the
-        // parent. Deriving the parent state from the aggregated disqualifiers therefore forms a
-        // feedback loop that latches red and never recovers once it has gone red, even after the
-        // build becomes affordable again. In extend mode the only real gates are geometry/power
-        // (bScaledExtendValid, handled in the !bScaledExtendValid branch above) and depot-aware
-        // affordability â€” so derive purely from those.
-        const bool bCanAffordExtend = CanAffordExtendCost(ActiveHologram, PlayerInventory);
-        ExtendMaterialState = bCanAffordExtend
+        // Child material mirroring can synthesize Unaffordable; recompute cost directly
+        // to avoid latching a red preview. The native foundation reason only originates
+        // from a placement check, so it can clear when the destination becomes supported.
+        TArray<TSubclassOf<UFGConstructDisqualifier>> Disqualifiers;
+        ActiveHologram->GetConstructDisqualifiers(Disqualifiers);
+        const bool bNeedsFoundation = Disqualifiers.Contains(UFGCDMustSnap::StaticClass());
+        const bool bCanAfford = CanAffordExtendCost(ActiveHologram, PlayerInventory);
+        bOnlyFloorHolesInvalid = bNeedsFoundation && bCanAfford;
+        ExtendMaterialState = !bNeedsFoundation && bCanAfford
             ? EHologramMaterialState::HMS_OK
             : EHologramMaterialState::HMS_ERROR;
         ActiveHologram->SetPlacementMaterialState(ExtendMaterialState);
@@ -1767,10 +1767,9 @@ void USFExtendService::RefreshExtension(AFGHologram* SourceHologram, bool bForce
         }
     }
 
-    // Publish the authoritative child-preview state. Child holograms read this via
-    // USFExtendService::ResolveChildPreviewMaterialState() in their CheckValidPlacement,
-    // so the build gun's per-frame validation cascade can no longer reset them to cyan.
-    ExtendChildMaterialState = ExtendMaterialState;
+    // Unsupported holes carry their own native reason. Other children would interpret
+    // a mirrored error as missing materials and add it to the player's warning list.
+    ExtendChildMaterialState = bOnlyFloorHolesInvalid ? EHologramMaterialState::HMS_OK : ExtendMaterialState;
 
     // #497: this per-frame reapply is LOAD-BEARING â€” do not remove it again. Removing it (Item 6,
     // first attempt) left EVERY extend child at world origin (live inspection: 67/68 holograms at exactly

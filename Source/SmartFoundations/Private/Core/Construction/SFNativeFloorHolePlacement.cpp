@@ -9,6 +9,7 @@
 #include "Hologram/FGPassthroughHologram.h"
 #include "FGCharacterPlayer.h"
 #include "FGConstructDisqualifier.h"
+#include "FGBlueprintProxy.h"
 #include "Core/SFNativeHit.h"
 #include "Misc/ScopeExit.h"
 
@@ -85,46 +86,51 @@ bool FSFNativeFloorHolePlacement::ReplayLiftHoleNudge(AFGPassthroughHologram* Na
     return Native->GetActorTransform().Equals(Pose, LiftHolePoseTolerance) || Fail(TEXT("final_pose_mismatch"));
 }
 
-// Native placement replay shared by captured conveyor companions and ordinary grids.
-// No buildable, live face, native registration or material payment is changed.
-bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child,
-    const FTransform& Pose, float ExpectedThickness, FString& Reason)
+namespace
+{
+struct FFloorHoleMountProbe
+{
+    FFloorHoleMountProbe(AFGHologram* Root, AFGHologram* Child, const FTransform& Pose)
+    {
+        bReplayLiftNudge = Pose.GetUnitAxis(EAxis::Z).Z > 0.999 && !Root->GetBlueprintDesigner()
+            && Child->GetBuildClass()->GetName() == TEXT("Build_FoundationPassthrough_Lift_C");
+        bAllowLowerMount = bReplayLiftNudge && Root->GetBuildClass() != Child->GetBuildClass();
+    }
+
+    bool bReplayLiftNudge;
+    bool bAllowLowerMount;
+};
+
+bool GatherMountHits(AFGHologram* Root, AFGHologram* Child, const FTransform& Pose,
+    float ExpectedThickness, const FFloorHoleMountProbe& Probe, bool bAnyHit, TArray<FHitResult>& Hits, FString& Reason)
 {
     auto Fail = [&](const TCHAR* Why) { Reason = Why; return false; };
-    auto* Player = IsValid(Root) ? Cast<AFGCharacterPlayer>(Root->GetConstructionInstigator()) : nullptr;
-    if (Pose.ContainsNaN() || !IsValid(Child) || !Player || !Player->GetInventory() || !Root->GetWorld()
-        || !Root->HasAuthority() || !Child->GetRecipe() || !Child->GetBuildClass()
-        || Child->GetWorld() != Root->GetWorld() || !Child->HasAuthority()
-        || Child->GetBlueprintDesigner() != Root->GetBlueprintDesigner()
-        || (Child->GetBuildClass()->GetName() != TEXT("Build_FoundationPassthrough_Lift_C")
-            && Child->GetBuildClass()->GetName() != TEXT("Build_FoundationPassthrough_Pipe_C"))
-        || !FMath::IsFinite(ExpectedThickness) || ExpectedThickness <= 0
-        || !Child->GetActorTransform().Equals(Pose, 0.1f)) return Fail(TEXT("floor_hole_input_mismatch"));
     FCollisionQueryParams Query(SCENE_QUERY_STAT(SmartNativeFloorHole), false, Root);
-    Query.AddIgnoredActor(Player);
+    Query.AddIgnoredActor(Root->GetConstructionInstigator());
     Query.AddIgnoredActor(Child);
-    TArray<AFGHologram*> PendingHolograms{Root};
-    TSet<AFGHologram*> Seen;
-    while (!PendingHolograms.IsEmpty())
+    // Preview only proves absence. A hit on another hologram can conservatively
+    // defer to the exact click-time replay without walking a large preview tree.
+    if (!bAnyHit)
     {
-        auto* Holo = PendingHolograms.Pop(EAllowShrinking::No);
-        if (!IsValid(Holo) || Seen.Contains(Holo)) continue;
-        Seen.Add(Holo); Query.AddIgnoredActor(Holo); PendingHolograms.Append(Holo->GetHologramChildren());
+        TArray<AFGHologram*> PendingHolograms{Root};
+        TSet<AFGHologram*> Seen;
+        while (!PendingHolograms.IsEmpty())
+        {
+            auto* Holo = PendingHolograms.Pop(EAllowShrinking::No);
+            if (!IsValid(Holo) || Seen.Contains(Holo)) continue;
+            Seen.Add(Holo);
+            Query.AddIgnoredActor(Holo);
+            PendingHolograms.Append(Holo->GetHologramChildren());
+        }
     }
-    const FVector Axis = Pose.GetUnitAxis(EAxis::Z);
-    // A spaced grid can be off the foundation's default snap lattice, while
-    // an Extend companion can also have been nudged up from a lower floor.
-    const bool bReplayLiftNudge = Axis.Z > 0.999 && !Root->GetBlueprintDesigner()
-        && Child->GetBuildClass()->GetName() == TEXT("Build_FoundationPassthrough_Lift_C");
-    const bool bAllowLowerMount = bReplayLiftNudge && Root->GetBuildClass() != Child->GetBuildClass();
-    TArray<FHitResult> Hits;
     // The recipe's native validator bounds legal thickness. Bound the query too;
     // malformed preset data must not turn a placement into an unbounded world probe.
     if (ExpectedThickness > 100000.0f) return Fail(TEXT("floor_hole_thickness_exceeds_capture_bound"));
+    const FVector Axis = Pose.GetUnitAxis(EAxis::Z);
     const double Span = ExpectedThickness * 0.5 + 200.0;
     // Level lift-hole grid cells must replay at their own floor height. Starting
     // above that floor by the full search margin can hit a stacked floor first.
-    const bool bFindSameLevelLiftMount = bReplayLiftNudge && !bAllowLowerMount;
+    const bool bFindSameLevelLiftMount = Probe.bReplayLiftNudge && !Probe.bAllowLowerMount;
     const double TraceStart = bFindSameLevelLiftMount
         ? ExpectedThickness * 0.5 + LiftHoleTraceSurfaceSlack : Span;
     ECollisionChannel BuildChannel = ECC_MAX;
@@ -137,21 +143,41 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
     // native buildable instances, especially on a dedicated authority. Resolve
     // its configured name because the native TC_BuildGun constant is not exported
     // by every supported target's import library.
-    auto TraceMount = [&](const FVector& Center, TArray<FHitResult>& SurfaceHits)
+    // Blueprint group bounds can be the first blocking hit and hide their actual
+    // lightweight foundations. The proxy is never a floor. Repeat the original
+    // build-gun trace past that group, preserving the native hit on its contents.
+    TSet<const AFGBlueprintProxy*> IgnoredGroups;
+    auto TraceSurfaces = [&](const FVector& Start, const FVector& End, TArray<FHitResult>& Out)
     {
-        Root->GetWorld()->LineTraceMultiByChannel(SurfaceHits, Center + Axis * TraceStart,
-            Center - Axis * Span, BuildChannel, Query);
-        if (bFindSameLevelLiftMount)
+        for (;;)
         {
-            // A stack can obscure either face. Let native replay choose the
-            // real hit that produces the requested pose and floor thickness.
-            TArray<FHitResult> OppositeHits;
-            Root->GetWorld()->LineTraceMultiByChannel(OppositeHits, Center - Axis * TraceStart,
-                Center + Axis * TraceStart, BuildChannel, Query);
-            SurfaceHits.Append(MoveTemp(OppositeHits));
+            TArray<FHitResult> Pass;
+            Root->GetWorld()->LineTraceMultiByChannel(Pass, Start, End, BuildChannel, Query);
+            const FHitResult* BlockingGroup = Pass.FindByPredicate([](const FHitResult& Hit)
+            {
+                return Hit.bBlockingHit && Cast<AFGBlueprintProxy>(Hit.GetActor()) != nullptr;
+            });
+            if (!BlockingGroup)
+            {
+                for (auto& Hit : Pass)
+                    if (!Cast<AFGBlueprintProxy>(Hit.GetActor())) Out.Add(MoveTemp(Hit));
+                return true;
+            }
+            const auto* Group = CastChecked<AFGBlueprintProxy>(BlockingGroup->GetActor());
+            if (IgnoredGroups.Num() >= 16 || IgnoredGroups.Contains(Group))
+                return Fail(TEXT("floor_hole_blueprint_group_trace_limit"));
+            IgnoredGroups.Add(Group);
+            Query.AddIgnoredActor(Group);
         }
     };
-    TraceMount(Pose.GetLocation(), Hits);
+    auto TraceMount = [&](const FVector& Center, TArray<FHitResult>& SurfaceHits)
+    {
+        return TraceSurfaces(Center + Axis * TraceStart, Center - Axis * Span, SurfaceHits)
+            && (!bFindSameLevelLiftMount
+                || TraceSurfaces(Center - Axis * TraceStart, Center + Axis * TraceStart, SurfaceHits));
+    };
+    if (!TraceMount(Pose.GetLocation(), Hits)) return false;
+    if (bAnyHit && !Hits.IsEmpty()) return true;
     if (Hits.IsEmpty())
     {
         // Adjacent foundation collision meshes can leave a sub-centimetre seam.
@@ -164,12 +190,13 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
         {
             TArray<FHitResult> NearbyHits;
             const FVector Center = Pose.GetLocation() + Offset;
-            TraceMount(Center, NearbyHits);
+            if (!TraceMount(Center, NearbyHits)) return false;
             Hits.Append(NearbyHits);
+            if (bAnyHit && !Hits.IsEmpty()) return true;
             if (Hits.Num() > 64) return Fail(TEXT("floor_hole_hit_capture_exceeds_bound"));
         }
     }
-    if (bAllowLowerMount)
+    if (Probe.bAllowLowerMount)
     {
         // A floor hole can be snapped to a real floor and then nudged upward.
         // Only examine nearby lower mounts within this replay's height budget.
@@ -182,8 +209,9 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
         {
             const FVector Center = Pose.GetLocation() + Offset;
             TArray<FHitResult> Below;
-            Root->GetWorld()->LineTraceMultiByChannel(Below, Center - Axis * Span,
-                Center - Axis * (LiftHoleRiseLimit + ExpectedThickness * 0.5), BuildChannel, Query);
+            if (!TraceSurfaces(Center - Axis * Span,
+                Center - Axis * (LiftHoleRiseLimit + ExpectedThickness * 0.5), Below)) return false;
+            if (bAnyHit && !Below.IsEmpty()) { Hits = MoveTemp(Below); return true; }
             for (auto& Hit : Below)
             {
                 if (!Hits.ContainsByPredicate([&Hit](const FHitResult& Existing) {
@@ -195,6 +223,47 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
         }
     }
     if (Hits.Num() > 64) return Fail(TEXT("floor_hole_hit_capture_exceeds_bound"));
+    return true;
+}
+}
+
+bool FSFNativeFloorHolePlacement::SupportsBuildClass(FName BuildClass)
+{
+    static const FName LiftHole(TEXT("Build_FoundationPassthrough_Lift_C"));
+    static const FName PipeHole(TEXT("Build_FoundationPassthrough_Pipe_C"));
+    return BuildClass == LiftHole || BuildClass == PipeHole;
+}
+
+bool FSFNativeFloorHolePlacement::HasPotentialMount(AFGHologram* Root, AFGHologram* Child, float Thickness)
+{
+    if (!IsValid(Root) || !IsValid(Child) || !Root->GetWorld() || Root->GetWorld() != Child->GetWorld()
+        || !Child->GetBuildClass() || !SupportsBuildClass(Child->GetBuildClass()->GetFName())
+        || !FMath::IsFinite(Thickness) || Thickness <= 0) return true;
+    const FTransform& Pose = Child->GetActorTransform();
+    TArray<FHitResult> Hits;
+    FString Reason;
+    return !GatherMountHits(Root, Child, Pose, Thickness, FFloorHoleMountProbe(Root, Child, Pose), true, Hits, Reason)
+        || !Hits.IsEmpty();
+}
+
+// Native placement replay shared by captured conveyor companions and ordinary grids.
+// No buildable, live face, native registration or material payment is changed.
+bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child,
+    const FTransform& Pose, float ExpectedThickness, FString& Reason, bool* bMissingMount)
+{
+    if (bMissingMount) *bMissingMount = false;
+    auto Fail = [&](const TCHAR* Why) { Reason = Why; return false; };
+    auto* Player = IsValid(Root) ? Cast<AFGCharacterPlayer>(Root->GetConstructionInstigator()) : nullptr;
+    if (Pose.ContainsNaN() || !IsValid(Child) || !Player || !Player->GetInventory() || !Root->GetWorld()
+        || !Root->HasAuthority() || !Child->GetRecipe() || !Child->GetBuildClass()
+        || Child->GetWorld() != Root->GetWorld() || !Child->HasAuthority()
+        || Child->GetBlueprintDesigner() != Root->GetBlueprintDesigner()
+        || !SupportsBuildClass(Child->GetBuildClass()->GetFName())
+        || !FMath::IsFinite(ExpectedThickness) || ExpectedThickness <= 0
+        || !Child->GetActorTransform().Equals(Pose, 0.1f)) return Fail(TEXT("floor_hole_input_mismatch"));
+    const FFloorHoleMountProbe Probe(Root, Child, Pose);
+    TArray<FHitResult> Hits;
+    if (!GatherMountHits(Root, Child, Pose, ExpectedThickness, Probe, false, Hits, Reason)) return false;
     TArray<FString> Failures;
     for (auto Hit : Hits)
     {
@@ -235,9 +304,9 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
             }
         }
         Native->SetActorHiddenInGame(false);
-        const bool bNudged = bReplayLiftNudge && !Native->GetActorTransform().Equals(Pose, LiftHolePoseTolerance);
+        const bool bNudged = Probe.bReplayLiftNudge && !Native->GetActorTransform().Equals(Pose, LiftHolePoseTolerance);
         FString NudgeFailure;
-        if (bNudged && !bAllowLowerMount
+        if (bNudged && !Probe.bAllowLowerMount
             && !FMath::IsNearlyEqual(Pose.GetLocation().Z, Native->GetActorLocation().Z, LiftHolePoseTolerance))
         {
             LastFailure = FString::Printf(
@@ -246,7 +315,7 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
                 Hit.ImpactPoint.Z, Native->GetActorLocation().Z);
             continue;
         }
-        if (bNudged && !ReplayLiftHoleNudge(Native, Pose, bFindSameLevelLiftMount, NudgeFailure))
+        if (bNudged && !ReplayLiftHoleNudge(Native, Pose, !Probe.bAllowLowerMount, NudgeFailure))
         {
             LastFailure = FString::Printf(TEXT("native_floor_hole_nudge_not_reproducible: %s expected={%s} actual={%s} hit=%s"),
                 *NudgeFailure, *Pose.ToHumanReadableString(), *Native->GetActorTransform().ToHumanReadableString(),
@@ -324,6 +393,7 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
         if (!bSameCost) { LastFailure = TEXT("native_floor_hole_cost_mismatch"); continue; }
         return true;
     }
+    if (bMissingMount) *bMissingMount = Failures.IsEmpty();
     Reason = FString::Printf(TEXT("%s; child=%s class=%s pose={%s} thickness=%.3f traceHits=%d"),
         Failures.IsEmpty() ? TEXT("native_floor_hole_no_eligible_surface") : *FString::Join(Failures, TEXT("; ")),
         *GetNameSafe(Child), *GetNameSafe(Child->GetBuildClass()),
