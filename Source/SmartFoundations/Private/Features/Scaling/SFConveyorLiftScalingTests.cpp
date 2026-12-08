@@ -14,20 +14,38 @@
 #include "UObject/UnrealType.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFLiftFloorFacingTest, "SmartFoundations.Scaling.LiftFloorFacing",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSFLiftFloorFacingTest::RunTest(const FString& Parameters)
+{
+    // A 90-degree square foundation gave body 0 at scroll 0, and body 90 at
+    // scroll 90 in the game. Off-cardinal supports can give a different zero.
+    for (const double NativeZero : {0.0, 37.0, -45.0, 45.0})
+    {
+        for (const int32 Turn : {-180, -90, 0, 90, 180})
+        {
+            const double Selected = FRotator::NormalizeAxis(NativeZero + Turn);
+            TArray<int32> Applied;
+            double Actual = 0.0;
+            SFConveyorLiftHologramState::ReplayFloorFacing(Selected, [&](int32 Scroll)
+            {
+                Applied.Add(Scroll);
+                Actual = FRotator::NormalizeAxis(NativeZero + Scroll);
+                return Actual;
+            });
+            TestEqual(TEXT("Measure the native floor at zero scroll"), Applied[0], 0);
+            TestEqual(TEXT("Replay only when the selected facing differs"), Applied.Num(), Turn == 0 ? 1 : 2);
+            TestTrue(*FString::Printf(TEXT("Native zero %.0f and selected body %.0f agree after replay"), NativeZero, Selected),
+                FMath::IsNearlyZero(FRotator::NormalizeAxis(Actual - Selected)));
+        }
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFLiftFloorPlacementTest, "SmartFoundations.Scaling.LiftFloorPlacement",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSFLiftFloorPlacementTest::RunTest(const FString& Parameters)
 {
-    for (const double FloorYaw : {0.0, 37.0, 45.0, 90.0, 180.0, 270.0})
-    {
-        for (const double Turn : {-90.0, 0.0, 90.0, 180.0})
-        {
-            const double BodyYaw = FRotator::NormalizeAxis(FloorYaw + Turn);
-            const int32 Scroll = SFConveyorLiftHologramState::FirstEndScrollYaw(BodyYaw, FloorYaw);
-            TestTrue(*FString::Printf(TEXT("Floor %.0f, body %.0f: first-end scroll preserves facing"), FloorYaw, BodyYaw),
-                FMath::IsNearlyZero(FRotator::NormalizeAxis(FloorYaw + Scroll - BodyYaw)));
-        }
-    }
     UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
     AFGConveyorLiftHologram* Root = World->SpawnActor<AFGConveyorLiftHologram>();
     AFGBuildableBlueprintDesigner* Designer = World->SpawnActor<AFGBuildableBlueprintDesigner>();

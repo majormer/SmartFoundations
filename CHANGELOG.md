@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Conveyor lift facing on quarter-turned foundations** - Scaled lifts now keep the facing you chose when the supporting foundations are turned 90°, 180° or 270°. (Issue #759)
 - **Conveyor lifts between foundations** - A supported lift row now places across the shared edge of two level foundations at the positions shown in the preview. (Issue #646, reported by Beans42)
 - **Conveyor lift rows on rotated foundations** - A supported row keeps the facing shown in the preview when you place it on a rotated foundation. (Issue #649, reported by Beans42)
 - **Large grids on dedicated servers** - When a scaled grid builds over several frames, the server now charges the materials shown for the whole grid. (Issue #750)
