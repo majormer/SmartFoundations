@@ -21,6 +21,11 @@ public:
     /** Blueprint native construction can retire duplicate ports before child Construct. */
     void CaptureConstructionPeers(const FNetConstructionID& Id);
 
+    /** Every resumed span keeps its lane flow. Only an actual starting port is retained for the build. */
+    void SetWalkResumeOrigin(bool bResuming, USceneComponent* SelectedPort);
+    UFGFactoryConnectionComponent* GetSelectedWalkOrigin() const;
+    bool IsWalkOriginAvailable() const;
+
     /** Update display-only guides using the two authored Extend spline endpoints. */
     void RefreshAlignmentGuides(const AFGBuildableHologram& Parent);
     // Constructor ensures ticking is enabled for runtime position corrections
@@ -257,6 +262,8 @@ private:
 	 *  class changes — invalidated at every mutation point via InvalidateCostCache(). Consumed only
 	 *  for SF_ExtendChild previews with a healthy spline, so the #357 zero-spline restoration inside
 	 *  GetCost (load-bearing: it repairs previews vanilla resets) still runs when needed. */
+    // Explicitly empty on continuations; a retired selected port must still invalidate its first span.
+    TWeakObjectPtr<UFGFactoryConnectionComponent> SelectedWalkOrigin;
     TSharedPtr<FSFConveyorBeltConstructionPeers> ConstructionPeers;
 	mutable TArray<FItemAmount> CachedSelfCost;
 	mutable bool bSelfCostCacheValid = false;

@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/Walk/SFWalkExistingOrigin.h"
+#include "Holograms/Logistics/SFConveyorBeltHologram.h"
 #include "Core/Construction/SFConveyorConstructionLinks.h"
 #include "Features/Walk/SFWalkBusLayout.h"
 #include "Features/Walk/SFWalkEndpointGrid.h"
@@ -30,6 +31,7 @@ namespace
     USceneComponent* NativeStart(AFGHologram* Span)
     {
         if (!Span || !Span->Tags.Contains(TEXT("SF_WalkExistingOrigin"))) { return nullptr; }
+        if (const auto* Belt = Cast<ASFConveyorBeltHologram>(Span)) { return Belt->GetSelectedWalkOrigin(); }
         auto* Data = USFHologramDataRegistry::GetData(Span);
         if (!Data) { return nullptr; }
         for (USceneComponent* Candidate : {static_cast<USceneComponent*>(Data->StackableBeltConn0.Get()),

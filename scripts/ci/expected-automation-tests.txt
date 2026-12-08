@@ -179,6 +179,7 @@ SmartFoundations.Walking.InputCleanup
 SmartFoundations.Walking.PanelRefreshPreservesEdits
 SmartFoundations.Walking.RailCurveLength
 SmartFoundations.Walking.RailStartFrame
+SmartFoundations.Walking.ResumedBeltOriginLifetime
 SmartFoundations.Walking.VehiclePathFirstPointFrame
 SmartFoundations.Walking.VehiclePathReversedFrame
 SmartFoundations.WallSupports.RotatedRunFrame
