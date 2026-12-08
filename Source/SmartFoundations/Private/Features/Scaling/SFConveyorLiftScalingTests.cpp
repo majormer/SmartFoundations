@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/Scaling/SFConveyorLiftHologramState.h"
+#include "Features/Scaling/SFConveyorLiftFloorSeam.h"
 #include "Data/SFBuildableSizeRegistry.h"
 #include "Hologram/FGConveyorLiftHologram.h"
 #include "Buildables/FGBuildableConveyorLift.h"
@@ -51,6 +52,45 @@ bool FSFLiftFloorPlacementTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Ordinary foundation remains a legal replay surface"), SFConveyorLiftHologramState::CanReplayFloorPlacement(Root, FHitResult(Foundation, nullptr, FVector::ZeroVector, FVector::UpVector)));
     TestFalse(TEXT("A missing root cannot authorize replay"), SFConveyorLiftHologramState::CanReplayFloorPlacement(nullptr, Floor));
     World->DestroyWorld(false);
+    return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFLiftFoundationSeamTest, "SmartFoundations.Scaling.LiftFoundationSeam",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSFLiftFoundationSeamTest::RunTest(const FString& Parameters)
+{
+    using namespace SFConveyorLiftFloorSeam;
+    const FVector Center(-76278.15728759766, 279528.1572570801, 200.0);
+    for (const double Yaw : {0.0, 37.0, 45.0, 90.0, 180.0, 270.0})
+    {
+        const FRotator Rotation(0, Yaw, 0);
+        const FVector X = Rotation.RotateVector(FVector::ForwardVector);
+        const FVector Y = Rotation.RotateVector(FVector::RightVector);
+        TArray<FSurface> Pair;
+        for (const double Side : {-1.0, 1.0})
+        {
+            const FTransform Floor(Rotation, Center + Side * 400.0 * Y);
+            for (const double Along : {-1.0, 1.0})
+                Pair.Add({Floor, FVector2D(400.0, 400.0), Center + Along * X + Side * Y
+                    + Side * 0.005 * FVector::UpVector, FVector::UpVector});
+        }
+        TestTrue(*FString::Printf(TEXT("Two level foundations support the selected seam at %.0f degrees"), Yaw),
+            CoversRequestedCenter(Pair, Center));
+        TestFalse(TEXT("An unsupported side cannot borrow a neighboring floor"), CoversRequestedCenter(MakeArrayView(Pair.GetData(), 2), Center));
+        TestFalse(TEXT("A gap between floor footprints cannot move the selected position"), CoversRequestedCenter(Pair, Center + 0.2 * Y));
+        TArray<FSurface> Invalid = Pair;
+        for (FSurface& Sample : Invalid) Sample.Foundation = Pair[0].Foundation;
+        TestFalse(TEXT("The outer edge of a single tile cannot act as a shared seam"), CoversRequestedCenter(Invalid, Center));
+        Invalid = Pair;
+        Invalid[0].Point = Pair[2].Point;
+        TestFalse(TEXT("Support must surround the selected point"), CoversRequestedCenter(Invalid, Center));
+        Invalid = Pair;
+        Invalid[0].Point.Z += 5.0;
+        TestFalse(TEXT("Different floor heights cannot bridge the seam"), CoversRequestedCenter(Invalid, Center));
+        Invalid = Pair;
+        Invalid[0].Normal = FVector::ForwardVector;
+        TestFalse(TEXT("A vertical face cannot stand in for a floor"), CoversRequestedCenter(Invalid, Center));
+    }
     return true;
 }
 
