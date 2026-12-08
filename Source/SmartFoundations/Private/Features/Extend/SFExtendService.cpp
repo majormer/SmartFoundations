@@ -1744,16 +1744,13 @@ void USFExtendService::RefreshExtension(AFGHologram* SourceHologram, bool bForce
             ActiveHologram->SetPlacementMaterialState(EHologramMaterialState::HMS_OK);
         }
 
-        // Authoritative extend material state. Do NOT derive this from GetConstructDisqualifiers:
-        // child previews mirror this state by adding their own FGCDUnaffordable (see the child
-        // CheckValidPlacement overrides), and those child disqualifiers aggregate back onto the
-        // parent. Deriving the parent state from the aggregated disqualifiers therefore forms a
-        // feedback loop that latches red and never recovers once it has gone red, even after the
-        // build becomes affordable again. In extend mode the only real gates are geometry/power
-        // (bScaledExtendValid, handled in the !bScaledExtendValid branch above) and depot-aware
-        // affordability â€” so derive purely from those.
-        const bool bCanAffordExtend = CanAffordExtendCost(ActiveHologram, PlayerInventory);
-        ExtendMaterialState = bCanAffordExtend
+        // Child material mirroring can synthesize Unaffordable; recompute cost directly
+        // to avoid latching a red preview. The native foundation reason only originates
+        // from a placement check, so it can clear when the destination becomes supported.
+        TArray<TSubclassOf<UFGConstructDisqualifier>> Disqualifiers;
+        ActiveHologram->GetConstructDisqualifiers(Disqualifiers);
+        const bool bNeedsFoundation = Disqualifiers.Contains(UFGCDMustSnap::StaticClass());
+        ExtendMaterialState = !bNeedsFoundation && CanAffordExtendCost(ActiveHologram, PlayerInventory)
             ? EHologramMaterialState::HMS_OK
             : EHologramMaterialState::HMS_ERROR;
         ActiveHologram->SetPlacementMaterialState(ExtendMaterialState);
