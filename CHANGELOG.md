@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Splitter grids with conveyor lifts** - Placing a splitter grid beside machines now builds the previewed belts and lifts for the displayed material cost, including when the rows are staggered. (Issue #739, reported by Erich Hartmann)
+- **Extending machines through floor holes** - Extend finds supporting foundations inside placed Blueprints. If a copied conveyor lift floor hole has no support, the preview shows a foundation warning before you build. (Issue #652, reported by Gegenschein)
 
 ## [35.1.7] - 2026-12-02
 
