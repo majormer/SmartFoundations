@@ -1,6 +1,10 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/Walk/SFWalkExistingOrigin.h"
 #include "Features/Walk/SFWalkBusLayout.h"
+#include "Holograms/Logistics/SFConveyorBeltHologram.h"
+#include "Subsystem/SFHologramDataService.h"
+#include "Buildables/FGBuildableConveyorBelt.h"
+#include "Misc/ScopeExit.h"
 #include "Subsystem/SFPositionCalculator.h"
 #include "Misc/AutomationTest.h"
 #include "Engine/World.h"
@@ -110,6 +114,43 @@ bool FSFWalkBusExpansionTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("Forged original dimensions refused"), SFWalkExistingOrigin::ValidateGeometry(Spec, Offset));
     return true;
 }
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFWalkResumedBeltOriginTest,
+    "SmartFoundations.Walking.ResumedBeltOriginLifetime", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSFWalkResumedBeltOriginTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    if (!TestNotNull(TEXT("Preview world"), World)) { return false; }
+    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    auto* Existing = World->SpawnActor<AFGBuildableConveyorBelt>();
+    auto* Span = World->SpawnActor<ASFConveyorBeltHologram>();
+    auto* Data = USFHologramDataService::GetOrCreateData(Span);
+    if (!TestNotNull(TEXT("Existing belt"), Existing) || !TestNotNull(TEXT("Span data"), Data)) { return false; }
+    ON_SCOPE_EXIT { USFHologramDataRegistry::ClearData(Span); };
+
+    for (const auto Direction : {EFactoryConnectionDirection::FCD_INPUT, EFactoryConnectionDirection::FCD_OUTPUT})
+    {
+        auto* Port = NewObject<UFGFactoryConnectionComponent>(Existing);
+        Port->RegisterComponent();
+        Port->SetDirection(Direction);
+        if (Direction == EFactoryConnectionDirection::FCD_INPUT) { Data->StackableBeltConn1 = Port; }
+        else { Data->StackableBeltConn0 = Port; }
+        Span->SetWalkResumeOrigin(true, Port);
+        TestTrue(TEXT("A selected external port is available in either flow direction"), Span->IsWalkOriginAvailable());
+        TestTrue(TEXT("The original physical connector is selected"), SFWalkExistingOrigin::GetSelectedStart(Span) == Port);
+        Port->DestroyComponent();
+        TestFalse(TEXT("Retiring the selected port invalidates its span before construction"), Span->IsWalkOriginAvailable());
+
+        Span->SetWalkResumeOrigin(true, nullptr);
+        TestTrue(TEXT("A following span or new lane needs only its new supports"), Span->IsWalkOriginAvailable());
+        TestNull(TEXT("A following span carries no external connector"), SFWalkExistingOrigin::GetSelectedStart(Span));
+        TestTrue(TEXT("The following span still gets native Walking placement validation"), Span->ActorHasTag(TEXT("SF_WalkExistingOrigin")));
+        Span->SetWalkResumeOrigin(false, nullptr);
+        TestTrue(TEXT("Reusing a canceled preview clears its selected origin"), Span->IsWalkOriginAvailable());
+        TestFalse(TEXT("A new walk clears resumed placement mode"), Span->ActorHasTag(TEXT("SF_WalkExistingOrigin")));
+    }
+    return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFWalkExistingAnchorTest,
     "SmartFoundations.Walking.ExistingAnchorState", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSFWalkExistingAnchorTest::RunTest(const FString& Parameters)

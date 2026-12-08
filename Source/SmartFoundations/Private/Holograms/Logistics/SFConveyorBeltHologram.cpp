@@ -1,7 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Holograms/Logistics/SFConveyorBeltHologram.h"
-#include "Features/Walk/SFWalkExistingOrigin.h"
 #include "Core/Construction/SFConveyorConstructionLinks.h"
 #include "SFConveyorBeltGeometry.h"
 #include "Core/Helpers/SFBuildEffectHelper.h"
@@ -191,12 +190,38 @@ void ASFConveyorBeltHologram::Tick(float DeltaSeconds)
     }
 }
 
+void ASFConveyorBeltHologram::SetWalkResumeOrigin(bool bResuming, USceneComponent* SelectedPort)
+{
+    if (bResuming) { Tags.AddUnique(TEXT("SF_WalkExistingOrigin")); }
+    else { Tags.Remove(TEXT("SF_WalkExistingOrigin")); }
+    SelectedWalkOrigin = bResuming ? Cast<UFGFactoryConnectionComponent>(SelectedPort) : nullptr;
+}
+
+UFGFactoryConnectionComponent* ASFConveyorBeltHologram::GetSelectedWalkOrigin() const
+{
+    return SelectedWalkOrigin.Get();
+}
+
+bool ASFConveyorBeltHologram::IsWalkOriginAvailable() const
+{
+    if (SelectedWalkOrigin.IsExplicitlyNull()) { return true; }
+    const auto* Port = GetSelectedWalkOrigin();
+    return IsValid(Port) && IsValid(Port->GetOwner()) && !Port->IsConnected()
+        && (Port->GetDirection() == EFactoryConnectionDirection::FCD_INPUT
+            || Port->GetDirection() == EFactoryConnectionDirection::FCD_OUTPUT);
+}
+
 void ASFConveyorBeltHologram::CheckValidPlacement()
 {
     // Existing-origin Walking reconstructs native spans before payment. These
     // must run native validation, not the ordinary visual-only stackable path.
     if (Tags.Contains(FName(TEXT("SF_WalkExistingOrigin"))))
     {
+        if (!IsWalkOriginAvailable())
+        {
+            AddConstructDisqualifier(UFGCDInvalidPlacement::StaticClass());
+            return;
+        }
         Super::CheckValidPlacement();
         return;
     }
@@ -622,9 +647,9 @@ AActor* ASFConveyorBeltHologram::Construct(TArray<AActor*>& out_children, FNetCo
             const int32 Index = StackHolo->StackChainIndex;
             const auto ExplicitFrom = FSFConveyorConstructionLinks::Capture(StackHolo->StackableBeltConn0.Get(), &constructionID);
             const auto ExplicitTo = FSFConveyorConstructionLinks::Capture(StackHolo->StackableBeltConn1.Get(), &constructionID);
-            const bool bSelectedWalkOrigin = ActorHasTag(TEXT("SF_WalkExistingOrigin"));
+            const bool bSelectedWalkOrigin = !SelectedWalkOrigin.IsExplicitlyNull();
             const auto WalkOrigin = FSFConveyorConstructionLinks::Capture(
-                Cast<UFGFactoryConnectionComponent>(SFWalkExistingOrigin::GetSelectedStart(this)), &constructionID);
+                GetSelectedWalkOrigin(), &constructionID);
             if (bSelectedWalkOrigin && (!WalkOrigin.bValid || WalkOrigin.bPreview
                 || WalkOrigin.Direction < 0 || WalkOrigin.Direction >= static_cast<int32>(EFactoryConnectionDirection::FCD_ANY)))
             {

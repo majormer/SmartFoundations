@@ -144,8 +144,7 @@ AFGHologram* USFWalkBeltConveyance::LinkOrUpdate(AFGHologram* ExistingSpan, AFGH
     // Update path: re-route an existing belt to follow moved anchors (steering / back-up).
     if (ASFConveyorBeltHologram* Existing = Cast<ASFConveyorBeltHologram>(ExistingSpan))
     {
-        if (bOverrideLaneFlow) { Existing->Tags.AddUnique(TEXT("SF_WalkExistingOrigin")); }
-        else { Existing->Tags.Remove(TEXT("SF_WalkExistingOrigin")); }
+        Existing->SetWalkResumeOrigin(bOverrideLaneFlow, ExistingStart.Get());
         Existing->SetActorLocation(StartPos);
         if (auto* Data = USFHologramDataService::GetOrCreateData(Existing))
         { Data->StackableBeltConn0 = FromConn; Data->StackableBeltConn1 = ToConn; }
@@ -209,7 +208,7 @@ AFGHologram* USFWalkBeltConveyance::LinkOrUpdate(AFGHologram* ExistingSpan, AFGH
         Belt->SetRecipe(BeltRecipe);   // length-based GetCost needs the recipe (else free belts) - mRecipe is null on a fresh spawn, so the SetRecipe !mRecipe assert is satisfied
     }
     Belt->Tags.AddUnique(FName(TEXT("SF_StackableChild")));
-    if (bOverrideLaneFlow) { Belt->Tags.AddUnique(TEXT("SF_WalkExistingOrigin")); }
+    Belt->SetWalkResumeOrigin(bOverrideLaneFlow, ExistingStart.Get());
 
     USFHologramDataService::DisableValidation(Belt);
     USFHologramDataService::MarkAsChild(Belt, ToAnchor, ESFChildHologramType::WalkSegment);
