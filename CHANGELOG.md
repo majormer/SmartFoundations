@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Power cables in restored rows** - Restoring a row of Smelters now connects the power cable shown between them, including when the row is rotated. (Issue #745)
 - **Control names in the Controls menu** - Smart! keybind names and categories now follow the game language. Existing custom keybinds and deliberately unbound controls keep their settings. (Issue #703)
 - **Splitter grids with conveyor lifts** - Placing a splitter grid beside machines now builds the previewed belts and lifts for the displayed material cost, including when the rows are staggered. (Issue #739, reported by Erich Hartmann)
 - **Refused Extend placements on dedicated servers** - If a copy needs more support, the full preview stays visible after you click. Add the missing support and you can place the same copy. (Issue #746)

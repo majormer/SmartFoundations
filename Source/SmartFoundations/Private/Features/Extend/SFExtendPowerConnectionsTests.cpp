@@ -38,6 +38,29 @@ bool FSFExtendPowerIdentityTest::RunTest(const FString& Parameters)
     return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFExtendQuotedSocketPositionTest, "SmartFoundations.Extend.Power.QuotedSocketPosition",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSFExtendQuotedSocketPositionTest::RunTest(const FString& Parameters)
+{
+    const FVector Quoted(195592.359375, -85310.15625, 1995.61389);
+    const FVector Built(195592.343171, -85310.031105, 1995.609009);
+    for (double Yaw : {0., 37., 90., 180., 270.})
+    {
+        const FRotator Rotation(0., Yaw, 0.);
+        const FVector RotatedQuote = Rotation.RotateVector(Quoted);
+        TestTrue(TEXT("The restored Smelter's named socket matches after native placement"),
+            SFExtendPowerConnections::MatchesQuotedSocketPosition(Rotation.RotateVector(Built), RotatedQuote));
+        TestFalse(TEXT("Moving the socket past one centimetre still refuses it on a rotated layout"),
+            SFExtendPowerConnections::MatchesQuotedSocketPosition(RotatedQuote + Rotation.RotateVector(FVector(1.15, 0., 0.)), RotatedQuote));
+    }
+    for (const FVector& Axis : {FVector::ForwardVector, FVector::RightVector, FVector::UpVector})
+    {
+        TestFalse(TEXT("A socket beyond the quoted tolerance still refuses the wire"),
+            SFExtendPowerConnections::MatchesQuotedSocketPosition(Quoted + Axis * 1.01, Quoted));
+    }
+    return !HasAnyErrors();
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFExtendPowerPersistenceTest, "SmartFoundations.Extend.Power.Persistence",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSFExtendPowerPersistenceTest::RunTest(const FString& Parameters)

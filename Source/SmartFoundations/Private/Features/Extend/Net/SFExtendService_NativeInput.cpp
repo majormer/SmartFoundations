@@ -1583,8 +1583,8 @@ bool USFExtendService::ExecuteOwnedPowerWire(const FSFCloneHologram& Plan, UClas
         || !Operation->PowerQuotes.Contains(Plan.HologramId)
         || !IsValid(From) || !IsValid(To) || Plan.PowerFrom.Connector != From->GetName() || Plan.PowerTo.Connector != To->GetName()
         || !Plan.bHasSplineData || Plan.SplineData.Points.Num() < 2
-        || !From->GetComponentLocation().Equals(Plan.SplineData.Points[0].World.ToFVector(), 0.1)
-        || !To->GetComponentLocation().Equals(Plan.SplineData.Points.Last().World.ToFVector(), 0.1)) return Reject();
+        || !SFExtendPowerConnections::MatchesQuotedSocketPosition(From->GetComponentLocation(), Plan.SplineData.Points[0].World.ToFVector())
+        || !SFExtendPowerConnections::MatchesQuotedSocketPosition(To->GetComponentLocation(), Plan.SplineData.Points.Last().World.ToFVector())) return Reject();
     auto ResolveOwner = [&](const FString& Role) -> AActor*
     {
         if (Role.StartsWith(TEXT("source:")))

@@ -100,7 +100,7 @@ bool USFExtendService::ValidatePowerPlanForConstruction(AFGHologram* Parent, FSt
             }
             *Capacities[End] = Source ? Ports[End]->GetNumFreeConnections() : Ports[End]->GetMaxNumConnections();
             const FVector Expected = (End == 0 ? Wire.SplineData.Points[0] : Wire.SplineData.Points.Last()).World.ToFVector();
-            if (Positions[End].ContainsNaN() || !Positions[End].Equals(Expected, 1.0))
+            if (!SFExtendPowerConnections::MatchesQuotedSocketPosition(Positions[End], Expected))
             {
                 OutReason = FText::Format(NSLOCTEXT("SmartFoundations", "Extend_CableSocketMoved", "Power socket moved relative to the quoted cable {0}"), FText::FromString(Wire.HologramId)).ToString();
                 return false;

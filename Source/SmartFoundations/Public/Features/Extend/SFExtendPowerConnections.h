@@ -13,6 +13,7 @@ namespace SFExtendPowerConnections
 {
     // Empty names are legacy captures: a single port is unambiguous; two are not.
     UFGCircuitConnectionComponent* Resolve(AActor* Actor, const FString& ComponentName);
+    bool MatchesQuotedSocketPosition(const FVector& Actual, const FVector& Quoted);
     float MaxWireLength(const AFGBuildableWire* Wire,
         UFGCircuitConnectionComponent* From, UFGCircuitConnectionComponent* To);
     bool Connect(UWorld* World, UClass* WireClass,
