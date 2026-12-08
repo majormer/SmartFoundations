@@ -71,9 +71,9 @@ namespace SFScalingSpecExpansion
 	 * runs, power wires) from the parent's tagged preview child holograms into the spec, BEFORE
 	 * the fire hook strips/destroys those previews. Snapshots each preview's family kind, class,
 	 * recipe, transform, routed spline (or wire endpoints) plus its exact vanilla preview cost
-	 * into Spec.ConduitPlan / Spec.ConduitPlanCost.
+	 * into Spec.ConduitPlan / Spec.ConduitPlanCost. False means the request has no valid quote.
 	 */
-	void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec);
+	bool CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec);
 
 	/** Sum every routed preview once, including routes represented outside ConduitPlan. */
 	bool TryBuildConduitPlanCost(const FSFScalingSpec& Spec, const TArray<FItemAmount>& DaisyChainCost,

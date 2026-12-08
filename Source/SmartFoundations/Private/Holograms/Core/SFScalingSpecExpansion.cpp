@@ -981,11 +981,11 @@ bool TryBuildConduitPlanCost(const FSFScalingSpec& Spec, const TArray<FItemAmoun
 	return true;
 }
 
-void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
+bool CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
 {
 	if (!Hologram)
 	{
-		return;
+		return false;
 	}
 
 	// All Smart auto-connect previews are TAGGED holograms somewhere in the parent's DESCENDANT
@@ -1146,7 +1146,8 @@ void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
 	FSFBlueprintLiftSeams::Capture(Hologram, InOutSpec);
 	FSFBlueprintRailSeams::Capture(Hologram, InOutSpec.BlueprintRailSeams, InOutSpec.BlueprintRailCost);
 	FSFBlueprintVehicleSeams::Capture(Hologram, InOutSpec.BlueprintVehicleSeams);
-	TryBuildConduitPlanCost(InOutSpec, GetScaleDaisyChainPowerCost(Hologram), InOutSpec.ConduitPlanCost);
+	if (!TryBuildConduitPlanCost(InOutSpec, GetScaleDaisyChainPowerCost(Hologram), InOutSpec.ConduitPlanCost))
+		return false;
 
 	if (InOutSpec.ConduitPlan.Num() > 0)
 	{
@@ -1159,6 +1160,7 @@ void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
 	{
 		InOutSpec.bScaleDaisyChainPower = SS->GetAutoConnectRuntimeSettings().bScaleDaisyChainPower;
 	}
+	return true;
 }
 
 namespace

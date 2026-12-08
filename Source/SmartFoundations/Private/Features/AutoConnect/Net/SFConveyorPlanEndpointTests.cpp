@@ -85,6 +85,8 @@ bool FSFMixedConveyorQuoteTest::RunTest(const FString& Parameters)
     TestTrue(TEXT("Seams and power spans contribute once"), FSFConveyorBeltPlan::MatchesPreviewQuote(Spec, {Material(4)}));
     Spec.LiftRoutes[0].Cost = {Material(-1), Material(9)};
     TestFalse(TEXT("A negative route cost cannot cancel a positive charge"), FSFConveyorBeltPlan::MatchesPreviewQuote(Spec, {Material(4)}));
+    Spec.LiftRoutes[0].Cost = {Material(MAX_int32)};
+    TestFalse(TEXT("An unrepresentable quote is refused"), FSFConveyorBeltPlan::MatchesPreviewQuote(Spec, {}));
     return true;
 }
 #endif
