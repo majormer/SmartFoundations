@@ -7,6 +7,7 @@ class AFGPassthroughHologram;
 class FSFNativeFloorHolePlacement
 {
 public:
+    static bool SupportsBuildClass(FName BuildClass);
     /** Conservative preview. A hit still requires the full native check at build time. */
     static bool HasPotentialMount(AFGHologram* Root, AFGHologram* Child, float Thickness);
     static bool Validate(AFGHologram* Root, AFGHologram* Child,

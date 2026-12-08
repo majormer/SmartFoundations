@@ -136,6 +136,11 @@ bool FSFExtendFloorHoleMountTest::RunTest(const FString& Parameters)
     // The probe tests possible mounting geometry. Native recipe replay at build time
     // separately checks that a hit is an eligible foundation of the right thickness.
     Child->SetBuildClass(AFGBuildable::StaticClass());
+    TestTrue(TEXT("Other recipes keep their own placement rules"),
+        FSFNativeFloorHolePlacement::HasPotentialMount(Root, Child, 200.f));
+    UClass* LiftHole = LoadClass<AFGBuildable>(nullptr, TEXT("/Game/FactoryGame/Buildable/Factory/FoundationPassthrough/Build_FoundationPassthrough_Lift.Build_FoundationPassthrough_Lift_C"));
+    if (!TestNotNull(TEXT("Native conveyor lift floor hole"), LiftHole)) return false;
+    Child->SetBuildClass(LiftHole);
     TestFalse(TEXT("A copied hole in empty space has no possible mount"),
         FSFNativeFloorHolePlacement::HasPotentialMount(Root, Child, 200.f));
 

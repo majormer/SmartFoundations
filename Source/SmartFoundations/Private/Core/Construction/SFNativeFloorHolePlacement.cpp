@@ -207,10 +207,18 @@ bool GatherMountHits(AFGHologram* Root, AFGHologram* Child, const FTransform& Po
 }
 }
 
+bool FSFNativeFloorHolePlacement::SupportsBuildClass(FName BuildClass)
+{
+    static const FName LiftHole(TEXT("Build_FoundationPassthrough_Lift_C"));
+    static const FName PipeHole(TEXT("Build_FoundationPassthrough_Pipe_C"));
+    return BuildClass == LiftHole || BuildClass == PipeHole;
+}
+
 bool FSFNativeFloorHolePlacement::HasPotentialMount(AFGHologram* Root, AFGHologram* Child, float Thickness)
 {
     if (!IsValid(Root) || !IsValid(Child) || !Root->GetWorld() || Root->GetWorld() != Child->GetWorld()
-        || !Child->GetBuildClass() || !FMath::IsFinite(Thickness) || Thickness <= 0) return true;
+        || !Child->GetBuildClass() || !SupportsBuildClass(Child->GetBuildClass()->GetFName())
+        || !FMath::IsFinite(Thickness) || Thickness <= 0) return true;
     const FTransform& Pose = Child->GetActorTransform();
     TArray<FHitResult> Hits;
     FString Reason;
@@ -230,8 +238,7 @@ bool FSFNativeFloorHolePlacement::Validate(AFGHologram* Root, AFGHologram* Child
         || !Root->HasAuthority() || !Child->GetRecipe() || !Child->GetBuildClass()
         || Child->GetWorld() != Root->GetWorld() || !Child->HasAuthority()
         || Child->GetBlueprintDesigner() != Root->GetBlueprintDesigner()
-        || (Child->GetBuildClass()->GetName() != TEXT("Build_FoundationPassthrough_Lift_C")
-            && Child->GetBuildClass()->GetName() != TEXT("Build_FoundationPassthrough_Pipe_C"))
+        || !SupportsBuildClass(Child->GetBuildClass()->GetFName())
         || !FMath::IsFinite(ExpectedThickness) || ExpectedThickness <= 0
         || !Child->GetActorTransform().Equals(Pose, 0.1f)) return Fail(TEXT("floor_hole_input_mismatch"));
     const FFloorHoleMountProbe Probe(Root, Child, Pose);

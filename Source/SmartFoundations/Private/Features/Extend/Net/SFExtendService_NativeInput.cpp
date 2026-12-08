@@ -10,6 +10,7 @@
 #include "FGConstructDisqualifier.h"
 #include "FGPlayerController.h"
 #include "FGRecipe.h"
+#include "Core/Construction/SFNativeFloorHolePlacement.h"
 #include "Hologram/FGHologram.h"
 #include "Hologram/FGSplineHologram.h"
 #include "Hologram/FGConveyorLiftHologram.h"
@@ -455,9 +456,9 @@ bool USFExtendService::ValidateCapturedConstructionPlan(AFGHologram* Root) const
         for (const auto& Child : Plan.ChildHolograms)
         {
             if (Child.bPreviewOnly || !Child.bConstructible) continue;
-            const bool bLiftHole = Child.Role == TEXT("passthrough") && (Child.BuildClass == TEXT("Build_FoundationPassthrough_Lift_C")
-                || Child.BuildClass == TEXT("Build_FoundationPassthrough_Pipe_C"));
-            if (Child.Role != TEXT("distributor") && !bLiftHole) continue;
+            const bool bFloorHole = Child.Role == TEXT("passthrough")
+                && FSFNativeFloorHolePlacement::SupportsBuildClass(FName(*Child.BuildClass));
+            if (Child.Role != TEXT("distributor") && !bFloorHole) continue;
             const FHologramFrame* Frame = Frames.FindByPredicate([&](const FHologramFrame& Value)
             {
                 const auto* Data = USFHologramDataRegistry::GetData(Value.Actor.Get());
@@ -465,7 +466,7 @@ bool USFExtendService::ValidateCapturedConstructionPlan(AFGHologram* Root) const
             });
             UClass* Class = Frame ? Cast<UClass>(Frame->BuildClass.ResolveObjectPtr()) : nullptr;
             if (!Class) return false;
-            if (bLiftHole)
+            if (bFloorHole)
             {
                 FString Reason;
                 bool bMissingMount;
