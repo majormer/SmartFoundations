@@ -3,12 +3,12 @@
 
 class AFGBuildablePassthrough;
 class UFGConnectionComponent;
+class UWorld;
 
 namespace SFPipePassthroughLink
 {
     /** Register both native owners so removing the pipe releases this exact face. */
     bool TryRegister(AFGBuildablePassthrough* Hole, bool bTop, UFGConnectionComponent* Port);
-    /** Recover the pipe end from an older saved hole's exact face reference. */
-    void RestoreSavedEnds(AFGBuildablePassthrough* Hole);
-    void RegisterLoadHook();
+    /** Recover older one-sided attachments once both owners have finished loading. */
+    void RegisterWorld(UWorld* World);
 }

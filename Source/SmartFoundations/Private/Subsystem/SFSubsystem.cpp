@@ -8,6 +8,7 @@
 
 #include "Subsystem/SFSubsystem.h"
 #include "Core/Construction/SFConstructionOperationCoordinator.h"
+#include "Core/Construction/SFPipePassthroughLink.h"
 #include "FGHUD.h"
 #include "UI/FGGameUI.h"
 #include "Shared/SFSupportGridFrame.h"
@@ -504,6 +505,7 @@ void USFSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	}
 
 	// Initialize deterministic hologram lifecycle management (Layer 2) - bind once to prevent accumulation
+	SFPipePassthroughLink::RegisterWorld(World);
 	ConstructionCoordinator = NewObject<USFConstructionOperationCoordinator>(this);
 	if (!ConstructionCoordinator->Initialize(World)) ConstructionCoordinator = nullptr;
 

@@ -35,9 +35,9 @@ bool FSFPipePassthroughRegistrationTest::RunTest(const FString&)
     // stubs the native face setters, so seed the actual serialized fields.
     Top->SetObjectPropertyValue_InContainer(First, End0);
     Bottom->SetObjectPropertyValue_InContainer(Second, End1);
-    SFPipePassthroughLink::RestoreSavedEnds(Second);
-    SFPipePassthroughLink::RestoreSavedEnds(First);
-    SFPipePassthroughLink::RestoreSavedEnds(First);
+    SFPipePassthroughLink::RegisterWorld(World);
+    World->OnWorldBeginPlay.Broadcast();
+    World->OnWorldBeginPlay.Broadcast();
     auto Ends = Pipe->GetSnappedPassthroughs();
     if (!TestEqual(TEXT("Two native pipe end slots"), Ends.Num(), 2)) return false;
     TestTrue(TEXT("Pipe end zero knows its top-face hole"), Ends[0] == First);

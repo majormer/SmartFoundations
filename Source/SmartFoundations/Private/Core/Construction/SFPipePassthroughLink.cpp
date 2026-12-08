@@ -3,8 +3,8 @@
 #include "Buildables/FGBuildablePassthrough.h"
 #include "Buildables/FGBuildablePipeBase.h"
 #include "Buildables/FGBuildablePipeline.h"
+#include "EngineUtils.h"
 #include "FGPipeConnectionComponent.h"
-#include "Patching/NativeHookManager.h"
 #include "UObject/UnrealType.h"
 
 bool SFPipePassthroughLink::TryRegister(AFGBuildablePassthrough* Hole, bool bTop, UFGConnectionComponent* Port)
@@ -51,25 +51,21 @@ bool SFPipePassthroughLink::TryRegister(AFGBuildablePassthrough* Hole, bool bTop
     return true;
 }
 
-void SFPipePassthroughLink::RestoreSavedEnds(AFGBuildablePassthrough* Hole)
+void SFPipePassthroughLink::RegisterWorld(UWorld* World)
 {
-    if (!IsValid(Hole) || !Hole->HasAuthority()) return;
-    for (bool Top : {false, true})
+    // Individual saved objects can finish loading in either order. BeginPlay on
+    // the world is broadcast after the game mode has started all loaded actors.
+    World->OnWorldBeginPlay.AddWeakLambda(World, [World]
     {
-        UFGConnectionComponent* Port = Top ? Hole->GetTopSnappedConnection<UFGConnectionComponent>()
-                                          : Hole->GetBottomSnappedConnection<UFGConnectionComponent>();
-        if (IsValid(Port) && Cast<AFGBuildablePipeline>(Port->GetOwner())) TryRegister(Hole, Top, Port);
-    }
-}
-
-void SFPipePassthroughLink::RegisterLoadHook()
-{
-#if !WITH_EDITOR
-    SUBSCRIBE_METHOD_VIRTUAL_AFTER(AFGBuildable::PostLoadGame_Implementation,
-        GetMutableDefault<AFGBuildablePassthrough>(),
-        [](AFGBuildable* Building, int32, int32)
+        if (World->GetNetMode() == NM_Client) return;
+        for (TActorIterator<AFGBuildablePassthrough> Hole(World); Hole; ++Hole)
         {
-            if (auto* Hole = Cast<AFGBuildablePassthrough>(Building)) RestoreSavedEnds(Hole);
-        });
-#endif
+            for (bool Top : {false, true})
+            {
+                UFGConnectionComponent* Port = Top ? Hole->GetTopSnappedConnection<UFGConnectionComponent>()
+                                                   : Hole->GetBottomSnappedConnection<UFGConnectionComponent>();
+                if (IsValid(Port) && Cast<AFGBuildablePipeline>(Port->GetOwner())) TryRegister(*Hole, Top, Port);
+            }
+        }
+    });
 }
