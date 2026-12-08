@@ -24,6 +24,13 @@ UFGCircuitConnectionComponent* SFExtendPowerConnections::Resolve(AActor* Actor, 
     return Match;
 }
 
+bool SFExtendPowerConnections::MatchesQuotedSocketPosition(const FVector& Actual, const FVector& Quoted)
+{
+    // Native placement can round the transform of the same named socket slightly.
+    constexpr double SocketToleranceCm = 1.0;
+    return !Actual.ContainsNaN() && !Quoted.ContainsNaN() && Actual.Equals(Quoted, SocketToleranceCm);
+}
+
 float SFExtendPowerConnections::MaxWireLength(const AFGBuildableWire* Wire,
     UFGCircuitConnectionComponent* From, UFGCircuitConnectionComponent* To)
 {

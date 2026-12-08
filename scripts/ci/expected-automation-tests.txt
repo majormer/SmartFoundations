@@ -79,6 +79,7 @@ SmartFoundations.Extend.Power.MultipleFactoryWires
 SmartFoundations.Extend.Power.Persistence
 SmartFoundations.Extend.Power.PoleFedDaisyPlan
 SmartFoundations.Extend.Power.PreviewConstructionScope
+SmartFoundations.Extend.Power.QuotedSocketPosition
 SmartFoundations.Extend.Power.Reservations
 SmartFoundations.Extend.Power.ServerMergedPlan
 SmartFoundations.Extend.Power.SourceWireRotation
