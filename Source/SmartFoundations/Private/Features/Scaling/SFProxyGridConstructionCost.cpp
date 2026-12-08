@@ -1,11 +1,12 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Features/Scaling/SFProxyGridConstructionCost.h"
+#include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "Hologram/FGHologram.h"
 
 // SP/MP DIVERGENCE MAP — selected-geometry proxy grid payment
 //  1. Local authority constructs before paying; retain the accepted root quote.
 //  2. Remote construction retains the validated staged quote through native payment,
-//     including post-construct wires whose plan was consumed during expansion.
+//     including deferred cells and wires constructed outside the hologram tree.
 namespace
 {
 const SFProxyGridConstructionCost::FScope* LocalConstruction = nullptr;
@@ -18,6 +19,16 @@ SFProxyGridConstructionCost::FRequestScope::FRequestScope() : Previous(CurrentRe
 }
 
 SFProxyGridConstructionCost::FRequestScope::~FRequestScope() { CurrentRequest = Previous; }
+
+void SFProxyGridConstructionCost::RetainStagedCostForRequest(AFGHologram* Parent, const FSFScalingSpec& Spec)
+{
+	if (!CurrentRequest || !IsValid(Parent)) return;
+	if (SFScalingSpecExpansion::ShouldDeferSpecExpansion(Parent, Spec)
+		|| Spec.bScaleDaisyChainPower
+		|| Spec.ConduitPlan.ContainsByPredicate([](const FSFConduitPlanEntry& Entry)
+			{ return Entry.Kind == ESFConduitPlanKind::Wire; }))
+		RetainForRequest(Parent, Parent->GetCost(true));
+}
 
 void SFProxyGridConstructionCost::RetainForRequest(AFGHologram* Parent, const TArray<FItemAmount>& Cost)
 {

@@ -12,6 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - **Conveyor lift rows on rotated foundations** - A supported row keeps the facing shown in the preview when you place it on a rotated foundation. (Issue #649, reported by Beans42)
+- **Large grids on dedicated servers** - When a scaled grid builds over several frames, the server now charges the materials shown for the whole grid. (Issue #750)
 - **Pipe tees in stacked rows** - Scaling pipe tees now connects neighboring tees along each row and feeds the machines beside them. The pipes follow the preview on each floor. (Issue #741, reported by Undead)
 - **Power cables in restored rows** - Restoring a row of Smelters now connects the power cable shown between them, including when the row is rotated. (Issue #745)
 - **Control names in the Controls menu** - Smart! keybind names and categories now follow the game language. Existing custom keybinds and deliberately unbound controls keep their settings. (Issue #703)
@@ -19,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Refused Extend placements on dedicated servers** - If a copy needs more support, the full preview stays visible after you click. Add the missing support and you can place the same copy. (Issue #746)
 - **Extending machines through floor holes** - Extend finds supporting foundations inside placed Blueprints. If a copied conveyor lift floor hole has no support, the preview shows a foundation warning before you build. (Issue #652, reported by Gegenschein)
 - **Upgrading mixed conveyor lines** - Network Scan can follow a modded belt to reach standard belts on the other side. Upgrade replaces only the supported belts and keeps the modded section connected. (Issue #675)
+- **Conveyor lifts with Infinite Nudge** - Holding Large Adjustment keeps a previously nudged lift grid at its selected position so you can place it. (Issue #650, reported by Beans42)
 
 ## [35.1.7] - 2026-12-02
 

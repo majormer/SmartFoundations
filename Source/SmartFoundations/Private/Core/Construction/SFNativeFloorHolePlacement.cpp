@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Core/Construction/SFNativeFloorHolePlacement.h"
+#include "Core/Construction/SFNativeNudge.h"
 #include "SmartFoundations.h"
 #include "Engine/CollisionProfile.h"
 #include "Engine/World.h"
@@ -71,18 +72,9 @@ bool FSFNativeFloorHolePlacement::ReplayLiftHoleNudge(AFGPassthroughHologram* Na
             Native->SetHologramNudgeLocation();
         }
     }
-    if (!FineOffset.IsNearlyZero(LiftHolePoseTolerance))
-    {
-        const FVector FineDelta = Frame.RotateVector(FineOffset);
-        const FVector Expected = Native->GetNudgeOffset() + FineDelta;
-        if (Native->AddNudgeOffset(FineDelta) != ENudgeFailReason::NFR_Success)
-            return Fail(TEXT("fine_lateral_nudge_rejected"));
-        // Native addition can accept the move and quantize its stored offset.
-        // Preserve the requested precision through the native setter used for
-        // locked placement. The caller still checks the exact pose and clearance.
-        Native->SetNudgeOffset(Expected);
-        Native->SetHologramNudgeLocation();
-    }
+    if (!FineOffset.IsNearlyZero(LiftHolePoseTolerance)
+        && !SFNativeNudge::TryAddExactOffset(Native, Frame.RotateVector(FineOffset)))
+        return Fail(TEXT("fine_lateral_nudge_rejected"));
     return Native->GetActorTransform().Equals(Pose, LiftHolePoseTolerance) || Fail(TEXT("final_pose_mismatch"));
 }
 

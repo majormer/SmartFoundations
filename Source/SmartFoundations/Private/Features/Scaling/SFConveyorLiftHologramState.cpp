@@ -18,6 +18,7 @@
 #include "Buildables/FGBuildableConveyorLift.h"
 #include "FGBuildableSubsystem.h"
 #include "Core/Construction/SFNativeConstructionContext.h"
+#include "Core/Construction/SFNativeNudge.h"
 #include "UObject/ObjectKey.h"
 #include "FGFactoryConnectionComponent.h"
 #include "Equipment/FGBuildGunBuild.h"
@@ -227,29 +228,39 @@ namespace
             && Binding->GetComponentLocation().Equals(RequestedBindingLocation(Root, Index, Pose), 5.0);
     }
 
-    bool ReplaySelectedNudge(AFGHologram* Cell, const FVector& Offset)
+    bool ReplayFloorCorrection(AFGHologram* Cell, const FVector& FloorCorrection)
     {
-        if (Offset.IsNearlyZero()) return true;
-        if (!FSFConveyorLiftNativePlacement::SetInternalLock(Cell, true)) return false;
-        if (!Cell->CanNudgeHologram()) return false;
+        // A destination floor correction is a new move. It must be reachable
+        // from this cell's own native snap using its current nudge steps.
         const float Distance = Cell->GetNudgeDistance();
         if (!FMath::IsFinite(Distance) || Distance <= 0) return false;
-        // The captured delta is in world space. Native nudge steps follow the
-        // lift frame, which can be rotated with the supporting foundation.
         const FQuat Frame = Cell->GetActorQuat();
-        const FVector LocalOffset = Frame.UnrotateVector(Offset);
-        if (LocalOffset.ContainsNaN()) return false;
+        const FVector LocalOffset = Frame.UnrotateVector(FloorCorrection);
         for (int32 Axis = 0; Axis < 3; ++Axis)
         {
-            const int32 Count = FMath::RoundToInt(LocalOffset[Axis] / Distance);
+            const double Steps = LocalOffset[Axis] / Distance;
+            if (!FMath::IsFinite(Steps) || FMath::Abs(Steps) > 128.5) return false;
+            const int32 Count = FMath::RoundToInt(Steps);
             if (FMath::Abs(Count) > 128 || !FMath::IsNearlyEqual(Count * Distance, LocalOffset[Axis], 0.1)) return false;
             FVector Direction = FVector::ZeroVector;
             Direction[Axis] = FMath::Sign(Count);
             for (int32 Step = 0; Step < FMath::Abs(Count); ++Step)
                 if (Cell->NudgeTowardsWorldDirection(Frame.RotateVector(Direction)) != ENudgeFailReason::NFR_Success) return false;
         }
+        return Cell->GetNudgeOffset().Equals(FloorCorrection, 0.1);
+    }
+
+    bool ReplaySelectedNudge(AFGHologram* Cell, const FVector& FloorCorrection, const FVector& SelectedOffset)
+    {
+        if (FloorCorrection.ContainsNaN() || SelectedOffset.ContainsNaN()) return false;
+        if (FloorCorrection.IsNearlyZero() && SelectedOffset.IsNearlyZero()) return true;
+        if (!FSFConveyorLiftNativePlacement::SetInternalLock(Cell, true) || !Cell->CanNudgeHologram()) return false;
+        if (!FloorCorrection.IsNearlyZero() && !ReplayFloorCorrection(Cell, FloorCorrection)) return false;
+        // The root already owns this world-space offset. A modifier changes
+        // the player's next nudge. Keep the position they previously selected.
+        if (!SelectedOffset.IsNearlyZero()) return SFNativeNudge::TryAddExactOffset(Cell, SelectedOffset);
         Cell->SetHologramNudgeLocation();
-        return Cell->GetHologramNudgeOffset().Equals(Offset, 0.1);
+        return true;
     }
 
     bool ResolveSelectedEnd(AFGHologram* Cell, AFGHologram* Root, const FTransform& Pose)
@@ -427,7 +438,7 @@ namespace
             Cell->PostHologramPlacement(Hit, false);
             if (Cell->GetUpgradedActor()
                 || (bAttachedStart && !MatchesRequestedBinding(Cell, Root, 0, BasePose))) continue;
-            FVector SelectedNudge = Nudge;
+            FVector FloorCorrection = FVector::ZeroVector;
             FTransform ResolvedPose = Cell->GetActorTransform();
             const bool bMatchesFloorSnap = MatchesNativeFloorSnap(Root, Cell, Hit, BasePose);
             const bool bSnapChangesSpacing = bRequireExactSpacing && bMatchesFloorSnap
@@ -442,11 +453,11 @@ namespace
                     || GetPassthrough(Root, 0)
                     || !ResolvedPose.GetRotation().Equals(BasePose.GetRotation(), 0.001)
                     || !ResolvedPose.GetScale3D().Equals(BasePose.GetScale3D(), 0.001)) continue;
-                SelectedNudge += BasePose.GetLocation() - ResolvedPose.GetLocation();
+                FloorCorrection = BasePose.GetLocation() - ResolvedPose.GetLocation();
             }
-            ResolvedPose.AddToTranslation(SelectedNudge);
+            ResolvedPose.AddToTranslation(FloorCorrection + Nudge);
             SFConveyorLiftHologramState::Sync(Root, Cell);
-            if (!ReplaySelectedNudge(Cell, SelectedNudge) || !MatchesSelectedPose(Cell->GetActorTransform(), ResolvedPose))
+            if (!ReplaySelectedNudge(Cell, FloorCorrection, Nudge) || !MatchesSelectedPose(Cell->GetActorTransform(), ResolvedPose))
             {
                 if (bSpacingOffGrid && bSnapChangesSpacing) *bSpacingOffGrid = true;
                 continue;
