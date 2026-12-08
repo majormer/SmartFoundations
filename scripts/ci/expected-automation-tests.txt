@@ -155,6 +155,7 @@ SmartFoundations.Scaling.SelectedPreviewMeshes
 SmartFoundations.Scaling.SignSupportEdge
 SmartFoundations.Scaling.SignSupportHeight
 SmartFoundations.Scaling.SpacingControls
+SmartFoundations.Scaling.StagedGridPayment
 SmartFoundations.Scaling.StructuralProfiles
 SmartFoundations.Scaling.TiltFootprint
 SmartFoundations.Scaling.UnprofiledFactoryPitch
