@@ -9,6 +9,7 @@
 #include "Hologram/FGPassthroughHologram.h"
 #include "FGCharacterPlayer.h"
 #include "FGConstructDisqualifier.h"
+#include "FGBlueprintProxy.h"
 #include "Core/SFNativeHit.h"
 #include "Misc/ScopeExit.h"
 
@@ -142,21 +143,40 @@ bool GatherMountHits(AFGHologram* Root, AFGHologram* Child, const FTransform& Po
     // native buildable instances, especially on a dedicated authority. Resolve
     // its configured name because the native TC_BuildGun constant is not exported
     // by every supported target's import library.
-    auto TraceMount = [&](const FVector& Center, TArray<FHitResult>& SurfaceHits)
+    // Blueprint group bounds can be the first blocking hit and hide their actual
+    // lightweight foundations. The proxy is never a floor. Repeat the original
+    // build-gun trace past that group, preserving the native hit on its contents.
+    TSet<const AFGBlueprintProxy*> IgnoredGroups;
+    auto TraceSurfaces = [&](const FVector& Start, const FVector& End, TArray<FHitResult>& Out)
     {
-        Root->GetWorld()->LineTraceMultiByChannel(SurfaceHits, Center + Axis * TraceStart,
-            Center - Axis * Span, BuildChannel, Query);
-        if (bFindSameLevelLiftMount)
+        for (;;)
         {
-            // A stack can obscure either face. Let native replay choose the
-            // real hit that produces the requested pose and floor thickness.
-            TArray<FHitResult> OppositeHits;
-            Root->GetWorld()->LineTraceMultiByChannel(OppositeHits, Center - Axis * TraceStart,
-                Center + Axis * TraceStart, BuildChannel, Query);
-            SurfaceHits.Append(MoveTemp(OppositeHits));
+            TArray<FHitResult> Pass;
+            Root->GetWorld()->LineTraceMultiByChannel(Pass, Start, End, BuildChannel, Query);
+            const FHitResult* BlockingGroup = Pass.FindByPredicate([](const FHitResult& Hit)
+            {
+                return Hit.bBlockingHit && Cast<AFGBlueprintProxy>(Hit.GetActor()) != nullptr;
+            });
+            if (!BlockingGroup)
+            {
+                for (auto& Hit : Pass)
+                    if (!Cast<AFGBlueprintProxy>(Hit.GetActor())) Out.Add(MoveTemp(Hit));
+                return true;
+            }
+            const auto* Group = CastChecked<AFGBlueprintProxy>(BlockingGroup->GetActor());
+            if (IgnoredGroups.Num() >= 16 || IgnoredGroups.Contains(Group))
+                return Fail(TEXT("floor_hole_blueprint_group_trace_limit"));
+            IgnoredGroups.Add(Group);
+            Query.AddIgnoredActor(Group);
         }
     };
-    TraceMount(Pose.GetLocation(), Hits);
+    auto TraceMount = [&](const FVector& Center, TArray<FHitResult>& SurfaceHits)
+    {
+        return TraceSurfaces(Center + Axis * TraceStart, Center - Axis * Span, SurfaceHits)
+            && (!bFindSameLevelLiftMount
+                || TraceSurfaces(Center - Axis * TraceStart, Center + Axis * TraceStart, SurfaceHits));
+    };
+    if (!TraceMount(Pose.GetLocation(), Hits)) return false;
     if (bAnyHit && !Hits.IsEmpty()) return true;
     if (Hits.IsEmpty())
     {
@@ -170,7 +190,7 @@ bool GatherMountHits(AFGHologram* Root, AFGHologram* Child, const FTransform& Po
         {
             TArray<FHitResult> NearbyHits;
             const FVector Center = Pose.GetLocation() + Offset;
-            TraceMount(Center, NearbyHits);
+            if (!TraceMount(Center, NearbyHits)) return false;
             Hits.Append(NearbyHits);
             if (bAnyHit && !Hits.IsEmpty()) return true;
             if (Hits.Num() > 64) return Fail(TEXT("floor_hole_hit_capture_exceeds_bound"));
@@ -189,8 +209,8 @@ bool GatherMountHits(AFGHologram* Root, AFGHologram* Child, const FTransform& Po
         {
             const FVector Center = Pose.GetLocation() + Offset;
             TArray<FHitResult> Below;
-            Root->GetWorld()->LineTraceMultiByChannel(Below, Center - Axis * Span,
-                Center - Axis * (LiftHoleRiseLimit + ExpectedThickness * 0.5), BuildChannel, Query);
+            if (!TraceSurfaces(Center - Axis * Span,
+                Center - Axis * (LiftHoleRiseLimit + ExpectedThickness * 0.5), Below)) return false;
             if (bAnyHit && !Below.IsEmpty()) { Hits = MoveTemp(Below); return true; }
             for (auto& Hit : Below)
             {

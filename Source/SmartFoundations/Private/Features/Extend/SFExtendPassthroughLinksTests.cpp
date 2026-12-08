@@ -6,6 +6,7 @@
 #include "Holograms/Logistics/SFPassthroughChildHologram.h"
 #include "Holograms/Core/SFFactoryHologram.h"
 #include "Buildables/FGBuildable.h"
+#include "FGBlueprintProxy.h"
 #include "Components/BoxComponent.h"
 #include "Engine/World.h"
 #include "Misc/ScopeExit.h"
@@ -144,6 +145,17 @@ bool FSFExtendFloorHoleMountTest::RunTest(const FString& Parameters)
     TestFalse(TEXT("A copied hole in empty space has no possible mount"),
         FSFNativeFloorHolePlacement::HasPotentialMount(Root, Child, 200.f));
 
+    auto* Group = World->SpawnActor<AFGBlueprintProxy>();
+    if (!TestNotNull(TEXT("Blueprint group"), Group)) return false;
+    auto* Bounds = NewObject<UBoxComponent>(Group);
+    Group->AddInstanceComponent(Bounds);
+    Bounds->InitBoxExtent(FVector(450.0, 450.0, 150.0));
+    Bounds->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+    Bounds->SetCollisionResponseToAllChannels(ECR_Block);
+    Bounds->RegisterComponent();
+    TestFalse(TEXT("The bounds of an empty Blueprint do not support a floor hole"),
+        FSFNativeFloorHolePlacement::HasPotentialMount(Root, Child, 200.f));
+
     AActor* Floor = World->SpawnActor<AActor>();
     UBoxComponent* Surface = NewObject<UBoxComponent>(Floor);
     Floor->AddInstanceComponent(Surface);
@@ -152,7 +164,7 @@ bool FSFExtendFloorHoleMountTest::RunTest(const FString& Parameters)
     Surface->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
     Surface->SetCollisionResponseToAllChannels(ECR_Block);
     Surface->RegisterComponent();
-    TestTrue(TEXT("A real collision surface allows native placement to be checked"),
+    TestTrue(TEXT("The real floor inside the blocking Blueprint bounds is available to native placement"),
         FSFNativeFloorHolePlacement::HasPotentialMount(Root, Child, 200.f));
     Surface->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     TestFalse(TEXT("Removing support at the same position changes the next probe"),
