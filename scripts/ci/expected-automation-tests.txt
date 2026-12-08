@@ -98,6 +98,7 @@ SmartFoundations.HologramData.StoredRecipe
 SmartFoundations.Input.AuthoredBindingParity
 SmartFoundations.Input.LatchedTransform.DecideInput
 SmartFoundations.Input.LatchedTransform.Transition
+SmartFoundations.Input.LocalizedControlLabels
 SmartFoundations.Input.PublishedMappingIds
 SmartFoundations.Interface.AppearanceValidation
 SmartFoundations.Interface.ContextHelp

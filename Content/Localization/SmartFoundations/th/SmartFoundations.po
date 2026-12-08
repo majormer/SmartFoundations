@@ -4992,6 +4992,116 @@ msgctxt "SmartFoundationsConfig,root/PowerAutoConnect/tooltip"
 msgid "Automatically wire power between buildings and power poles as you build."
 msgstr "เดินสายไฟฟ้าระหว่างอาคารและเสาไฟฟ้าขณะคุณสร้างโดยอัตโนมัติ"
 
+#: /SmartFoundations/SmartFoundations/Input/Actions/IA_Smart_EditLayout.IA_Smart_EditLayout:PlayerMappableKeySettings_0.DisplayCategory
+msgctxt "SmartInput,Group.Brand"
+msgid "Smart!"
+msgstr "Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_6.DisplayCategory
+msgctxt "SmartInput,Group.Controls"
+msgid "Smart! Mod Controls"
+msgstr "การควบคุมม็อด Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session:SessionToggleSettings.DisplayCategory
+msgctxt "SmartInput,Group.Session"
+msgid "Smart! Session"
+msgstr "เซสชัน Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session.mDisplayName
+msgctxt "SmartInput,Group.SessionControls"
+msgid "Smart! Session Controls"
+msgstr "การควบคุมเซสชัน Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_CycleAxis_10.DisplayName
+msgctxt "SmartInput,Label.CycleAxis"
+msgid "Cycle Axis"
+msgstr "สลับแกน"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_DecreaseValue_12.DisplayName
+msgctxt "SmartInput,Label.DecreaseValue"
+msgid "Decrease value for active feature"
+msgstr "ลดค่าของฟังก์ชันที่ใช้อยู่"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleZ_9.DisplayName
+msgctxt "SmartInput,Label.GridDown"
+msgid "Grid Down (Decrease)"
+msgstr "กริดลง (ลด)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_7.DisplayName
+msgctxt "SmartInput,Label.GridLeft"
+msgid "Grid Left (Decrease)"
+msgstr "กริดซ้าย (ลด)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_6.DisplayName
+msgctxt "SmartInput,Label.GridRight"
+msgid "Grid Right (Increase)"
+msgstr "กริดขวา (เพิ่ม)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleZ_8.DisplayName
+msgctxt "SmartInput,Label.GridUp"
+msgid "Grid Up (Increase)"
+msgstr "กริดขึ้น (เพิ่ม)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_IncreaseValue_11.DisplayName
+msgctxt "SmartInput,Label.IncreaseValue"
+msgid "Increase value for active feature"
+msgstr "เพิ่มค่าของฟังก์ชันที่ใช้อยู่"
+
+#: /SmartFoundations/SmartFoundations/Input/Actions/IA_Smart_EditLayout.IA_Smart_EditLayout:PlayerMappableKeySettings_0.DisplayName
+msgctxt "SmartInput,Label.Smart.EditLayout"
+msgid "Edit HUD Layout (without Smart Camera)"
+msgstr "แก้ไขเค้าโครง HUD (โดยไม่ใช้ Smart Camera)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Modifier_ScaleX_0.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.ScaleX"
+msgid "Scale X"
+msgstr "ปรับขนาด X"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Modifier_ScaleY_1.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.ScaleY"
+msgid "Scale Y"
+msgstr "ปรับขนาด Y"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_RecipeMode_5.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Settings"
+msgid "Settings"
+msgstr "การตั้งค่า"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Spacing_Mode_2.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Spacing"
+msgid "Spacing"
+msgstr "ระยะห่าง"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Stagger_Mode_4.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Stagger"
+msgid "Stagger"
+msgstr "สลับ"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Steps_Mode_3.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Steps"
+msgid "Steps"
+msgstr "ระยะสูง"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:PlayerMappableKeySettings_Rotation.DisplayName
+msgctxt "SmartInput,Label.Smart_Rotation_Mode"
+msgid "Rotation Mode"
+msgstr "โหมดหมุน"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ToggleArrows_13.DisplayName
+msgctxt "SmartInput,Label.ToggleArrows"
+msgid "Toggle Arrows"
+msgstr "สลับลูกศร"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ToggleSettingsForm_14.DisplayName
+msgctxt "SmartInput,Label.ToggleSettings"
+msgid "Toggle Settings Form"
+msgstr "สลับฟอร์มการตั้งค่า"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session:SessionToggleSettings.DisplayName
+msgctxt "SmartInput,Label.ToggleSmartSession"
+msgid "Toggle Smart (Session)"
+msgstr "เปิดหรือปิด Smart สำหรับเซสชันนี้"
+
 #: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/HUD/SFHudLayoutEditorWidget.cpp(145)
 msgctxt "SmartInterface,Cancel"
 msgid "Cancel HUD changes"
