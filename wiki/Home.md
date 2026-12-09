@@ -52,10 +52,10 @@ This release improves conveyor and lift handling in Extend, Restore and Upgrade,
 
 ## Version covered
 
-**Smart! 35.1.0** supports **Smart Camera 2.0.0**. Update both mods when using them together.
+**Smart! 35.1.8** supports **Smart Camera 2.0.0**. Update both mods when using them together.
 
 Start with the shared [Panel and HUD](Smart-Panel-and-HUD), [Walking resume](Smart-Walking), [lift-assisted Auto-Connect](Auto-Connect) and [Blueprint seam connections](Blueprints).
 
 ---
 
-_Last updated: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_
+_Last updated: 2026-12-08 · Smart! v35.1.8 / Smart Camera v2.0.0_

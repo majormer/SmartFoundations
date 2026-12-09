@@ -2008,8 +2008,8 @@
     "review_method": "local-model independent semantic pass + structural checks; no native-speaker certification"
   },
   "FAQ:21": {
-    "text": "Smart! 35.0.0 está dirigido a Satisfactory 1.2.4 / CL 502094 o superior con SML 3.12.x. Las versiones antiguas del juego no son compatibles; actualiza el juego y los mods juntos.",
-    "source_hash": "f85949a80e19673a22d311cb3424094ac48895c631a3e073fe1656c9cad18d95",
+    "text": "Smart! 35.1.8 está dirigido a Satisfactory 1.2.5.1 / CL 520140 o superior con SML 3.12.1. Las versiones antiguas del juego no son compatibles; actualiza el juego y los mods juntos.",
+    "source_hash": "65fc61095516d7d3029cd216ed251ebcb86b7872c09b2f087a2ace0079cb7954",
     "status": "reviewed",
     "review_method": "local-model independent semantic pass + structural checks; no native-speaker certification"
   },
@@ -2386,8 +2386,8 @@
     "review_method": "Language-neutral Markdown, protected brand or code; no translation required."
   },
   "FAQ:84": {
-    "text": "_Última actualización: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_\n",
-    "source_hash": "90cb2f4ec0a877789160414441d87af9660480498e3243f7517711c84cc354bf",
+    "text": "_Última actualización: 2026-12-08 · Smart! v35.1.8 / Smart Camera v2.0.0_\n",
+    "source_hash": "239eeab2c7ada33142f377fd7a33d2ae06869069cee11bbc071395d933375222",
     "status": "reviewed",
     "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
   },
@@ -3185,8 +3185,8 @@
     "review_method": "local-model independent semantic pass + structural checks; no native-speaker certification"
   },
   "Home:20": {
-    "text": "**Smart! 35.1.0** es compatible con **Smart Camera 2.0.0**. Actualiza ambos mods si los usas juntos.",
-    "source_hash": "332a69d5007a0b672628c30eca7cb0b652928cddad228f06e6d4186a52c9b3f8",
+    "text": "**Smart! 35.1.8** es compatible con **Smart Camera 2.0.0**. Actualiza ambos mods si los usas juntos.",
+    "source_hash": "3cb4a54456806948bde7c0b3a474e05509c004a38ff836933772c9d0355cd3d8",
     "status": "reviewed",
     "review_method": "Direct release-status wording review; date/version retained, draft notice removed."
   },
@@ -6513,9 +6513,9 @@
     "obsolete": true
   },
   "Home:23": {
-    "text": "_Última actualización: 2026-11-29 · Smart! v35.1.6 / Smart Camera v2.0.0_\n",
+    "text": "_Última actualización: 2026-12-08 · Smart! v35.1.8 / Smart Camera v2.0.0_\n",
     "status": "reviewed",
-    "source_hash": "bd41327a4a1a46d295aa18893c813399c99c27ced97862edefbbaefed4ce34fe"
+    "source_hash": "239eeab2c7ada33142f377fd7a33d2ae06869069cee11bbc071395d933375222"
   },
   "Home:24": {
     "text": "![Logotipo de Smart! diseñado por XSEIDET](https://raw.githubusercontent.com/majormer/SmartFoundations/fc4adb506c919eff8a07c008c7e6d3012069f3e2/Resources/Icon128.png)",
@@ -6528,14 +6528,14 @@
     "source_hash": "b039861992e935c31f8d81a0723bfb6d49d38e39dfc674f2e7bf941c1650bee8"
   },
   "_Sidebar:10": {
-    "text": "_Última actualización: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_\n",
+    "text": "_Última actualización: 2026-12-08 · Smart! v35.1.8 / Smart Camera v2.0.0_\n",
     "status": "reviewed",
-    "source_hash": "00b52469ebd00e247553673f97d591142395c3bc359afdef7d2fa66234b1512f"
+    "source_hash": "239eeab2c7ada33142f377fd7a33d2ae06869069cee11bbc071395d933375222"
   },
   "Compatibility-and-Multiplayer:32": {
-    "text": "Smart! 35.1.7 está dirigido a **Satisfactory 1.2.5.1 / CL 520140 o posterior** y **SML 3.12.1**. Actualice el juego y el cargador de mods antes de instalar. Las versiones anteriores del juego no son compatibles.",
+    "text": "Smart! 35.1.8 está dirigido a **Satisfactory 1.2.5.1 / CL 520140 o posterior** y **SML 3.12.1**. Actualice el juego y el cargador de mods antes de instalar. Las versiones anteriores del juego no son compatibles.",
     "status": "reviewed",
-    "source_hash": "6550a30c5db48299cb075262e090d8c8a3d4d0389f5f0f14e1d59a31ab3d765a"
+    "source_hash": "306aa4d9f5378e4b3dcb29bcb93cb8bc41ecb2d09bc314584a1f368f334f4fb5"
   },
   "Compatibility-and-Multiplayer:33": {
     "text": "Las [Vistas previas de construcciones cercanas](Nearby-Construction-Previews) permiten ver el diseño de Smart! de un compañero antes de que lo construya.",
@@ -6543,9 +6543,9 @@
     "source_hash": "4fe0bac06681e6952f68c488e7a290465220090e99108aaddfebe448af197d41"
   },
   "Compatibility-and-Multiplayer:34": {
-    "text": "_Última actualización: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_\n",
+    "text": "_Última actualización: 2026-12-08 · Smart! v35.1.8 / Smart Camera v2.0.0_\n",
     "status": "reviewed",
-    "source_hash": "00b52469ebd00e247553673f97d591142395c3bc359afdef7d2fa66234b1512f"
+    "source_hash": "239eeab2c7ada33142f377fd7a33d2ae06869069cee11bbc071395d933375222"
   },
   "Nearby-Construction-Previews:0": {
     "text": "# Vistas previas de construcciones cercanas",

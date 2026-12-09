@@ -44,4 +44,4 @@
 
 ---
 
-_Last updated: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_
+_Last updated: 2026-12-08 · Smart! v35.1.8 / Smart Camera v2.0.0_
