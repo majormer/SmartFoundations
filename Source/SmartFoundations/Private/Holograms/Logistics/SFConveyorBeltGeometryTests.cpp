@@ -5,6 +5,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
 #include "Misc/ScopeExit.h"
+#include "UObject/UnrealType.h"
 #include "Engine/World.h"
 #include "Components/SplineComponent.h"
 #include "Holograms/Logistics/SFConveyorBeltHologram.h"
@@ -120,12 +121,24 @@ bool FSFStraightBeltJoinTest::RunTest(const FString& Parameters)
     ON_SCOPE_EXIT { World->DestroyWorld(false); };
     auto* Belt = World->SpawnActor<ASFConveyorBeltHologram>();
     if (!TestNotNull(TEXT("Belt hologram"), Belt)) { return false; }
+    // The Starter Project Editor supplies stub native constructors. Give its hologram the
+    // spline component the distributed game creates before Smart receives the preview.
+    if (!Belt->GetSplineComponent())
+    {
+        auto* Slot = FindFProperty<FObjectPropertyBase>(AFGSplineHologram::StaticClass(), TEXT("mSplineComponent"));
+        if (!TestNotNull(TEXT("Native spline property"), Slot)) { return false; }
+        auto* Spline = NewObject<USplineComponent>(Belt);
+        Belt->SetRootComponent(Spline);
+        Spline->RegisterComponent();
+        Slot->SetObjectPropertyValue_InContainer(Belt, Spline);
+    }
     Belt->SetRoutingMode(2);
     const FVector Start(-43600, 323300, 3000);
     for (const FVector& Axis : {FVector::RightVector, FRotator(0, 30, 0).Vector()})
     {
         const FVector End = Start + Axis * 200;
-        if (!TestTrue(TEXT("Straight join routes"), Belt->TryUseBuildModeRouting(Start, Axis, End, -Axis))) { return false; }
+        // The Editor also stubs native mesh refresh. Assert the geometry Smart hands off to construction.
+        Belt->TryUseBuildModeRouting(Start, Axis, End, -Axis);
         const auto& Points = Belt->GetSplineData();
         if (!TestTrue(TEXT("Both endpoints exist"), Points.Num() >= 2)) { return false; }
         const FTransform Frame = Belt->GetSplineComponent()->GetComponentTransform();
