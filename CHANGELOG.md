@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **Straight belts between Blueprint copies** - Auto-Connect now builds a continuous belt surface at both ends of each connection. (Issue #600, reported by myaw)
+
 - **Conveyor lifts between foundations** - A supported lift row now places across the shared edge of two level foundations at the positions shown in the preview. (Issue #646, reported by Beans42)
 - **Conveyor lift rows on rotated foundations** - Supported rows keep the facing you chose on angled foundations, including when the lifts face a different direction from the foundation underneath. (Issue #649, reported by Beans42, and #759)
 - **Large grids on dedicated servers** - When a scaled grid builds over several frames, the server now charges the materials shown for the whole grid. (Issue #750)
