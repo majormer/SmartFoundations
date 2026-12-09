@@ -23,9 +23,11 @@ function Assert-CIWorkspace {
 function Assert-NoCIEditorRunning {
     param([Parameter(Mandatory)][string]$ProjectRoot)
     # Editors on the maintainer's own project are fine (separate files); one on THIS workspace is not.
-    $root = [IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\')
+    $workspacePrefix = [IO.Path]::GetFullPath($ProjectRoot).TrimEnd('\') + '\'
     $busy = Get-CimInstance Win32_Process -Filter "Name LIKE 'UnrealEditor%'" -ErrorAction SilentlyContinue |
-        Where-Object { $_.CommandLine -and $_.CommandLine.IndexOf($root, [StringComparison]::OrdinalIgnoreCase) -ge 0 }
+        Where-Object {
+            $_.CommandLine -and $_.CommandLine.Replace('/', '\').IndexOf($workspacePrefix, [StringComparison]::OrdinalIgnoreCase) -ge 0
+        }
     if ($busy) {
         throw "An editor is already running on the CI workspace (PID $($busy.ProcessId -join ', ')). Refusing to run concurrently."
     }

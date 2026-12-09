@@ -567,9 +567,14 @@ void USFSubsystem::RegisterActiveHologram(AFGHologram* Hologram)
 				CachedAnchorOffset = FVector::ZeroVector;
 			}
 		}
+		else if (const TOptional<FVector> Size = SFScalingFootprint::MeasureUnprofiledFactory(Hologram); Size.IsSet())
+		{
+			CachedBuildingSize = Size.GetValue();
+			CachedAnchorOffset = FVector::ZeroVector;
+		}
 		else
 		{
-			// Fallback: Use adapter bounds for unknown/modded buildables
+			// Fallback for buildables without a profile or qualified native factory bounds.
 			const FBoxSphereBounds AdapterBounds = CurrentAdapter->GetBuildingBounds();
 			CachedBuildingSize = AdapterBounds.BoxExtent * 2.0f;
 			CachedAnchorOffset = FVector::ZeroVector;
@@ -1814,18 +1819,11 @@ TSharedPtr<ISFHologramAdapter> USFSubsystem::CreateHologramAdapter(AFGHologram* 
 	UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("🔍 BuildClass: %s"), *BuildClassName);
 
 	// ========================================
-	// PHASE 4: RUNTIME HOLOGRAM SWAPPING (Smart Custom Holograms)
-	// ========================================
-	// NOTE: Parent hologram swapping removed - only swap child holograms
-	// Parent holograms are already valid and don't need recipe copying
-	// Child holograms are swapped in SpawnChildHologram function
-
-	// ========================================
 	// [#168] Vanilla blueprint holograms are now SCALABLE (was the #166 hard-exclusion)
 	// ========================================
 	// The #166 break was naive cloning: children spawned from the blueprint recipe were EMPTY
 	// (no descriptor, nothing staged), so "only the parent placed". The blueprint adapter sizes
-	// the grid from the composite's own mLocalBounds, and SpawnChildHologram stages each child
+	// the grid from the composite's own mLocalBounds, and RegenerateChildHologramGrid stages each child
 	// (descriptor copy + LoadBlueprintToOtherWorld) - the piece the #166-era path lacked.
 	// Connections between copies are the GAME's job (blueprint auto-connect), not Smart's.
 	if (AFGBlueprintHologram* BlueprintHolo = Cast<AFGBlueprintHologram>(Hologram))

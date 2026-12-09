@@ -106,14 +106,14 @@ public:
 	 * 
 	 * @param World World context
 	 * @param HologramTransform Current hologram transform
-	 * @param LastAxis Last axis that was manipulated
+	 * @param HighlightedAxis Effective axis to highlight for this frame
 	 * @param bVisible Whether arrows should be shown
 	 * @param DirectionSign Explicit local-axis direction (-1/+1), or 0 to preserve classic orientation
 	 */
 	void UpdateArrows(
 		UWorld* World,
 		const FTransform& HologramTransform,
-		ELastAxisInput LastAxis,
+		ELastAxisInput HighlightedAxis,
 		bool bVisible,
 		int32 DirectionSign = 0
 	);
@@ -174,6 +174,7 @@ public:
 	void SetLabelsVisible(bool bVisible);
 
 private:
+    friend class FSFArrowDeferredDetachTest;
 	// ===== Arrow Head Components (Cone) =====
 	TWeakObjectPtr<UStaticMeshComponent> ArrowX;
 	TWeakObjectPtr<UStaticMeshComponent> ArrowY;
@@ -238,7 +239,7 @@ private:
 	/** Current color scheme */
 	FArrowColorScheme ColorScheme;
 
-	/** Last axis state */
+	/** Native setter state retained for compatibility. UpdateArrows receives the effective axis directly. */
 	ELastAxisInput CurrentLastAxis;
 
 	/** Modifier key states */
@@ -263,9 +264,6 @@ private:
 	FVector CachedShaftMidpointY;
 	FVector CachedShaftMidpointZ;
 
-	/** Calculate effective highlighted axis */
-	ELastAxisInput CalculateHighlightedAxis() const;
-
 	/** Update single composite arrow (head + shaft) */
 	void UpdateSingleArrow(
 		UStaticMeshComponent* Head,
@@ -287,9 +285,6 @@ private:
 	/** Create a text label component - Issue #213 */
 	UTextRenderComponent* CreateLabelComponent(UObject* Outer, const FName& Name, const FText& Text, const FColor& Color);
 
-	/** Load arrow mesh and materials (DEPRECATED - use AssetManager) */
-	bool LoadAssets();
-
 	/** Create arrow component */
 	UStaticMeshComponent* CreateArrowComponent(UObject* Outer, const FName& Name);
 
@@ -301,6 +296,7 @@ private:
 	
 	/** Complete deferred attachment after assets load (Task #58) */
 	void CompleteDeferredAttachment();
+	void ClearDeferredAttachment();
 	
 	/** Apply mesh and materials to arrow head and shaft components (Task #58, Issue #213) */
 	bool ApplyMeshAndMaterials(UStaticMesh* HeadMesh, UStaticMesh* CylinderMesh, UMaterialInterface* Material);
@@ -310,7 +306,4 @@ private:
 
 	/** Get buildable size from registry or fallback */
 	FVector GetBuildableSize() const;
-
-	/** Calculate highest child Z for multi-level grids */
-	float CalculateHighestChildZ() const;
 };

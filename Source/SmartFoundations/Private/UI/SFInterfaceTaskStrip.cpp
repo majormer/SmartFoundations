@@ -23,9 +23,6 @@ void USFInterfaceTaskStrip::Initialize(USFSubsystem* Subsystem, int32 ActiveTask
         auto* Text = NewObject<UTextBlock>(this);
         Text->SetText(Capabilities.Tasks[Task].Label); Text->SetFont(SFFont::Get(14)); Text->SetJustification(ETextJustify::Center);
         Button->SetContent(Text);
-        FText Reason;
-        Button->SetIsEnabled(Subsystem && Subsystem->CanNavigateInterfaceTask(Task, &Reason));
-        Button->SetToolTipText(Reason);
         switch (Task)
         {
         case 0: Button->OnClicked.AddDynamic(this, &USFInterfaceTaskStrip::OnPanel); break;
@@ -35,24 +32,27 @@ void USFInterfaceTaskStrip::Initialize(USFSubsystem* Subsystem, int32 ActiveTask
         case 4: Button->OnClicked.AddDynamic(this, &USFInterfaceTaskStrip::OnExtend); break;
         }
         UWidget* Tab = SFPanelStyle::WrapTabButton(Button);
-        if (!Capabilities.Tasks[Task].bVisible) Tab->SetVisibility(ESlateVisibility::Collapsed);
         AddChildToHorizontalBox(Tab)->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-        SFPanelStyle::StyleTab(Button, Task == ActiveTask);
     }
+    RefreshButtons(ActiveTask, Capabilities, ESlateVisibility::SelfHitTestInvisible);
 }
 void USFInterfaceTaskStrip::OnPanel() { if (Owner.IsValid()) Owner->NavigateInterfaceTask(0); }
 void USFInterfaceTaskStrip::SetActiveTask(int32 ActiveTask)
 {
-    const auto Capabilities = Owner.IsValid() ? Owner->GetInterfaceCapabilities() : FSFInterfaceCapabilities();
+    RefreshButtons(ActiveTask, Owner.IsValid() ? Owner->GetInterfaceCapabilities() : FSFInterfaceCapabilities(), ESlateVisibility::Visible);
+}
+void USFInterfaceTaskStrip::RefreshButtons(int32 ActiveTask, const FSFInterfaceCapabilities& Capabilities, ESlateVisibility ShownColumnVisibility)
+{
+    const FText BlockReason = Owner.IsValid() ? Owner->GetInterfaceNavigationBlockReason() : FText::GetEmpty();
     for (int32 Index = 0; Index < GetChildrenCount(); ++Index)
         if (auto* Column = Cast<UPanelWidget>(GetChildAt(Index)))
             if (auto* Button = Cast<UButton>(Column->GetChildAt(0)))
             {
                 const int32 Task = TaskIds.IsValidIndex(Index) ? TaskIds[Index] : INDEX_NONE;
                 FText Reason;
-                Button->SetIsEnabled(Owner.IsValid() && Owner->CanNavigateInterfaceTask(Task, &Reason));
+                Button->SetIsEnabled(Capabilities.CanNavigate(Task, BlockReason, &Reason));
                 Button->SetToolTipText(Reason);
-                Column->SetVisibility(Capabilities.Tasks.IsValidIndex(Task) && Capabilities.Tasks[Task].bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+                Column->SetVisibility(Capabilities.Tasks.IsValidIndex(Task) && Capabilities.Tasks[Task].bVisible ? ShownColumnVisibility : ESlateVisibility::Collapsed);
                 SFPanelStyle::StyleTab(Button, Task == ActiveTask);
             }
 }

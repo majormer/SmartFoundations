@@ -1,5 +1,5 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
-#include "Features/AutoConnect/Net/SFConveyorPlanEndpoint.h"
+#include "Core/Construction/SFConveyorPlanEndpoint.h"
 #include "SmartFoundations.h"
 #include "Engine/World.h"
 #include "Buildables/FGBuildable.h"

@@ -320,7 +320,7 @@ void USFUpgradeExecutionService::FinishOwnedFactoryUpgrade(uint8 RawState)
     if (!WorkingResult.bUncertain)
     {
         PendingUpgrades.Reset(); OldToNewBuildableMap.Reset(); ExpectedConnectionEdges.Reset();
-        CurrentUpgradeIndex = 0; NativeFactoryUpgrade.Reset();
+        NativeFactoryUpgrade.Reset();
     }
     OnUpgradeExecutionCompleted.Broadcast(LastResult); SendUpgradeResult(Work->Requester.Get(), LastResult);
 }

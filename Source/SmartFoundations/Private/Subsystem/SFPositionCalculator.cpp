@@ -1,6 +1,7 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Subsystem/SFPositionCalculator.h"
+#include "Shared/SFGridArc.h"
 #include "Shared/SFSupportGridFrame.h"
 #include "Shared/SFPillarGridFrame.h"
 #include "SmartFoundations.h"
@@ -263,14 +264,8 @@ FVector FSFPositionCalculator::CalculateRotationOffset(
 	// Arc length per child along the PROGRESSION axis (cumulative building width + spacing): it must
 	// follow the rotation axis so Spacing applies along the direction the rows/clones fan out.
 	// (Bug: was X-only, so a Y-axis rotation ignored Spacing Y and collapsed the rows to a tiny radius.)
-	const float ArcLength = (CounterState.RotationAxis == ESFScaleAxis::Y ? ItemSize.Y : ItemSize.X)
-		+ static_cast<float>(CounterState.RotationAxis == ESFScaleAxis::Y ? CounterState.SpacingY : CounterState.SpacingX);
-	
-	// Magnitude of per-step angle in radians (always positive for radius math)
-	const float StepRadians = FMath::Abs(FMath::DegreesToRadians(RotationStepDeg));
-	const float BaseRadius = (StepRadians > KINDA_SMALL_NUMBER)
-		? ArcLength / StepRadians
-		: 0.0f;
+	const float ArcLength = SFGridArc::ScalingPitch(CounterState, ItemSize);
+	const float BaseRadius = SFGridArc::RadiusFromPitch(ArcLength, RotationStepDeg);
 	
 	// [#372] Rotation PROGRESSION axis: the (always-yaw) angle builds up either per-X (default —
 	// the run curves as it extends) or per-Y (rows fan out). When progressing along Y we swap the

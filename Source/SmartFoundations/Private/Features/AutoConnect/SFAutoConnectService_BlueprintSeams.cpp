@@ -596,9 +596,10 @@ void USFAutoConnectService::CleanupAllBlueprintSeams(AFGHologram* ParentHologram
 
 void USFAutoConnectService::CleanupAllBlueprintSeamsAllParents()
 {
-    FSFBlueprintLiftSeams::ResetAllPreviews();
-    FSFBlueprintRailSeams::ResetAll();
-    FSFBlueprintVehicleSeams::ResetAll();
+    const UWorld* World = Subsystem ? Subsystem->GetWorld() : nullptr;
+    FSFBlueprintLiftSeams::ResetForWorld(World);
+    FSFBlueprintRailSeams::ResetForWorld(World);
+    FSFBlueprintVehicleSeams::ResetForWorld(World);
 	for (auto& StateEntry : BlueprintSeamStates)
 	{
 		for (auto& Entry : StateEntry.Value.BeltsBySeamKey)

@@ -7,6 +7,7 @@
  */
 
 #include "UI/SmartSettingsFormWidgetImpl.h"
+#include "Features/PipeAutoConnect/SFPipeTierSettings.h"
 #include "Input/SFPanelInput.h"
 #include "Framework/Application/SlateApplication.h"
 #include "UI/SFInterfaceTaskStrip.h"
@@ -822,6 +823,8 @@ void USmartSettingsFormWidget::UpdateGridDirectionLabel(UTextBlock* Label, bool 
 
 void USmartSettingsFormWidget::NativeDestruct()
 {
+    PendingConfirmCallback = nullptr;
+    bWaitingForConfirmation = false;
     CancelExtendSourceSelection();
     // [#427] Stop the live Extend-clipboard refresh.
     if (UWorld* World = GetWorld())
@@ -988,6 +991,7 @@ void USmartSettingsFormWidget::OnSpinBoxValueChanged(float Value)
 
 void USmartSettingsFormWidget::OnGridSpinBoxValueChanged(float Value)
 {
+    if (bRestoringSpinBoxValues) return;
     // Update warning display whenever grid values change
     UpdateGridWarningDisplay();
 
@@ -1045,8 +1049,7 @@ void USmartSettingsFormWidget::RevertToLastAppliedState()
     }
 
     // Restore the last applied state
-    CachedSubsystem->UpdateCounterState(LastAppliedState);
-    CachedSubsystem->RegenerateChildHologramGrid();
+    CachedSubsystem->ApplyPlacementEdit(LastAppliedState, PlacementContext.Get());
 
     // Restore direction state
     bGridXPositive = bLastAppliedGridXPositive;
@@ -1278,11 +1281,12 @@ void USmartSettingsFormWidget::ShowConfirmationDialog(const FString& Title, cons
     {
         // No dialog widget available, just proceed
         UE_LOG(LogSmartFoundations, Verbose, TEXT("Settings Form: Confirmation dialog not available, proceeding anyway"));
-        if (PendingConfirmCallback)
-        {
-            PendingConfirmCallback();
-        }
+        TFunction<void()> Fallback = MoveTemp(PendingConfirmCallback);
         bWaitingForConfirmation = false;
+        if (Fallback)
+        {
+            Fallback();
+        }
         return;
     }
 
@@ -1327,15 +1331,15 @@ void USmartSettingsFormWidget::HideConfirmationDialog()
 
 void USmartSettingsFormWidget::OnConfirmYesClicked()
 {
-    UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("Settings Form: User confirmed large grid operation"));
-
-    HideConfirmationDialog();
-
-    // Execute the pending callback
-    if (PendingConfirmCallback)
+    if (!bWaitingForConfirmation)
     {
-        PendingConfirmCallback();
-        PendingConfirmCallback = nullptr;
+        return;
+    }
+    TFunction<void()> Confirmed = MoveTemp(PendingConfirmCallback);
+    HideConfirmationDialog();
+    if (Confirmed)
+    {
+        Confirmed();
     }
 }
 
@@ -1457,7 +1461,7 @@ void USmartSettingsFormWidget::UpdateStackablePipeAutoConnectControls()
     // Update To Building tier ComboBox (Stackable and Floor holes use this per user request)
     if (PipeTierToBuildingComboBox)
     {
-        int32 Index = CachedPipeTiers.Find(Settings.PipeTierToBuilding);
+        int32 Index = CachedPipeTiers.Find(SFPipeTierSettings::GetSupportTier(Settings));
         if (Index == INDEX_NONE)
         {
             Index = 0;  // Default to Auto if current setting not in list

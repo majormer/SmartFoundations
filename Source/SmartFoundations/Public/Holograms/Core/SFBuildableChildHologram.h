@@ -61,4 +61,12 @@ public:
 	 *  and dragged every extend child to world origin each tick (see the .cpp override). */
 	virtual void SetHologramNudgeLocation() override;
 
+protected:
+	/** Mirror the native family's selected meshes onto this cell, reusing its existing copies. */
+	void SyncSelectedMeshPreviews(const AFGHologram& Source, TConstArrayView<class UStaticMeshComponent*> Selected,
+		TArray<TObjectPtr<UStaticMeshComponent>>& Copies);
+	void ApplyPreviewMeshMaterialState(TConstArrayView<TObjectPtr<UStaticMeshComponent>> Copies,
+		EHologramMaterialState MaterialState) const;
+
+	friend class FSFSelectedPreviewMeshesTest;
 };

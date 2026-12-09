@@ -9,6 +9,8 @@
 #include "FGCharacterPlayer.h"
 #include "FGConstructDisqualifier.h"
 #include "FGPlayerController.h"
+#include "FGRecipe.h"
+#include "Core/Construction/SFNativeFloorHolePlacement.h"
 #include "Hologram/FGHologram.h"
 #include "Hologram/FGSplineHologram.h"
 #include "Hologram/FGConveyorLiftHologram.h"
@@ -293,6 +295,7 @@ struct FSFExtendNativeInputOperation
     bool bPaymentObserved = false;
     bool bConstructionMaterialsVerified = false;
     FString PaymentFailure;
+    bool MatchesObservedPayment(TSubclassOf<UFGItemDescriptor> Item, int64 CombinedBefore, int32 Backpack, int32 Storage);
     struct FSettingsReceipt
     {
         TWeakObjectPtr<AFGBuildableFactory> Factory;
@@ -453,9 +456,9 @@ bool USFExtendService::ValidateCapturedConstructionPlan(AFGHologram* Root) const
         for (const auto& Child : Plan.ChildHolograms)
         {
             if (Child.bPreviewOnly || !Child.bConstructible) continue;
-            const bool bLiftHole = Child.Role == TEXT("passthrough") && (Child.BuildClass == TEXT("Build_FoundationPassthrough_Lift_C")
-                || Child.BuildClass == TEXT("Build_FoundationPassthrough_Pipe_C"));
-            if (Child.Role != TEXT("distributor") && !bLiftHole) continue;
+            const bool bFloorHole = Child.Role == TEXT("passthrough")
+                && FSFNativeFloorHolePlacement::SupportsBuildClass(FName(*Child.BuildClass));
+            if (Child.Role != TEXT("distributor") && !bFloorHole) continue;
             const FHologramFrame* Frame = Frames.FindByPredicate([&](const FHologramFrame& Value)
             {
                 const auto* Data = USFHologramDataRegistry::GetData(Value.Actor.Get());
@@ -463,11 +466,19 @@ bool USFExtendService::ValidateCapturedConstructionPlan(AFGHologram* Root) const
             });
             UClass* Class = Frame ? Cast<UClass>(Frame->BuildClass.ResolveObjectPtr()) : nullptr;
             if (!Class) return false;
-            if (bLiftHole)
+            if (bFloorHole)
             {
                 FString Reason;
-                if (!FSFExtendLiftAttachmentReceipt::ValidatePlacement(Root, Frame->Actor.Get(), Child, Reason))
+                bool bMissingMount;
+                if (!FSFExtendLiftAttachmentReceipt::ValidatePlacement(Root, Frame->Actor.Get(), Child, Reason, bMissingMount))
                 {
+                    auto* Builder = Root->GetConstructionInstigator();
+                    if (auto* PC = Builder ? Cast<APlayerController>(Builder->GetController()) : nullptr)
+                    {
+                        const auto Disqualifier = bMissingMount ? UFGCDMustSnap::StaticClass() : UFGCDInvalidPlacement::StaticClass();
+                        PC->ClientMessage(UFGRecipe::GetRecipeName(Frame->Actor->GetRecipe()).ToString() + TEXT(" — ")
+                            + UFGConstructDisqualifier::GetDisqualifyingText(Disqualifier).ToString());
+                    }
                     UE_LOG(LogSmartFoundations, Warning, TEXT("Extend/Restore floor-hole plan rejected before construction: %s."), *Reason);
                     return false;
                 }
@@ -1505,6 +1516,17 @@ void USFExtendService::NoteOwnedNativeInputRefusal(AFGHologram* Root, const TCHA
         Stage, *GetNameSafe(Root->GetClass()), Root->CanConstruct() ? 1 : 0, *FString::Join(Reasons, TEXT(",")));
 }
 
+bool FSFExtendNativeInputOperation::MatchesObservedPayment(TSubclassOf<UFGItemDescriptor> Item, int64 CombinedBefore, int32 Backpack, int32 Storage)
+{
+    const int64 Actual = int64(Backpack) + Storage;
+    const int64 Quote = QuotedCost.FindRef(Item);
+    const int64 Expected = CombinedBefore - (bNoBuildCost ? 0 : Quote);
+    if (Actual == Expected) return true;
+    PaymentFailure = FString::Printf(TEXT("%s expected=%lld actual=%lld before=%lld quoted=%lld"),
+        *GetNameSafe(Item.Get()), Expected, Actual, CombinedBefore, Quote);
+    return false;
+}
+
 void USFExtendService::ObserveOwnedNativePayment()
 {
     auto Operation = ExecutingNativeBuildInput;
@@ -1516,17 +1538,39 @@ void USFExtendService::ObserveOwnedNativePayment()
     { Operation->PaymentFailure = TEXT("payer_context_changed"); return; }
     for (const auto& Entry : Operation->MaterialsBefore)
     {
-        const int64 Actual = int64(Inventory->GetNumItems(Entry.Key)) + Storage->GetNumItemsFromCentralStorage(Entry.Key);
-        const int64 Expected = Entry.Value - (Operation->bNoBuildCost ? 0 : Operation->QuotedCost.FindRef(Entry.Key));
-        if (Actual != Expected)
-        {
-            Operation->PaymentFailure = FString::Printf(TEXT("%s expected=%lld actual=%lld before=%lld quoted=%lld"),
-                *GetNameSafe(Entry.Key.Get()), Expected, Actual, Entry.Value, Operation->QuotedCost.FindRef(Entry.Key));
-            return;
-        }
+        const int32 BackpackCount = Inventory->GetNumItems(Entry.Key);
+        const int32 StorageCount = Storage->GetNumItemsFromCentralStorage(Entry.Key);
+        if (!Operation->MatchesObservedPayment(Entry.Key, Entry.Value, BackpackCount, StorageCount)) return;
     }
     Operation->bConstructionMaterialsVerified = true;
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "Misc/AutomationTest.h"
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFExtendObservedPaymentTest, "SmartFoundations.Extend.Commit.ObservedMaterialBalances",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFExtendObservedPaymentTest::RunTest(const FString& Parameters)
+{
+    // Supply observations to the same read-only check used after native returns.
+    // Starter Project inventory methods do not execute a game debit in the Editor.
+    FSFExtendNativeInputOperation Operation(FGuid::NewGuid(), nullptr, nullptr);
+    const TSubclassOf<UFGItemDescriptor> Item = UFGItemDescriptor::StaticClass();
+    Operation.QuotedCost.Add(Item, 7);
+    // Before: 5 backpack + 10 depot. Observed once paid: 2 backpack + 6 depot.
+    TestTrue(TEXT("Debit split across both stores matches the quote"),
+        Operation.MatchesObservedPayment(Item, 15, 2, 6));
+    TestFalse(TEXT("One missing debit is a mismatch"), Operation.MatchesObservedPayment(Item, 15, 2, 7));
+    TestTrue(TEXT("Mismatch reports observed and expected totals"),
+        Operation.PaymentFailure.Contains(TEXT("expected=8 actual=9 before=15 quoted=7")));
+    Operation.bNoBuildCost = true;
+    TestTrue(TEXT("No-build-cost accepts unchanged combined stock"), Operation.MatchesObservedPayment(Item, 15, 5, 10));
+    TestFalse(TEXT("No-build-cost rejects an observed debit"), Operation.MatchesObservedPayment(Item, 15, 5, 9));
+    TestTrue(TEXT("Combined stock can exceed the 32-bit count of one store"),
+        Operation.MatchesObservedPayment(Item, 3000000000LL, 1500000000, 1500000000));
+    return !HasAnyErrors();
+}
+#endif
 
 bool USFExtendService::ExecuteOwnedPowerWire(const FSFCloneHologram& Plan, UClass* WireClass,
     UFGCircuitConnectionComponent* From, UFGCircuitConnectionComponent* To)
@@ -1539,8 +1583,8 @@ bool USFExtendService::ExecuteOwnedPowerWire(const FSFCloneHologram& Plan, UClas
         || !Operation->PowerQuotes.Contains(Plan.HologramId)
         || !IsValid(From) || !IsValid(To) || Plan.PowerFrom.Connector != From->GetName() || Plan.PowerTo.Connector != To->GetName()
         || !Plan.bHasSplineData || Plan.SplineData.Points.Num() < 2
-        || !From->GetComponentLocation().Equals(Plan.SplineData.Points[0].World.ToFVector(), 0.1)
-        || !To->GetComponentLocation().Equals(Plan.SplineData.Points.Last().World.ToFVector(), 0.1)) return Reject();
+        || !SFExtendPowerConnections::MatchesQuotedSocketPosition(From->GetComponentLocation(), Plan.SplineData.Points[0].World.ToFVector())
+        || !SFExtendPowerConnections::MatchesQuotedSocketPosition(To->GetComponentLocation(), Plan.SplineData.Points.Last().World.ToFVector())) return Reject();
     auto ResolveOwner = [&](const FString& Role) -> AActor*
     {
         if (Role.StartsWith(TEXT("source:")))

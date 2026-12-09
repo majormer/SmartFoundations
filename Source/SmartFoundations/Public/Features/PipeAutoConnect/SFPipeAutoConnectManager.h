@@ -100,15 +100,19 @@ public:
 	const TMap<AFGHologram*, TSharedPtr<FPipePreviewHelper>>& GetManifoldPipePreviews() const { return ManifoldPipePreviews; }
 
 private:
+	friend class FSFSupportPipeTierTest;
 	friend class FSFPipeEmptySearchCleanupTest;
-	/** [#500] Route signature of the last completed junction evaluation (#497 L1 analog) —
-	 * see the belt orchestrator's twin for the covered inputs. */
-	bool bHasLastEvalSignature = false;
-	FTransform LastEvalParentTransform;
+	friend class FSFPipeJunctionGridLifetimeTest;
+	friend class FSFPipeManifoldRowsTest;
+	void CleanupOrphanedPreviews(const TSet<AFGHologram*>& CurrentJunctions);
+	struct FEvaluatedJunction
+	{
+		TWeakObjectPtr<AFGHologram> Junction;
+		FTransform Pose;
+	};
+	// Shared connector reservations depend on the ordered grid and every cell's pose.
+	TArray<FEvaluatedJunction> LastEvaluatedJunctions;
 	bool bLastEvalParentLocked = false;
-	int32 LastEvalJunctionCount = -1;
-	FVector LastEvalFirstJunctionLoc = FVector::ZeroVector;
-	FVector LastEvalLastJunctionLoc = FVector::ZeroVector;
 	float LastEvalLogisticsRange = -1.0f;
 	uint32 LastEvalNativeReservations = 0;
 
@@ -167,7 +171,8 @@ private:
 		AFGHologram* SourceJunction,
 		AFGHologram* TargetJunction,
 		UFGPipeConnectionComponent*& OutSourceConnector,
-		UFGPipeConnectionComponent*& OutTargetConnector);
+		UFGPipeConnectionComponent*& OutTargetConnector,
+		const TSet<UFGPipeConnectionComponent*>& Claimed = {});
 
 	USFSubsystem* Subsystem = nullptr;
 	USFAutoConnectService* AutoConnectService = nullptr;
@@ -190,9 +195,6 @@ private:
 	// DEPRECATED: Old preview helper maps - kept for transition
 	TMap<AFGHologram*, TSharedPtr<FPipePreviewHelper>> JunctionPipePreviews;
 	TMap<AFGHologram*, TSharedPtr<FPipePreviewHelper>> ManifoldPipePreviews;
-	
-	// Track junction transforms to detect movement
-	TMap<AFGHologram*, FTransform> LastJunctionTransforms;
 	
 	// Stable named factory-side ports selected for each junction. Component array ordering is not topology.
 	TMap<AFGHologram*, FName> ParentConnectorNames;

@@ -187,11 +187,6 @@ msgctxt "3BECA57E4ACCC555B29B23AC5605DDCD"
 msgid "Decrease value for active feature (scaling, spacing, steps, or stagger)"
 msgstr "Az aktív funkció értékének csökkentése (méretezés, térköz, lépcsők vagy eltolás)"
 
-#: /SmartFoundations/SmartFoundations/UI/WBP_UpgradeResultRow.WBP_UpgradeResultRow_C:WidgetTree.UpgradeableText.Text
-msgctxt "3CEFA89C415D47DF87C953A4F5A22837"
-msgid "(0 upgradeable)"
-msgstr "(0 fejleszthető)"
-
 #: /SmartFoundations/SmartFoundations/Input/Actions/IA_Smart_ToggleSettingsForm.IA_Smart_ToggleSettingsForm:PlayerMappableKeySettings_0.DisplayName
 msgctxt "3E62D33F4FA4C52320AB48BD9B6D8B1C"
 msgid "Toggle Settings Form"
@@ -301,11 +296,6 @@ msgstr "Eltolás balra/jobbra"
 msgctxt "70622324402CD200612E9395164CE150"
 msgid "Repair All Issues"
 msgstr "Minden hiba javítása"
-
-#: /SmartFoundations/SmartFoundations/UI/WBP_UpgradeResultRow.WBP_UpgradeResultRow_C:WidgetTree.CountText.Text
-msgctxt "72BCC75B46EB14C88FA0CB8AFFE0ACFA"
-msgid "0"
-msgstr "0"
 
 #: /SmartFoundations/SmartFoundations/UI/Smart_UpgradePanel_Widget.Smart_UpgradePanel_Widget_C:WidgetTree.TraversalCostHeaderText.Text
 msgctxt "74176A6A4B5B3CE8A9A4BA8F752D804C"
@@ -556,11 +546,6 @@ msgstr "Teljes térkép"
 msgctxt "BE9D645D4352A41A16C3D0A5F1F62C94"
 msgid "+"
 msgstr "+"
-
-#: /SmartFoundations/SmartFoundations/UI/WBP_UpgradeResultRow.WBP_UpgradeResultRow_C:WidgetTree.FamilyNameText.Text
-msgctxt "BEFE3D9D4EA76F0E2C34198C02E30A1E"
-msgid "Family Name Mk.1"
-msgstr "Családnév Mk.1"
 
 #: /SmartFoundations/SmartFoundations/Config/ESFBeltTier.ESFBeltTier.DisplayNameMap(5 - Value).DisplayNameMap
 msgctxt "C08F8647484002CCC38A78938534A251"
@@ -5006,6 +4991,116 @@ msgstr "Áram automatikus csatlakoztatása"
 msgctxt "SmartFoundationsConfig,root/PowerAutoConnect/tooltip"
 msgid "Automatically wire power between buildings and power poles as you build."
 msgstr "Áram automatikus bekötése az épületek és villanypóznák között építés közben."
+
+#: /SmartFoundations/SmartFoundations/Input/Actions/IA_Smart_EditLayout.IA_Smart_EditLayout:PlayerMappableKeySettings_0.DisplayCategory
+msgctxt "SmartInput,Group.Brand"
+msgid "Smart!"
+msgstr "Smart!"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_6.DisplayCategory
+msgctxt "SmartInput,Group.Controls"
+msgid "Smart! Mod Controls"
+msgstr "A Smart! mod vezérlői"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session:SessionToggleSettings.DisplayCategory
+msgctxt "SmartInput,Group.Session"
+msgid "Smart! Session"
+msgstr "Smart! játékmenet"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session.mDisplayName
+msgctxt "SmartInput,Group.SessionControls"
+msgid "Smart! Session Controls"
+msgstr "A Smart! játékmenet vezérlői"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_CycleAxis_10.DisplayName
+msgctxt "SmartInput,Label.CycleAxis"
+msgid "Cycle Axis"
+msgstr "Tengelyváltás"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_DecreaseValue_12.DisplayName
+msgctxt "SmartInput,Label.DecreaseValue"
+msgid "Decrease value for active feature"
+msgstr "Az aktív funkció értékének csökkentése"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleZ_9.DisplayName
+msgctxt "SmartInput,Label.GridDown"
+msgid "Grid Down (Decrease)"
+msgstr "Rács lefelé (csökkentés)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_7.DisplayName
+msgctxt "SmartInput,Label.GridLeft"
+msgid "Grid Left (Decrease)"
+msgstr "Rács balra (csökkentés)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleY_6.DisplayName
+msgctxt "SmartInput,Label.GridRight"
+msgid "Grid Right (Increase)"
+msgstr "Rács jobbra (növelés)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ScaleZ_8.DisplayName
+msgctxt "SmartInput,Label.GridUp"
+msgid "Grid Up (Increase)"
+msgstr "Rács felfelé (növelés)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_IncreaseValue_11.DisplayName
+msgctxt "SmartInput,Label.IncreaseValue"
+msgid "Increase value for active feature"
+msgstr "Az aktív funkció értékének növelése"
+
+#: /SmartFoundations/SmartFoundations/Input/Actions/IA_Smart_EditLayout.IA_Smart_EditLayout:PlayerMappableKeySettings_0.DisplayName
+msgctxt "SmartInput,Label.Smart.EditLayout"
+msgid "Edit HUD Layout (without Smart Camera)"
+msgstr "A HUD elrendezésének szerkesztése (Smart Camera nélkül)"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Modifier_ScaleX_0.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.ScaleX"
+msgid "Scale X"
+msgstr "X méretezés"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Modifier_ScaleY_1.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.ScaleY"
+msgid "Scale Y"
+msgstr "Y méretezés"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_RecipeMode_5.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Settings"
+msgid "Settings"
+msgstr "Beállítások"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Spacing_Mode_2.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Spacing"
+msgid "Spacing"
+msgstr "Térköz"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Stagger_Mode_4.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Stagger"
+msgid "Stagger"
+msgstr "Eltolás"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_Steps_Mode_3.DisplayName
+msgctxt "SmartInput,Label.SmartFoundations.Steps"
+msgid "Steps"
+msgstr "Lépcsők"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:PlayerMappableKeySettings_Rotation.DisplayName
+msgctxt "SmartInput,Label.Smart_Rotation_Mode"
+msgid "Rotation Mode"
+msgstr "Forgatási mód"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ToggleArrows_13.DisplayName
+msgctxt "SmartInput,Label.ToggleArrows"
+msgid "Toggle Arrows"
+msgstr "Nyilak ki/be"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_BuildGunBuild.MC_Smart_BuildGunBuild:F_Settings_IA_Smart_ToggleSettingsForm_14.DisplayName
+msgctxt "SmartInput,Label.ToggleSettings"
+msgid "Toggle Settings Form"
+msgstr "Beállítások űrlap ki/be"
+
+#: /SmartFoundations/SmartFoundations/Input/Contexts/MC_Smart_Session.MC_Smart_Session:SessionToggleSettings.DisplayName
+msgctxt "SmartInput,Label.ToggleSmartSession"
+msgid "Toggle Smart (Session)"
+msgstr "A Smart be- vagy kikapcsolása erre a játékmenetre"
 
 #: Mods/GameFeatures/SmartFoundations/Source/SmartFoundations/Private/HUD/SFHudLayoutEditorWidget.cpp(145)
 msgctxt "SmartInterface,Cancel"

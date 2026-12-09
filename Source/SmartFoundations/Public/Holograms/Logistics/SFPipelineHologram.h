@@ -195,7 +195,7 @@ private:
 	mutable TArray<FItemAmount> CachedSelfCost;
 	mutable bool bSelfCostCacheValid = false;
 
-    float PreviewLengthCm = 0.0f;
+    float PreviewLengthCm = 0.0f;  // Retained for the published hologram layout.
 	int32 RoutingMode = 0;
 
 	/** [#437] Set by RouteWithStraightExit when the routed shape violates vanilla's minimum bend

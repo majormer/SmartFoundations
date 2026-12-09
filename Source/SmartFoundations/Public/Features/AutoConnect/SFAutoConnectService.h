@@ -700,18 +700,6 @@ private:
 	// ========================================
 
 	/**
-	 * Check if two poles are axis neighbors within 100m
-	 * @param PoleA First pole
-	 * @param PoleB Second pole
-	 * @param GridXAxis The grid's X-axis direction (parent's Forward vector - columns)
-	 * @param GridYAxis The grid's Y-axis direction (parent's Right vector - rows)
-	 * @param bXAxis True to check X-axis neighbors, false for Y-axis
-	 * @return True if poles are on same grid axis within connection range
-	 */
-	bool AreGridAxisNeighbors(AFGHologram* PoleA, AFGHologram* PoleB, 
-		const FVector& GridXAxis, const FVector& GridYAxis, bool bXAxis);
-
-	/**
 	 * Calculate cable cost for a power line connection
 	 * @param Distance Distance in centimeters
 	 * @return Number of cables required (1 per 25m, rounded up)
@@ -764,17 +752,6 @@ private:
 	TMap<AFGHologram*, TSharedPtr<FSFPowerAutoConnectManager>> PowerAutoConnectManagers;
 
 	// NOTE: EnsureCostProxy/DestroyCostProxy removed - child holograms automatically aggregate costs via GetCost()
-
-	UFGFactoryConnectionComponent* FindMatchingBuildableConnector(AFGBuildable* BuiltDistributor, UFGFactoryConnectionComponent* HologramConnector, const TArray<UFGFactoryConnectionComponent*>& BuiltConnectors) const;
-
-	/**
-	 * Find a side connector on a distributor (for building connections)
-	 * Returns side output for splitters, side input for mergers
-	 * @param Distributor The distributor hologram (splitter or merger)
-	 * @param Index Which side connector to get (0 = first side, 1 = second side, etc.)
-	 * @return The side connector, or nullptr if not found
-	 */
-	UFGFactoryConnectionComponent* FindSideConnector(AFGHologram* Distributor, int32 Index = 0);
 
 private:
 	// ========================================

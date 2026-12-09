@@ -60,6 +60,4 @@ protected:
 
     virtual void FinalizeSpawn(AFGSplineHologram* SpawnedHologram) override;
 
-private:
-    void UpdateSplineEndpoints(UFGFactoryConnectionComponent* Output, UFGFactoryConnectionComponent* Input);
 };

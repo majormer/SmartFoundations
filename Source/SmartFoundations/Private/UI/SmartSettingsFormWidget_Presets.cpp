@@ -15,6 +15,13 @@
 
 #define LOCTEXT_NAMESPACE "SmartFoundations"
 
+static TSharedPtr<ISFHologramAdapter> GetPanelGridAdapter(const USFSubsystem* Subsystem)
+{
+    // A draft without a preview has no target constraints. Walking uses route controls.
+    return Subsystem && Subsystem->GetActiveHologram() && !Subsystem->IsWalkModeActive()
+        ? Subsystem->GetCurrentAdapter() : nullptr;
+}
+
 void USmartSettingsFormWidget::OnApplyPresetClicked()
 {
     // #427 Grid Preset "Apply & Build": switch the build gun to the preset's building and apply
@@ -66,13 +73,7 @@ void USmartSettingsFormWidget::OnApplyPresetClicked()
 
 void USmartSettingsFormWidget::OnSavePresetClicked()
 {
-    if (!CachedSubsystem.IsValid() || !PresetNameInput)
-    {
-        return;
-    }
-
-    USFRestoreService* RestoreSvc = CachedSubsystem->GetRestoreService();
-    if (!RestoreSvc)
+    if (!PresetNameInput || bWaitingForConfirmation)
     {
         return;
     }
@@ -90,65 +91,12 @@ void USmartSettingsFormWidget::OnSavePresetClicked()
         return;
     }
 
-    // #427 flush-then-capture: Save records what's ON SCREEN (the parsed panel inputs), not the
-    // possibly-stale committed state. Grid-tab saves are always pure Grid Presets - strip any
-    // staged Extend topology so a save during a Module stamp session can't silently become a
-    // Module (the Modules tab owns that flow).
-    auto CaptureGridPresetFromPanel = [this](USFRestoreService* Svc, const FString& PresetName) -> FSFRestorePreset
-    {
-        FSFRestorePreset Preset = Svc->CapturePanelState(PresetName, GetCaptureFlags(), ReadPanelCounterState());
-        Preset.ExtendCloneTopology = FSFCloneTopology();
-        Preset.NormalizeKind();
-        Preset.Description = GetPresetDescriptionText();
-        return Preset;
-    };
-
-    if (RestoreSvc->PresetExists(Name))
-    {
-        PendingConfirmCallback = [this, Name, CaptureGridPresetFromPanel]()
-        {
-            USFRestoreService* Svc = CachedSubsystem.IsValid() ? CachedSubsystem->GetRestoreService() : nullptr;
-            if (!Svc)
-            {
-                return;
-            }
-
-            const FSFRestorePreset Preset = CaptureGridPresetFromPanel(Svc, Name);
-            if (Svc->SavePreset(Preset))
-            {
-                RefreshPresetDropdown(Name);
-            }
-        };
-        bWaitingForConfirmation = true;
-        ShowConfirmationDialog(
-            LOCTEXT("Panel_Restore_OverwriteTitle", "Overwrite Preset").ToString(),
-            FText::Format(LOCTEXT("Panel_Restore_OverwriteMessage", "A preset named '{0}' already exists. Overwrite?"), FText::FromString(Name)).ToString(),
-            FLinearColor(1.0f, 0.6f, 0.0f, 1.0f));
-        return;
-    }
-
-    const FSFRestorePreset Preset = CaptureGridPresetFromPanel(RestoreSvc, Name);
-    if (RestoreSvc->SavePreset(Preset))
-    {
-        // Refresh selects the new preset; prepend an explicit acknowledgement to its details.
-        RefreshPresetDropdown(Name);
-        if (GridPresetDetailsText)
-        {
-            GridPresetDetailsText->SetText(FText::Format(LOCTEXT("Restore_SavedAck", "Saved '{0}'.\n{1}"),
-                FText::FromString(Name), GridPresetDetailsText->GetText()));
-        }
-    }
-    else if (GridPresetDetailsText)
-    {
-        GridPresetDetailsText->SetText(FText::Format(LOCTEXT("Restore_SaveFailed",
-            "Could not save '{0}' - check the log (name may collide with another preset's file)."),
-            FText::FromString(Name)));
-    }
+    SaveGridPresetFromPanel(Name, /*bUpdateExistingOnly*/ false);
 }
 
 void USmartSettingsFormWidget::OnDeletePresetClicked()
 {
-    if (!CachedSubsystem.IsValid() || !PresetDropdown)
+    if (!CachedSubsystem.IsValid() || !PresetDropdown || bWaitingForConfirmation)
     {
         return;
     }
@@ -181,48 +129,101 @@ void USmartSettingsFormWidget::OnDeletePresetClicked()
 
 void USmartSettingsFormWidget::OnUpdatePresetClicked()
 {
-    // #427: Update now CONFIRMS before clobbering (it was the one destructive action without a
-    // dialog - Save-overwrite and Delete both had one), captures the ON-SCREEN panel values
-    // (flush-then-capture), and stays a pure Grid Preset (topology stripped).
-    if (!CachedSubsystem.IsValid() || !PresetDropdown || bWaitingForConfirmation)
-    {
-        return;
-    }
-
-    USFRestoreService* RestoreSvc = CachedSubsystem->GetRestoreService();
-    if (!RestoreSvc)
+    if (!PresetDropdown || bWaitingForConfirmation)
     {
         return;
     }
 
     const FString SelectedName = PresetDropdown->GetSelectedOption();
-    if (SelectedName.IsEmpty())
+    if (!SelectedName.IsEmpty())
+    {
+        SaveGridPresetFromPanel(SelectedName, /*bUpdateExistingOnly*/ true);
+    }
+}
+
+void USmartSettingsFormWidget::SaveGridPresetFromPanel(const FString& Name, bool bUpdateExistingOnly)
+{
+    USFRestoreService* RestoreSvc = CachedSubsystem.IsValid() ? CachedSubsystem->GetRestoreService() : nullptr;
+    if (!RestoreSvc)
     {
         return;
     }
 
-    PendingConfirmCallback = [this, SelectedName]()
-    {
-        USFRestoreService* Svc = CachedSubsystem.IsValid() ? CachedSubsystem->GetRestoreService() : nullptr;
-        if (!Svc)
-        {
-            return;
-        }
+    // Capture the displayed values when the action is requested. A grid save never imports a staged Module.
+    FSFRestorePreset Preset = RestoreSvc->CapturePanelState(Name, GetCaptureFlags(), ReadPanelCounterState());
+    Preset.ExtendCloneTopology = FSFCloneTopology();
+    Preset.NormalizeKind();
+    Preset.Description = GetPresetDescriptionText();
+    RequestPresetSave(Preset, bUpdateExistingOnly);
+}
 
-        FSFRestorePreset Preset = Svc->CapturePanelState(SelectedName, GetCaptureFlags(), ReadPanelCounterState());
-        Preset.ExtendCloneTopology = FSFCloneTopology();
-        Preset.NormalizeKind();
-        Preset.Description = GetPresetDescriptionText();
-        if (Svc->SavePreset(Preset))
-        {
-            RefreshPresetDropdown(SelectedName);
-        }
+void USmartSettingsFormWidget::RequestPresetSave(const FSFRestorePreset& Preset, bool bUpdateExistingOnly)
+{
+    USFRestoreService* RestoreSvc = CachedSubsystem.IsValid() ? CachedSubsystem->GetRestoreService() : nullptr;
+    if (!RestoreSvc || bWaitingForConfirmation)
+    {
+        return;
+    }
+
+    if (!bUpdateExistingOnly && !RestoreSvc->PresetExists(Preset.Name))
+    {
+        FinishPresetSave(Preset, RestoreSvc->SavePreset(Preset));
+        return;
+    }
+
+    FString Token;
+    if (!WidgetTree || !ConfirmationSizeBox || !ConfirmationMessage || !ConfirmYesButton || !ConfirmNoButton ||
+        !RestoreSvc->GetPresetOverwriteToken(Preset, Token))
+    {
+        FinishPresetSave(Preset, false);
+        return;
+    }
+
+    PendingConfirmCallback = [this, Preset, Token, Service = TWeakObjectPtr<USFRestoreService>(RestoreSvc)]()
+    {
+        USFRestoreService* Svc = Service.Get();
+        const bool bSaved = Svc && CachedSubsystem.IsValid() && CachedSubsystem->GetRestoreService() == Svc &&
+            Svc->ReplaceConfirmedPreset(Preset, Token);
+        FinishPresetSave(Preset, bSaved);
     };
     bWaitingForConfirmation = true;
+    const FText Title = bUpdateExistingOnly ? LOCTEXT("Panel_Restore_UpdateTitle", "Update Preset")
+                                            : LOCTEXT("Panel_Restore_OverwriteTitle", "Overwrite Preset");
+    const FText Message = bUpdateExistingOnly ? LOCTEXT("Panel_Restore_UpdateMessage", "Overwrite preset '{0}' with the current panel values?")
+                                              : LOCTEXT("Panel_Restore_OverwriteMessage", "A preset named '{0}' already exists. Overwrite?");
     ShowConfirmationDialog(
-        LOCTEXT("Panel_Restore_UpdateTitle", "Update Preset").ToString(),
-        FText::Format(LOCTEXT("Panel_Restore_UpdateMessage", "Overwrite preset '{0}' with the current panel values?"), FText::FromString(SelectedName)).ToString(),
+        Title.ToString(), FText::Format(Message, FText::FromString(Preset.Name)).ToString(),
         FLinearColor(1.0f, 0.6f, 0.0f, 1.0f));
+}
+
+void USmartSettingsFormWidget::FinishPresetSave(const FSFRestorePreset& Preset, bool bSaved)
+{
+    if (!bSaved)
+    {
+        UTextBlock* Details = ActiveRestoreTabIndex == 1 ? ModuleDetailsText.Get() : GridPresetDetailsText.Get();
+        if (Details)
+        {
+            Details->SetText(FText::Format(LOCTEXT("Restore_SaveFailed",
+                "Could not save '{0}' - check the log (name may collide with another preset's file)."), FText::FromString(Preset.Name)));
+        }
+        return;
+    }
+
+    if (Preset.IsModule())
+    {
+        RefreshModuleDropdown(Preset.Name);
+        SetActiveRestoreTab(1);
+    }
+    else
+    {
+        RefreshPresetDropdown(Preset.Name);
+        SetActiveRestoreTab(0);
+        if (GridPresetDetailsText)
+        {
+            GridPresetDetailsText->SetText(FText::Format(LOCTEXT("Restore_SavedAck", "Saved '{0}'.\n{1}"),
+                FText::FromString(Preset.Name), GridPresetDetailsText->GetText()));
+        }
+    }
 }
 
 void USmartSettingsFormWidget::OnExportPresetClicked()
@@ -257,20 +258,20 @@ void USmartSettingsFormWidget::OnExportPresetClicked()
 
 void USmartSettingsFormWidget::OnImportPresetClicked()
 {
-    if (!CachedSubsystem.IsValid())
-    {
-        return;
-    }
-
-    USFRestoreService* RestoreSvc = CachedSubsystem->GetRestoreService();
-    if (!RestoreSvc)
+    if (bWaitingForConfirmation)
     {
         return;
     }
 
     FString ClipboardText;
     FPlatformApplicationMisc::ClipboardPaste(ClipboardText);
-    if (ClipboardText.IsEmpty())
+    ImportPresetCode(ClipboardText);
+}
+
+void USmartSettingsFormWidget::ImportPresetCode(const FString& ClipboardText)
+{
+    USFRestoreService* RestoreSvc = CachedSubsystem.IsValid() ? CachedSubsystem->GetRestoreService() : nullptr;
+    if (!RestoreSvc || ClipboardText.IsEmpty() || bWaitingForConfirmation)
     {
         return;
     }
@@ -282,21 +283,7 @@ void USmartSettingsFormWidget::OnImportPresetClicked()
         return;
     }
 
-    if (RestoreSvc->SavePreset(Preset))
-    {
-        // #427: route by kind - a pasted Module code lands on (and switches to) the Modules tab,
-        // a Grid Preset code on the Grid Presets tab. The code self-identifies via its topology.
-        if (Preset.IsModule())
-        {
-            RefreshModuleDropdown(Preset.Name);
-            SetActiveRestoreTab(1);
-        }
-        else
-        {
-            RefreshPresetDropdown(Preset.Name);
-            SetActiveRestoreTab(0);
-        }
-    }
+    RequestPresetSave(Preset);
 }
 
 void USmartSettingsFormWidget::OnImportFromExtendClicked()
@@ -305,7 +292,7 @@ void USmartSettingsFormWidget::OnImportFromExtendClicked()
     // preview counts, not just a built Extend) into a saved Module in the library. Capture + save
     // ONLY - no apply. Applying is the library's explicit Apply action, which enters the stamp
     // session. Replaces the old flow that captured AND immediately applied.
-    if (!CachedSubsystem.IsValid())
+    if (!CachedSubsystem.IsValid() || bWaitingForConfirmation)
     {
         return;
     }
@@ -345,24 +332,12 @@ void USmartSettingsFormWidget::OnImportFromExtendClicked()
     Preset.CaptureFlags.bGrid = true;
     Preset.GridCounters = FIntVector(1, 1, 1);
 
-    if (RestoreSvc->SavePreset(Preset))
-    {
-        SF_RESTORE_DIAGNOSTIC_LOG(LogSmartFoundations, Log,
-            TEXT("[SmartRestore][UI] Saved Module '%s' (%d parts) - no apply; use the library's Apply to stamp it"),
-            *Name, Preset.ExtendCloneTopology.ChildHolograms.Num());
-        RefreshModuleDropdown(Name);
-        SetActiveRestoreTab(1);
-        UpdateClipboardSlot();
-    }
+    RequestPresetSave(Preset);
 }
 
 void USmartSettingsFormWidget::OnPresetSelectionChanged(FString SelectedItem, ESelectInfo::Type SelectionType)
 {
-    // #427: selecting ONLY shows details (read-only pane). The old auto-load into the panel is
-    // gone - it made users believe selection had already applied the preset. Loading is now the
-    // explicit "Load to Panel" action; committing is "Apply & Build". Note: the old
-    // UpdateRestorePresetDetails is deliberately NOT called - it wrote the selected preset's
-    // description into the AUTHORING input (the overloaded-description-box bug).
+    // Selection only updates the details pane. Load to Panel stages the selected preset for editing.
     UpdateGridPresetDetails(SelectedItem);
 }
 
@@ -476,49 +451,6 @@ void USmartSettingsFormWidget::RefreshPresetDropdown(const FString& PreferredSel
     UpdateGridPresetDetails(SelectionToApply);
 }
 
-void USmartSettingsFormWidget::UpdateRestorePresetDetails(const FString& PresetName)
-{
-    if (!CachedSubsystem.IsValid())
-    {
-        return;
-    }
-
-    if (PresetName.IsEmpty())
-    {
-        if (PresetDescriptionInput)
-        {
-            PresetDescriptionInput->SetText(FText::GetEmpty());
-        }
-        if (PresetCreatedAtValue)
-        {
-            PresetCreatedAtValue->SetText(LOCTEXT("Panel_Restore_NotSaved", "Not saved"));
-        }
-        return;
-    }
-
-    USFRestoreService* RestoreSvc = CachedSubsystem->GetRestoreService();
-    if (!RestoreSvc)
-    {
-        return;
-    }
-
-    bool bFound = false;
-    const FSFRestorePreset Preset = RestoreSvc->LoadPreset(PresetName, bFound);
-    if (!bFound)
-    {
-        return;
-    }
-
-    if (PresetDescriptionInput)
-    {
-        PresetDescriptionInput->SetText(FText::FromString(Preset.Description));
-    }
-    if (PresetCreatedAtValue)
-    {
-        PresetCreatedAtValue->SetText(FText::FromString(FormatPresetTimestampForDisplay(Preset.CreatedAt)));
-    }
-}
-
 void USmartSettingsFormWidget::PopulateSmartPanelFromPreset(const FSFRestorePreset& Preset)
 {
     if (!CachedSubsystem.IsValid())
@@ -583,14 +515,13 @@ FSFCounterState USmartSettingsFormWidget::BuildPendingCounterStateFromPreset(con
 
 void USmartSettingsFormWidget::PopulateCounterInputsFromState(const FSFCounterState& State)
 {
+    // A preset writes all three counts. Evaluate the immediate-apply threshold
+    // once the complete draft is visible, even when two large layouts cross at 1x1.
+    TGuardValue<bool> RestoringFields(bRestoringSpinBoxValues, true);
     const bool bWasApplyImmediately = bApplyImmediately;
     bApplyImmediately = false;
 
-    // Extend/Walking axes describe their own module/lane workflow. Only ordinary
-    // grids use the active native buildable's per-axis capability declarations.
-    const auto Adapter = CachedSubsystem.IsValid() && CachedSubsystem->GetActiveHologram()
-        && !CachedSubsystem->IsExtendModeActive() && !CachedSubsystem->IsWalkModeActive()
-        ? CachedSubsystem->GetCurrentAdapter() : nullptr;
+    const auto Adapter = GetPanelGridAdapter(CachedSubsystem.Get());
     const bool bX = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::X);
     const bool bY = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Y);
     const bool bZ = !Adapter || Adapter->SupportsScalingAxis(ESFScaleAxis::Z);
@@ -754,6 +685,8 @@ void USmartSettingsFormWidget::UpdateRestoreButtonTextColors()
 
 void USmartSettingsFormWidget::CloseForm()
 {
+    PendingConfirmCallback = nullptr;
+    bWaitingForConfirmation = false;
     PendingPanelPreset.Reset();
     if (CachedSubsystem.IsValid()) CachedSubsystem->CloseInactiveInterfaceTasks(this);
     // Restore HUD visibility
@@ -922,14 +855,12 @@ FSFCounterState USmartSettingsFormWidget::ReadPanelCounterState() const
 
     // Presets and programmatic widget edits must obey the same axis contract as
     // keyboard/wheel input; a disabled axis cannot introduce hidden grid cells.
-    if (CachedSubsystem.IsValid() && CachedSubsystem->GetActiveHologram()
-        && !CachedSubsystem->IsExtendModeActive() && !CachedSubsystem->IsWalkModeActive())
-        if (const auto Adapter = CachedSubsystem->GetCurrentAdapter())
-        {
-            if (!Adapter->SupportsScalingAxis(ESFScaleAxis::X)) NewState.GridCounters.X = 1;
-            if (!Adapter->SupportsScalingAxis(ESFScaleAxis::Y)) NewState.GridCounters.Y = 1;
-            if (!Adapter->SupportsScalingAxis(ESFScaleAxis::Z)) NewState.GridCounters.Z = 1;
-        }
+    if (const auto Adapter = GetPanelGridAdapter(CachedSubsystem.Get()))
+    {
+        if (!Adapter->SupportsScalingAxis(ESFScaleAxis::X)) NewState.GridCounters.X = 1;
+        if (!Adapter->SupportsScalingAxis(ESFScaleAxis::Y)) NewState.GridCounters.Y = 1;
+        if (!Adapter->SupportsScalingAxis(ESFScaleAxis::Z)) NewState.GridCounters.Z = 1;
+    }
     return NewState;
 }
 
@@ -952,17 +883,8 @@ void USmartSettingsFormWidget::ApplyCurrentValues()
         NewState.StaggerX, NewState.StaggerY, NewState.StaggerZX, NewState.StaggerZY,
         NewState.RotationZ);
 
-    // Apply the new state (updates GridStateService, local CounterState, and triggers HUD refresh)
-    CachedSubsystem->UpdateCounterState(NewState);
+    CachedSubsystem->ApplyPlacementEdit(NewState, PlacementContext.Get());
     PopulateCounterInputsFromState(NewState);
-
-    // Regenerate child holograms to reflect new grid counts and reposition with new spacing/steps/stagger
-    // During Extend mode, UpdateCounterState already triggers OnScaledExtendStateChanged which handles regeneration
-    if (!CachedSubsystem->IsExtendModeActive())
-    {
-        CachedSubsystem->RegenerateChildHologramGrid();
-        CachedSubsystem->TriggerAutoConnectRefresh();
-    }
 
     // Refresh recipe details to update grid totals with new grid size
     if (RecipeDetailsContainer && RecipeComboBox)
@@ -982,7 +904,7 @@ void USmartSettingsFormWidget::ApplyCurrentValues()
     // Cache the applied state for cancel/revert
     CacheCurrentStateAsApplied();
 
-    UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("Settings Form: State applied and grid regenerated"));
+    UE_LOG(LogSmartFoundations, VeryVerbose, TEXT("Settings Form: Placement values applied"));
 }
 
 FReply USmartSettingsFormWidget::NativeOnMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)

@@ -3,6 +3,7 @@
 #include "Holograms/Logistics/SFPipelineHologram.h"
 #include "Features/Walk/SFWalkExistingOrigin.h"
 #include "Core/Helpers/SFBuildEffectHelper.h"
+#include "Core/Construction/SFPipePassthroughLink.h"
 #include "SmartFoundations.h"
 #include "Core/Net/SFVisualSplineMeshPolicy.h"
 #include "SFLogMacros.h"                       // [#168] LogSmartAutoConnect for seam-pipe wiring
@@ -349,25 +350,15 @@ AActor* ASFPipelineHologram::Construct(TArray<AActor*>& out_children, FNetConstr
 							float FloorHoleZ = FloorHole->GetActorLocation().Z;
 							bool bIsTopSide = (PipeConn0Loc.Z >= FloorHoleZ);
 							
-							UFGConnectionComponent* PipeConnAsBase = Cast<UFGConnectionComponent>(Conn0);
-							if (PipeConnAsBase)
+							if (SFPipePassthroughLink::TryRegister(FloorHole, bIsTopSide, Conn0))
 							{
-								if (bIsTopSide)
-								{
-									FloorHole->SetTopSnappedConnection(PipeConnAsBase);
-								}
-								else
-								{
-									FloorHole->SetBottomSnappedConnection(PipeConnAsBase);
-								}
-								
 								UE_LOG(LogSmartHologram, Verbose, TEXT("🔧 FLOOR HOLE PIPE: ✅ %s.Conn0 registered with %s via Set%sSnappedConnection (DistXY=%.1f)"),
 									*Pipe->GetName(), *FloorHole->GetName(),
 									bIsTopSide ? TEXT("Top") : TEXT("Bottom"), BestDist);
 							}
 							else
 							{
-								UE_LOG(LogSmartHologram, Verbose, TEXT("🔧 FLOOR HOLE PIPE: Conn0 could not cast to UFGConnectionComponent"));
+								UE_LOG(LogSmartHologram, Verbose, TEXT("Floor hole rejected pipe end %s"), *GetNameSafe(Conn0));
 							}
 						}
 						else

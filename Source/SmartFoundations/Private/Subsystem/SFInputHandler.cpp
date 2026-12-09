@@ -227,8 +227,8 @@ void FSFInputHandler::RebindAfterDelay()
 
 bool FSFInputHandler::IsAnyModalFeatureActive() const
 {
-	return bModifierScaleXActive || bModifierScaleYActive ||
-	       bSpacingModeActive || bStepsModeActive || bStaggerModeActive || bRotationModeActive;
+	const auto Adjustment = SFLatchedTransform::ResolveScalingAdjustment(bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive);
+	return SFLatchedTransform::HasScalingModifier(bModifierScaleXActive, bModifierScaleYActive, Adjustment);
 }
 
 void FSFInputHandler::ResetModeState()

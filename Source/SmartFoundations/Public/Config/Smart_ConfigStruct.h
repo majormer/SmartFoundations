@@ -41,7 +41,7 @@ struct FSmart_BeltConfigSection {
     UPROPERTY(BlueprintReadWrite) int32 BeltLevelToBuilding{};
     UPROPERTY(BlueprintReadWrite) int32 BeltRoutingMode{};
     UPROPERTY(BlueprintReadWrite) int32 LiftUsageMode{};
-    UPROPERTY(BlueprintReadWrite) bool bStackableBeltEnabled{};
+    UPROPERTY(BlueprintReadWrite) bool bStackableBeltEnabled{true};
 };
 
 USTRUCT(BlueprintType)
@@ -68,7 +68,7 @@ struct FSmart_PowerConfigSection {
     UPROPERTY(BlueprintReadWrite) bool bScaleDaisyChainPower{true};
     UPROPERTY(BlueprintReadWrite) int32 PowerConnectMode{};
     UPROPERTY(BlueprintReadWrite) int32 PowerConnectRange{};
-    UPROPERTY(BlueprintReadWrite) int32 PowerConnectReserved{};
+    UPROPERTY(BlueprintReadWrite) int32 PowerConnectReserved{1};
 };
 
 // [#217 / AV-FP fix] The dedicated FSmart_ScalingSettingsConfigSection USTRUCT was removed - its new
@@ -82,7 +82,7 @@ struct FSmart_BuildingBehaviorConfigSection {
     UPROPERTY(BlueprintReadWrite) bool bBlueprintPlacementSafetyLimit{true};
     UPROPERTY(BlueprintReadWrite) bool bPreserveUpgradeDismantleGroups{true};
     UPROPERTY(BlueprintReadWrite) bool bExtendEnabled{true};
-    UPROPERTY(BlueprintReadWrite) bool bExtendPowerEnabled{};
+    UPROPERTY(BlueprintReadWrite) bool bExtendPowerEnabled{true};
     UPROPERTY(BlueprintReadWrite) bool bExtendDaisyChainPower{true};
     UPROPERTY(BlueprintReadWrite) bool bExtendDaisyChainPoleless{true};
     UPROPERTY(BlueprintReadWrite) bool bAutoHoldOnGridChange{true};  // [#279] default ON (restores pre-config behavior)
@@ -175,7 +175,7 @@ public:
     int32 LiftUsageMode{};
 
     UPROPERTY(BlueprintReadWrite)
-    bool bStackableBeltEnabled{};
+    bool bStackableBeltEnabled{true};
 
     UPROPERTY(BlueprintReadWrite)
     bool bPreserveUpgradeDismantleGroups{true};
@@ -224,7 +224,7 @@ public:
     int32 PowerConnectRange{};
 
     UPROPERTY(BlueprintReadWrite)
-    int32 PowerConnectReserved{};
+    int32 PowerConnectReserved{1};
 
     UPROPERTY(BlueprintReadWrite)
     int32 PowerPoleMk1MaxConnections{};
@@ -246,7 +246,7 @@ public:
 
     // Power Extend: include power poles when using Extend feature (Issue #229)
     UPROPERTY(BlueprintReadWrite)
-    bool bExtendPowerEnabled{};
+    bool bExtendPowerEnabled{true};
 
     // Extend daisy-chain power: chain building-to-building power along the lane when the
     // Upgraded Power Connectors upgrade is unlocked (Issue #344)
@@ -351,7 +351,6 @@ public:
      * The config asset is organized into sections, so we fill the nested sections struct and copy
      * the values into this flat struct (keeping all existing consumers unchanged). */
     static FSmart_ConfigStruct GetActiveConfig(UObject* WorldContext) {
-        FSmart_ConfigStruct ConfigStruct{};
         FSmart_ConfigStruct_Sections Sections{};
         FConfigId ConfigId{"SmartFoundations", ""};
         // Null-guard the whole chain: during world teardown / engine PreExit the GameInstance's
@@ -367,6 +366,11 @@ public:
             }
         }
 
+        return FromSections(Sections);
+    }
+
+    static FSmart_ConfigStruct FromSections(const FSmart_ConfigStruct_Sections& Sections) {
+        FSmart_ConfigStruct ConfigStruct{};
         // Blueprint Auto-Connect
         ConfigStruct.bBlueprintSeamAutoConnectEnabled = Sections.BlueprintAutoConnect.bBlueprintSeamAutoConnectEnabled;
         ConfigStruct.bBlueprintPlacementSafetyLimit = Sections.BuildingBehavior.bBlueprintPlacementSafetyLimit;

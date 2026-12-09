@@ -1,10 +1,15 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 
 #include "Services/SFHudService.h"
+#include "Buildables/FGBuildable.h"
+#include "Data/SFBuildableSizeRegistry.h"
+#include "Shared/SFGridArc.h"
+#include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "Holograms/Core/SFSignSupportMode.h"
 // NOTE: SFDeferredCostService removed - child holograms automatically aggregate costs via GetCost()
 #include "Subsystem/SFSubsystem.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
+#include "Features/Extend/SFRestoreRowRadius.h"
 #include "Features/Extend/SFExtendService.h"
 #include "Features/Restore/SFRestoreService.h"
 #include "Features/Walk/SFWalkService.h"
@@ -12,6 +17,7 @@
 #include "HUD/SFHUDTypes.h"
 #include "HUD/SFHudWidget.h"
 #include "Subsystem/SFHologramHelperService.h"
+#include "Hologram/FGBlueprintHologram.h"
 #include "Hologram/FGHologram.h"
 #include "Kismet/GameplayStatics.h"
 #include "GameFramework/HUD.h"
@@ -58,6 +64,34 @@ static FText SF_TransformRoleLabel(
 			: LOCTEXT("HUD_RoleChain", "Chain");
 	}
 	return SF_PlayerRelativeRoleLabel(Slot);
+}
+
+static float SF_BaseRowRadius(const USFSubsystem& Subsystem, const FSFCounterState& State)
+{
+	AFGHologram* Parent = Subsystem.GetActiveHologram();
+	if (!IsValid(Parent)) return 0.0f;
+
+	if (USFExtendService* Extend = Subsystem.GetExtendService())
+	{
+		if (Extend->IsRestoredCloneTopologyActive())
+			return Extend->OwnsRestoredPreview(Parent) ? GetRestoredBaseRowRadius(Parent, State) : 0.0f;
+		if (Subsystem.IsExtendModeActive())
+		{
+			const AFGBuildable* Source = Extend->GetCurrentTarget();
+			if (!IsValid(Source)) return 0.0f;
+			const FVector Size = USFBuildableSizeRegistry::GetProfile(Source->GetClass()).DefaultSize;
+			return FMath::Abs(SFGridArc::RadiusFromPitch(SFGridArc::ExtendChainPitch(State, Size), State.RotationZ));
+		}
+	}
+
+	const AFGBlueprintHologram* Blueprint = Cast<AFGBlueprintHologram>(Parent);
+	if (Blueprint ? Blueprint->mBlueprintDescName.IsEmpty() : !Parent->GetBuildClass()) return 0.0f;
+	const auto* Helper = Subsystem.GetHologramHelper();
+	if (Helper && Helper->IsZoopActive()) return 0.0f;
+	// Horizontal stagger along the progression axis adds a linear displacement to the arc.
+	if ((State.RotationAxis == ESFScaleAxis::Y ? State.StaggerY : State.StaggerX) != 0) return 0.0f;
+	const float Pitch = SFGridArc::ScalingPitch(State, Subsystem.GetCachedBuildingSize());
+	return FMath::Abs(SFGridArc::RadiusFromPitch(Pitch, State.RotationZ));
 }
 
 void USFHudService::Initialize(USFSubsystem* InSubsystem)
@@ -611,39 +645,33 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 
 		if (bIsAutoConnectHologram)
 		{
-			const TArray<FString> DirtySettings = Subsystem->GetDirtyAutoConnectSettings();
+			const TArray<USFSubsystem::EAutoConnectSetting> DirtySettings = Subsystem->GetDirtyAutoConnectSettingIds();
 
 			if (bAutoConnectActive)
 			{
-				const FString CurrentSetting = Subsystem->GetAutoConnectSettingDisplayString();
-				bool bRenderedCurrentInDirtyList = false;
-
 				// First, render all dirty settings, highlighting the active one
-				for (const FString& Setting : DirtySettings)
+				for (const USFSubsystem::EAutoConnectSetting Setting : DirtySettings)
 				{
-					const bool bIsCurrent = (Setting == CurrentSetting);
-					if (bIsCurrent)
-					{
-						bRenderedCurrentInDirtyList = true;
-					}
+					const bool bIsCurrent = Setting == Subsystem->CurrentAutoConnectSetting;
 					Lines.Add(FText::Format(LOCTEXT("HUD_SettingsActive", "Settings: {0}{1}"),
-						FText::FromString(Setting), FText::FromString(bIsCurrent ? TEXT("*") : TEXT(""))).ToString());
+						FText::FromString(Subsystem->GetAutoConnectSettingDisplayString(Setting)),
+						FText::FromString(bIsCurrent ? TEXT("*") : TEXT(""))).ToString());
 				}
 
 				// If the current setting is not dirty (matches config), still show it as active
-				if (!bRenderedCurrentInDirtyList)
+				if (!DirtySettings.Contains(Subsystem->CurrentAutoConnectSetting))
 				{
 					Lines.Add(FText::Format(LOCTEXT("HUD_SettingsCurrent", "Settings: {0}*"),
-						FText::FromString(CurrentSetting)).ToString());
+						FText::FromString(Subsystem->GetAutoConnectSettingDisplayString())).ToString());
 				}
 			}
 			else
 			{
 				// When not in settings mode, show all dirty settings without highlight
-				for (const FString& Setting : DirtySettings)
+				for (const USFSubsystem::EAutoConnectSetting Setting : DirtySettings)
 				{
 					Lines.Add(FText::Format(LOCTEXT("HUD_Settings", "Settings: {0}"),
-						FText::FromString(Setting)).ToString());
+						FText::FromString(Subsystem->GetAutoConnectSettingDisplayString(Setting))).ToString());
 				}
 			}
 		}
@@ -651,11 +679,11 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 
 	// Issue #487: factory daisy chaining is a per-build Smart Panel override, not part of the
 	// U-held pole settings cycle (factories use U for recipes). Keep the HUD passive: show the
-	// effective value when an X chain is planned or when the player has overridden the default.
+	// effective value when a chain is planned or when the player has overridden the default.
 	if (AFGHologram* ActiveHologram = Subsystem->GetActiveHologram();
 		ActiveHologram && Subsystem->IsScaleDaisyChainAvailable(ActiveHologram))
 	{
-		const bool bPlanned = FMath::Abs(Subsystem->GetCounterState().GridCounters.X) >= 2;
+		const bool bPlanned = SFScalingSpecExpansion::HasScaleDaisyChainRow(ActiveHologram->GetBuildClass(), State);
 		if (bPlanned || Subsystem->IsScaleDaisyChainPowerOverrideDirty())
 		{
 			const bool bEnabled = Subsystem->GetAutoConnectRuntimeSettings().bScaleDaisyChainPower;
@@ -668,6 +696,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	// so show that segment's LIVE adjusters here instead of the grid counter — which the walk never touches, so it
 	// sat frozen (the "spacing/rotation/steps not updating" report). Off-walk it's the grid as before. '*' marks the
 	// mode currently being scrolled (renders yellow), matching the grid rows below.
+	const ESFLatchedTransformMode Adjustment = Subsystem->GetEffectiveScalingAdjustment();
 	if (bWalkActive)
 	{
 		USFWalkService* WalkSvc = Subsystem->GetWalkService();
@@ -707,7 +736,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	else
 	{
 	// Spacing lines
-	const bool bSpacingActive = Subsystem->IsSpacingModeActive();
+	const bool bSpacingActive = Adjustment == ESFLatchedTransformMode::Spacing;
 	const ESFScaleAxis SpacingAxis = Subsystem->GetEffectiveSpacingAxis();
 	// [#209] Player Relative: the ACTIVE row is labeled by its ROLE (Forward/Lateral/Vertical -
 	// what the wheel drives; re-tap cycles it). Inactive rows keep absolute axis labels.
@@ -775,7 +804,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	}
 
 	// Steps lines
-	const bool bStepsActive = Subsystem->IsStepsModeActive();
+	const bool bStepsActive = Adjustment == ESFLatchedTransformMode::Steps;
 	const ESFScaleAxis StepsAxis = Subsystem->GetEffectiveStepsAxis();
     // Show when value is non-zero (negatives allowed) or while held on active axis
     const bool bShowStepsX = (State.StepsX != 0) || (bStepsActive && StepsAxis == ESFScaleAxis::X);
@@ -821,7 +850,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	}
 
 	// Stagger lines (suppress entirely during Extend — stagger is blocked)
-	const bool bStaggerActive = !bIsExtendActive && Subsystem->IsStaggerModeActive();
+	const bool bStaggerActive = !bIsExtendActive && Adjustment == ESFLatchedTransformMode::Stagger;
 	const ESFScaleAxis StaggerAxis = Subsystem->GetEffectiveStaggerAxis();
     // Show when value is non-zero (negatives allowed) or while held on active axis
     const bool bShowStaggerX = !bIsExtendActive && ((State.StaggerX != 0) || (bStaggerActive && StaggerAxis == ESFScaleAxis::X));
@@ -911,7 +940,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	// Rotation lines (radial/arc placement). Rotation is ALWAYS yaw; RotationAxis is the
 	// PROGRESSION axis (X-clones vs Y-rows), never Z. Show the row whenever rotation is active
 	// or a non-zero angle is set — NOT gated on a specific axis value.
-	const bool bRotationActive = Subsystem->IsRotationModeActive();
+	const bool bRotationActive = Adjustment == ESFLatchedTransformMode::Rotation;
 	const ESFScaleAxis RotationAxis = Subsystem->GetEffectiveRotationAxis();
 	// [#209] Under PR while held, the label is the ROLE (Forward/Lateral progression); otherwise
 	// the absolute progression axis.
@@ -926,10 +955,7 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 
 		// DESIGN DECISION: Show degrees + abbreviated calculated info
 		// Calculate radius and buildings-per-circle for user reference
-		float RotationStepRad = FMath::Abs(FMath::DegreesToRadians(State.RotationZ));
-		float Radius = (RotationStepRad > KINDA_SMALL_NUMBER)
-			? (State.SpacingX / RotationStepRad) / 100.0f  // Convert cm to m
-			: 0.0f;
+		const float Radius = SF_BaseRowRadius(*Subsystem.Get(), State) / 100.0f;
 		int32 BuildingsPerCircle = (FMath::Abs(State.RotationZ) > KINDA_SMALL_NUMBER)
 			? FMath::RoundToInt(360.0f / FMath::Abs(State.RotationZ))
 			: 0;
@@ -962,10 +988,10 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 	// invent another keybind or duplicate Player Relative axis resolution.
 	const TCHAR* HintAction = nullptr;
 	FText HintLabel;
-	if (Subsystem->IsSpacingModeActive()) {HintAction = TEXT("Spacing_Mode"); HintLabel = LOCTEXT("HUD_Hint_Spacing", "Adjust spacing");}
-	else if (Subsystem->IsStepsModeActive()) {HintAction = TEXT("Steps_Mode"); HintLabel = LOCTEXT("HUD_Hint_Steps", "Adjust steps");}
-	else if (Subsystem->IsStaggerModeActive()) {HintAction = TEXT("Stagger_Mode"); HintLabel = LOCTEXT("HUD_Hint_Stagger", "Adjust stagger");}
-	else if (Subsystem->IsRotationModeActive()) {HintAction = TEXT("Rotation_Mode"); HintLabel = LOCTEXT("HUD_Hint_Rotation", "Adjust rotation");}
+	if (Adjustment == ESFLatchedTransformMode::Spacing) {HintAction = TEXT("Spacing_Mode"); HintLabel = LOCTEXT("HUD_Hint_Spacing", "Adjust spacing");}
+	else if (Adjustment == ESFLatchedTransformMode::Steps) {HintAction = TEXT("Steps_Mode"); HintLabel = LOCTEXT("HUD_Hint_Steps", "Adjust steps");}
+	else if (Adjustment == ESFLatchedTransformMode::Stagger) {HintAction = TEXT("Stagger_Mode"); HintLabel = LOCTEXT("HUD_Hint_Stagger", "Adjust stagger");}
+	else if (Adjustment == ESFLatchedTransformMode::Rotation) {HintAction = TEXT("Rotation_Mode"); HintLabel = LOCTEXT("HUD_Hint_Rotation", "Adjust rotation");}
 	if (HintAction && !bWalkActive)
 	{
 		APlayerController* Controller = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -984,8 +1010,8 @@ TPair<FString, FString> USFHudService::BuildCounterDisplayLines() const
 			const FKey Modifier = KeyFor(HintAction), Adjust = KeyFor(TEXT("MouseWheel"));
 			if (Modifier.IsValid() && Adjust.IsValid())
 			{
-				const FText Adjustment = Adjust == EKeys::MouseWheelAxis ? LOCTEXT("HUD_Hint_Scroll", "Scroll") : Adjust.GetDisplayName();
-				const FText Binding = FText::Format(LOCTEXT("HUD_Hint_Chord", "{0} + {1}"), Modifier.GetDisplayName(), Adjustment);
+				const FText AdjustKeyLabel = Adjust == EKeys::MouseWheelAxis ? LOCTEXT("HUD_Hint_Scroll", "Scroll") : Adjust.GetDisplayName();
+				const FText Binding = FText::Format(LOCTEXT("HUD_Hint_Chord", "{0} + {1}"), Modifier.GetDisplayName(), AdjustKeyLabel);
 				Lines.Add(FString(SFHud::HintLinePrefix) + HintLabel.ToString() + TEXT("\t") + Binding.ToString());
 			}
 		}

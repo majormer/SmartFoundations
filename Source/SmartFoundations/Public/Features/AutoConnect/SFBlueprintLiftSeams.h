@@ -15,7 +15,7 @@ class SMARTFOUNDATIONS_API FSFBlueprintLiftSeams
 public:
     static void UpdatePreview(AFGBlueprintHologram* Root, USFSubsystem* Subsystem, USFAutoConnectService* Service);
     static void ResetPreview(AFGHologram* Root);
-    static void ResetAllPreviews();
+    static void ResetForWorld(const UWorld* World);
     static void Capture(AFGHologram* Root, FSFScalingSpec& Spec);
     static bool IsBounded(const TArray<FSFBlueprintLiftPlanEntry>& Plan);
     static bool SamePort(const FSFBlueprintLiftPort& A, const FSFBlueprintLiftPort& B);
@@ -30,5 +30,7 @@ public:
     /** Native placement only; restores temporary child/placement state on success or rejection. */
     static bool ValidateCopy(AFGBlueprintHologram* Copy);
 private:
+    static void ReleasePreview(AFGBlueprintHologram* Root);
+    static void ResetAlignmentForWorld(const UWorld* World);
     static void RetireProbe(AFGBlueprintHologram* Root, AFGHologram* Probe);
 };

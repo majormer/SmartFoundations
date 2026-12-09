@@ -8,12 +8,14 @@
 
 #include "Subsystem/SFSubsystem.h"
 #include "Core/Construction/SFConstructionOperationCoordinator.h"
+#include "Core/Construction/SFPipePassthroughLink.h"
 #include "FGHUD.h"
 #include "UI/FGGameUI.h"
 #include "Shared/SFSupportGridFrame.h"
 #include "Shared/SFPillarGridFrame.h"
 #include "Features/Extend/Net/SFExtendAuthorityScope.h"
 #include "Subsystem/SFSubsystemImpl.h"
+#include "Services/RadarPulse/SFRadarPulseService.h"
 #include "Features/Walk/SFWalkService.h"
 #include "UI/SFWalkPanelWidget.h"
 #include "Blueprint/UserWidget.h"
@@ -385,47 +387,7 @@ void USFSubsystem::AddPlannedPoleConnection(const FVector& PoleA, const FVector&
 
 void USFSubsystem::UpdateCounterState(const FSFCounterState& NewState)
 {
-	// Push to service if available
-	if (GridStateService)
-	{
-		GridStateService->UpdateCounterState(NewState);
-	}
-
-	// Keep local state in sync (Phase 1 source for getters and HUD)
-	CounterState = NewState;
-
-	// Mirror GridCounters for legacy API compatibility (non-const ref accessor required)
-	GridCounters = CounterState.GridCounters;  // Sync deprecated mirror
-
-    // [MP-AUTH] Transaction counters never rebuild the host's preview or change its HUD/latch.
-    if (FSFExtendAuthorityScope::IsActive(this)) return;
-
-	// Refresh HUD immediately
-	UpdateCounterDisplay();
-
-	// Scaled Extend (Issue #265): Notify extend service when modal values change
-	// This handles spacing, steps, rotation adjustments via DispatchValueAdjust path
-	if (IsExtendModeActive() && ExtendService)
-	{
-		// [#482] Stagger has no meaning during Extend (its hold path is gated off); a stagger
-		// latch engaged BEFORE Extend activated must not survive into the Extend session.
-		if (LatchedTransformMode == ESFLatchedTransformMode::Stagger)
-		{
-			ClearLatchedTransformMode(TEXT("Extend activated"));
-		}
-		ExtendService->SynchronizeDirectionFromCounterState(NewState);
-		ExtendService->OnScaledExtendStateChanged();
-	}
-	else if (ExtendService)
-	{
-		ExtendService->OnRestoredCloneTopologyStateChanged();
-	}
-
-	// Ensure grid children reposition immediately on counter updates
-	if (USFGridSpawnerService* Spawner = GetGridSpawnerService())
-	{
-		Spawner->UpdateChildPositions();
-	}
+	CommitCounterState(NewState, false);
 }
 
 // ========================================
@@ -480,122 +442,48 @@ bool USFSubsystem::ConsumeScalingSpecForInstigator(APawn* Instigator, UClass* Bu
 	return true;
 }
 
-// [EXTEND-MP] Extend commit staging - identical model to the scaling spec above.
+namespace
+{
+APlayerController* StagedCommitPlayer(APawn* Instigator)
+{
+    return Instigator ? Cast<APlayerController>(Instigator->GetController()) : nullptr;
+}
+}
 
 void USFSubsystem::StageExtendCommitForPlayer(APlayerController* PC, const FSFExtendCommitSpec& Spec)
 {
-	if (!PC)
-	{
-		return;
-	}
-	if (Spec.bValid && IsSmartEnabledForPlayer(PC))
-	{
-		StagedExtendCommits.Add(PC, Spec);
-		StagedExtendCommitTimes.Add(PC, FPlatformTime::Seconds());
-	}
-	else
-	{
-		StagedExtendCommits.Remove(PC);
-		StagedExtendCommitTimes.Remove(PC);
-	}
+    StagedExtendCommits.Stage(PC, Spec, IsSmartEnabledForPlayer(PC), FPlatformTime::Seconds());
 }
 
 bool USFSubsystem::PeekExtendCommitForInstigator(APawn* Instigator, UClass* BuildClass, FSFExtendCommitSpec& OutSpec) const
 {
-	if (!Instigator || !BuildClass)
-	{
-		return false;
-	}
-	APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-	if (!PC)
-	{
-		return false;
-	}
-	const FSFExtendCommitSpec* Staged = StagedExtendCommits.Find(PC);
-	if (!Staged || !Staged->bValid || Staged->BuildClass != BuildClass)
-	{
-		return false;
-	}
-	// Freshness TTL: a live session pre-stages every ~250ms; an entry older than this belongs to
-	// an abandoned session whose CLEAR was lost - never consume it into an unrelated construct.
-	const double* StagedAt = StagedExtendCommitTimes.Find(PC);
-	if (!StagedAt || FPlatformTime::Seconds() - *StagedAt > 10.0)
-	{
-		return false;
-	}
-	OutSpec = *Staged;
-	return true;
+    return StagedExtendCommits.Peek(StagedCommitPlayer(Instigator), BuildClass, FPlatformTime::Seconds(), &OutSpec);
 }
 
 bool USFSubsystem::ConsumeExtendCommitForInstigator(APawn* Instigator, UClass* BuildClass, FSFExtendCommitSpec& OutSpec)
 {
-	if (!PeekExtendCommitForInstigator(Instigator, BuildClass, OutSpec))
-	{
-		return false;
-	}
-	APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-	StagedExtendCommits.Remove(PC);
-	StagedExtendCommitTimes.Remove(PC);
-	return true;
+    return StagedExtendCommits.Consume(StagedCommitPlayer(Instigator), BuildClass, FPlatformTime::Seconds(), OutSpec);
 }
 
-// Smart Walking (#356 Slice 3): walk commit staging - identical model to the Extend commit above.
+bool USFSubsystem::HasStagedExtendWithoutWalk(APlayerController* Player, UClass* BuildClass) const
+{
+    const double Now = FPlatformTime::Seconds();
+    return StagedExtendCommits.Peek(Player, BuildClass, Now) && !StagedWalkCommits.Peek(Player, BuildClass, Now);
+}
 
 void USFSubsystem::StageWalkCommitForPlayer(APlayerController* PC, const FSFWalkCommitSpec& Spec)
 {
-	if (!PC)
-	{
-		return;
-	}
-	if (Spec.bValid && IsSmartEnabledForPlayer(PC))
-	{
-		StagedWalkCommits.Add(PC, Spec);
-		StagedWalkCommitTimes.Add(PC, FPlatformTime::Seconds());
-	}
-	else
-	{
-		StagedWalkCommits.Remove(PC);
-		StagedWalkCommitTimes.Remove(PC);
-	}
+    StagedWalkCommits.Stage(PC, Spec, IsSmartEnabledForPlayer(PC), FPlatformTime::Seconds());
 }
 
 bool USFSubsystem::PeekWalkCommitForInstigator(APawn* Instigator, UClass* BuildClass, FSFWalkCommitSpec& OutSpec) const
 {
-	if (!Instigator || !BuildClass)
-	{
-		return false;
-	}
-	APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-	if (!PC)
-	{
-		return false;
-	}
-	const FSFWalkCommitSpec* Staged = StagedWalkCommits.Find(PC);
-	if (!Staged || !Staged->bValid || Staged->BuildClass != BuildClass)
-	{
-		return false;
-	}
-	// Freshness TTL: the walk stages its commit at fire time and the construct consumes it in the same
-	// fire, so anything older than this belongs to an abandoned commit - never consume it.
-	const double* StagedAt = StagedWalkCommitTimes.Find(PC);
-	if (!StagedAt || FPlatformTime::Seconds() - *StagedAt > 10.0)
-	{
-		return false;
-	}
-	OutSpec = *Staged;
-	return true;
+    return StagedWalkCommits.Peek(StagedCommitPlayer(Instigator), BuildClass, FPlatformTime::Seconds(), &OutSpec);
 }
 
 bool USFSubsystem::ConsumeWalkCommitForInstigator(APawn* Instigator, UClass* BuildClass, FSFWalkCommitSpec& OutSpec)
 {
-	if (!PeekWalkCommitForInstigator(Instigator, BuildClass, OutSpec))
-	{
-		return false;
-	}
-	APlayerController* PC = Cast<APlayerController>(Instigator->GetController());
-	StagedWalkCommits.Remove(PC);
-	StagedWalkCommitTimes.Remove(PC);
-	return true;
+    return StagedWalkCommits.Consume(StagedCommitPlayer(Instigator), BuildClass, FPlatformTime::Seconds(), OutSpec);
 }
 
 void USFSubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -617,6 +505,7 @@ void USFSubsystem::Initialize(FSubsystemCollectionBase& Collection)
 	}
 
 	// Initialize deterministic hologram lifecycle management (Layer 2) - bind once to prevent accumulation
+	SFPipePassthroughLink::RegisterWorld(World);
 	ConstructionCoordinator = NewObject<USFConstructionOperationCoordinator>(this);
 	if (!ConstructionCoordinator->Initialize(World)) ConstructionCoordinator = nullptr;
 
@@ -920,11 +809,13 @@ void USFSubsystem::Deinitialize()
 		World->GetTimerManager().ClearTimer(ContextMonitorTimer);
 		World->GetTimerManager().ClearTimer(HologramPollTimer);
 		World->GetTimerManager().ClearTimer(PowerPoleDeferredTimer);
+		World->GetTimerManager().ClearTimer(DeferredPipeWiringTimer);
 #if SMART_ARROWS_ENABLED
 		World->GetTimerManager().ClearTimer(ArrowTickTimer);
 #endif
 	}
 
+	PendingDeferredPipes.Reset();
 	// Clean up deferred power pole connections
 	PendingPowerPoleConnections.Empty();
 
@@ -1086,12 +977,6 @@ void USFSubsystem::Tick(float DeltaTime)
 		UpgradeAuditService->Tick(DeltaTime);
 	}
 
-	// Tick the upgrade execution service for batch processing
-	if (UpgradeExecutionService)
-	{
-		UpgradeExecutionService->Tick(DeltaTime);
-	}
-
 	if (ExtendService)
 	{
 		ExtendService->TickRestoredCloneTopology(DeltaTime);
@@ -1109,14 +994,15 @@ void USFSubsystem::Tick(float DeltaTime)
 	// [#209] Player Relative: the HUD's active-axis highlight is facing-resolved, and turning the
 	// camera doesn't touch counter state - so while a transform mode is held, refresh the HUD when
 	// the resolved target changes (once per 90-degree facing change; no state or layout touched).
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
 	if (ActiveHologram.IsValid() &&
-		(bSpacingModeActive || bStepsModeActive || bStaggerModeActive || bRotationModeActive) &&
+		Adjustment != ESFLatchedTransformMode::None &&
 		IsPlayerRelativeEnabled())
 	{
 		const ESFScaleAxis Effective =
-			  bSpacingModeActive ? GetEffectiveSpacingAxis()
-			: bStepsModeActive   ? GetEffectiveStepsAxis()
-			: bStaggerModeActive ? GetEffectiveStaggerAxis()
+			  Adjustment == ESFLatchedTransformMode::Spacing ? GetEffectiveSpacingAxis()
+			: Adjustment == ESFLatchedTransformMode::Steps   ? GetEffectiveStepsAxis()
+			: Adjustment == ESFLatchedTransformMode::Stagger ? GetEffectiveStaggerAxis()
 			:                      GetEffectiveRotationAxis();
 		if (Effective != LastHudEffectiveAxis)
 		{
@@ -1166,10 +1052,8 @@ void USFSubsystem::Tick(float DeltaTime)
 	// EXTEND Mode Processing (Issue #219)
 	// AUTOMATIC: When holding a factory hologram and pointing at a matching building,
 	// EXTEND activates automatically (no toggle needed - matches original Smart! behavior)
-	const FIntVector& ExtendHoverGrid = GetCounterState().GridCounters;
 	const bool bLockedScalingGrid = ActiveHologram.IsValid() && ActiveHologram->IsHologramLocked()
-		&& (FMath::Abs(ExtendHoverGrid.X) > 1 || FMath::Abs(ExtendHoverGrid.Y) > 1 || FMath::Abs(ExtendHoverGrid.Z) > 1)
-		&& !IsExtendModeActive();
+		&& IsSmartScalingActive() && !IsExtendModeActive();
 	// Hover must not replace a locked scaling grid. Explicit source selection
 	// enters through the Extend panel, and active Extend still updates below.
 	if (ExtendService && ActiveHologram.IsValid() && !bLockedScalingGrid)
@@ -1339,6 +1223,12 @@ void USFSubsystem::CheckForPlayerController()
 			}
 		}
 	}
+}
+
+bool USFSubsystem::VisitDetachedBuildPreviews(const AFGHologram* Root, TFunctionRef<bool(AFGHologram*)> Visit) const
+{
+	if (!Root || !WalkService || WalkService->GetSeedHologram() != Root) return true;
+	return WalkService->VisitPreviewHolograms(Visit);
 }
 
 void USFSubsystem::EnterWalkMode()
@@ -1776,12 +1666,9 @@ void USFSubsystem::ApplyAxisScaling(ESFScaleAxis Axis, int32 StepDelta, const TC
 	// while Smart! scaling drives the multi-placement, so snap back to the hologram's default
 	// mode the moment the grid expands. Deliberately NOT gated by the auto-hold config below:
 	// zoop + scaled grid is broken in every configuration.
+	if (CounterState.HasExpandedGrid())
 	{
-		const FIntVector& ZoopCheckGrid = CounterState.GridCounters;
-		if (FMath::Abs(ZoopCheckGrid.X) > 1 || FMath::Abs(ZoopCheckGrid.Y) > 1 || FMath::Abs(ZoopCheckGrid.Z) > 1)
-		{
-			ResetZoopBuildModeForScaling();
-		}
+		ResetZoopBuildModeForScaling();
 	}
 
 	// ========================================
@@ -1795,9 +1682,7 @@ void USFSubsystem::ApplyAxisScaling(ESFScaleAxis Axis, int32 StepDelta, const TC
 		if (Config.bAutoHoldOnGridChange && ActiveHologram.IsValid() && !IsExtendModeActive() && !bRestoredExtendActive)
 		{
 			const FIntVector& Grid = CounterState.GridCounters;
-			const bool bGridExpanded = (FMath::Abs(Grid.X) > 1 || FMath::Abs(Grid.Y) > 1 || FMath::Abs(Grid.Z) > 1);
-
-			if (bGridExpanded)
+			if (CounterState.HasExpandedGrid())
 			{
 				// A new grid change always resets the user override so auto-hold re-engages
 				bAutoHoldUserOverrode = false;
@@ -1931,7 +1816,7 @@ static bool SF_ComputePlayerRelativeAxes(USFSubsystem* SS, AFGHologram* Holo,
 {
 	PrimAxis = ESFScaleAxis::X; PrimSign = +1;
 	LatAxis  = ESFScaleAxis::Y; LatSign  = +1;
-	if (!SS || !Holo || !FSmart_ConfigStruct::GetActiveConfig(SS).bPlayerRelativeControls)
+	if (!SS || !Holo || !SS->IsPlayerRelativeEnabled())
 	{
 		return false;
 	}
@@ -2007,6 +1892,9 @@ static void SF_ResolveStaggerTarget(bool bStackFamily, USFSubsystem::ESFPlayerRe
 
 bool USFSubsystem::IsPlayerRelativeEnabled() const
 {
+#if WITH_DEV_AUTOMATION_TESTS
+    if (PlayerRelativeControlsForTest.IsSet()) return PlayerRelativeControlsForTest.GetValue();
+#endif
 	return FSmart_ConfigStruct::GetActiveConfig(const_cast<USFSubsystem*>(this)).bPlayerRelativeControls;
 }
 
@@ -2025,11 +1913,11 @@ static int32 SF_GridCounterFor(const FSFCounterState& S, ESFScaleAxis Axis)
 }
 
 static void SF_ResolvePlayerRelativeModalAxisAndSign(const FSFCounterState& State,
-	USFSubsystem::ESFPlayerRelativeSlot Slot, bool bSpacingMode, bool bStaggerMode,
+	USFSubsystem::ESFPlayerRelativeSlot Slot, ESFLatchedTransformMode Adjustment,
 	ESFScaleAxis PrimAxis, int32 PrimSign, ESFScaleAxis LatAxis, int32 LatSign,
 	ESFScaleAxis& OutAxis, int32& OutSign, AFGHologram* WallHologram = nullptr)
 {
-	if (bStaggerMode)
+	if (Adjustment == ESFLatchedTransformMode::Stagger)
 	{
 		const bool bStack = USFGridStateService::IsStaggerStackFamily(State.StaggerAxis);
 		SF_ResolveStaggerTarget(bStack, Slot, PrimAxis, PrimSign, LatAxis, LatSign, OutAxis, OutSign);
@@ -2046,7 +1934,7 @@ static void SF_ResolvePlayerRelativeModalAxisAndSign(const FSFCounterState& Stat
 	{
 		OutSign *= SF_SignNonZero(SF_GridCounterFor(State, OutAxis));
 	}
-	else if (bSpacingMode)
+	else if (Adjustment == ESFLatchedTransformMode::Spacing)
 	{
 		OutSign = +1;
 	}
@@ -2059,20 +1947,21 @@ static void SF_ResolvePlayerRelativeModalAxisAndSign(const FSFCounterState& Stat
 bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerRelativeSlot DesiredSlot,
 	ESFScaleAxis& OutAxis, int32& OutSign)
 {
-	if (!(bSpacingModeActive || bStepsModeActive || bStaggerModeActive || bRotationModeActive))
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
+	if (Adjustment == ESFLatchedTransformMode::None)
 	{
 		return false;
 	}
 	ESFScaleAxis PrimAxis, LatAxis; int32 PrimSign, LatSign;
-	if (!SF_ComputePlayerRelativeAxes(this, ActiveHologram.Get(), PrimAxis, PrimSign, LatAxis, LatSign, bSpacingModeActive))
+	if (!SF_ComputePlayerRelativeAxes(this, ActiveHologram.Get(), PrimAxis, PrimSign, LatAxis, LatSign, (Adjustment == ESFLatchedTransformMode::Spacing)))
 	{
 		return false;
 	}
 
 	ESFPlayerRelativeSlot* Slot =
-		  bSpacingModeActive ? &PlayerRelativeSlots.Spacing
-		: bStepsModeActive   ? &PlayerRelativeSlots.Steps
-		: bStaggerModeActive ? &PlayerRelativeSlots.Stagger
+		  Adjustment == ESFLatchedTransformMode::Spacing ? &PlayerRelativeSlots.Spacing
+		: Adjustment == ESFLatchedTransformMode::Steps   ? &PlayerRelativeSlots.Steps
+		: Adjustment == ESFLatchedTransformMode::Stagger ? &PlayerRelativeSlots.Stagger
 		:                      &PlayerRelativeSlots.Rotation;
 	const bool bExtendActive = IsExtendModeActive();
 	if (bSelectSlot)
@@ -2080,13 +1969,13 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 		// Only spacing has a vertical target (steps ARE vertical; rotation is yaw; stagger's
 		// vertical key selects the family instead - handled by the caller). Extend spacing
         // includes vertical layers alongside its stable Chain/Rows frame.
-		if (DesiredSlot == ESFPlayerRelativeSlot::Vertical && !bSpacingModeActive)
+		if (DesiredSlot == ESFPlayerRelativeSlot::Vertical && Adjustment != ESFLatchedTransformMode::Spacing)
 		{
 			return false;
 		}
 		*Slot = DesiredSlot;
 	}
-	else if (bExtendActive && !bSpacingModeActive && *Slot == ESFPlayerRelativeSlot::Vertical)
+	else if (bExtendActive && Adjustment != ESFLatchedTransformMode::Spacing && *Slot == ESFPlayerRelativeSlot::Vertical)
 	{
 		// A spacing slot selected before entering Extend must not keep driving Z invisibly.
 		*Slot = ESFPlayerRelativeSlot::Forward;
@@ -2096,7 +1985,7 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 	{
 		OutAxis = *Slot == ESFPlayerRelativeSlot::Vertical ? ESFScaleAxis::Z
             : (*Slot == ESFPlayerRelativeSlot::Side ? ESFScaleAxis::Y : ESFScaleAxis::X);
-		if (bSpacingModeActive)
+		if (Adjustment == ESFLatchedTransformMode::Spacing)
 		{
 			OutSign = +1;
 		}
@@ -2104,18 +1993,17 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 		{
 			OutSign = SF_SignNonZero(SF_GridCounterFor(CounterState, OutAxis));
 		}
-		if (bRotationModeActive)
+		if (Adjustment == ESFLatchedTransformMode::Rotation)
 		{
 			CounterState.RotationAxis = OutAxis;
 		}
 		return true;
 	}
 
-	SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, *Slot, bSpacingModeActive,
-		bStaggerModeActive, PrimAxis, PrimSign, LatAxis, LatSign, OutAxis, OutSign,
-  bSpacingModeActive ? ActiveHologram.Get() : nullptr);
+	SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, *Slot, Adjustment, PrimAxis, PrimSign, LatAxis, LatSign, OutAxis, OutSign,
+		Adjustment == ESFLatchedTransformMode::Spacing ? ActiveHologram.Get() : nullptr);
 
-	if (bStaggerModeActive)
+	if (Adjustment == ESFLatchedTransformMode::Stagger)
 	{
 		// Input-time write: park the stored 4-state on the member being driven. The family
 		// projection rides it, and presets capture "last used" exactly as classic does.
@@ -2130,7 +2018,7 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 		// sign, so they looked identical. Writing it also re-aligns AdjustRotation's Y-negation with
 		// the live progression, restoring the classic "away = right" handedness. (Rotation is X/Y
 		// only - Vertical is rejected above for non-spacing modes, so RotationAxis stays valid.)
-		if (bRotationModeActive)
+		if (Adjustment == ESFLatchedTransformMode::Rotation)
 		{
 			CounterState.RotationAxis = OutAxis;
 		}
@@ -2140,8 +2028,9 @@ bool USFSubsystem::ResolvePlayerRelativeModalTarget(bool bSelectSlot, ESFPlayerR
 
 void USFSubsystem::AdvancePlayerRelativeSlot()
 {
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
 	using ESlot = ESFPlayerRelativeSlot;
-	if (bSpacingModeActive)
+	if (Adjustment == ESFLatchedTransformMode::Spacing)
 	{
 		{
 			PlayerRelativeSlots.Spacing =
@@ -2150,15 +2039,15 @@ void USFSubsystem::AdvancePlayerRelativeSlot()
 				:                                                   ESlot::Forward;
 		}
 	}
-	else if (bStepsModeActive)
+	else if (Adjustment == ESFLatchedTransformMode::Steps)
 	{
 		PlayerRelativeSlots.Steps = (PlayerRelativeSlots.Steps == ESlot::Forward) ? ESlot::Side : ESlot::Forward;
 	}
-	else if (bStaggerModeActive)
+	else if (Adjustment == ESFLatchedTransformMode::Stagger)
 	{
 		PlayerRelativeSlots.Stagger = (PlayerRelativeSlots.Stagger == ESlot::Forward) ? ESlot::Side : ESlot::Forward;
 	}
-	else if (bRotationModeActive)
+	else if (Adjustment == ESFLatchedTransformMode::Rotation)
 	{
 		PlayerRelativeSlots.Rotation = (PlayerRelativeSlots.Rotation == ESlot::Forward) ? ESlot::Side : ESlot::Forward;
 	}
@@ -2262,6 +2151,7 @@ ESFScaleAxis USFSubsystem::GetEffectiveRotationAxis() const
 
 ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign) const
 {
+	const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
 	if (OutDirectionSign)
 	{
 		*OutDirectionSign = 0;
@@ -2291,7 +2181,7 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 	int32 PrimarySign, LateralSign;
 	if (!SF_ComputePlayerRelativeAxes(const_cast<USFSubsystem*>(this), ActiveHologram.Get(),
 		PrimaryAxis, PrimarySign, LateralAxis, LateralSign,
-  !(bStepsModeActive || bStaggerModeActive || bRotationModeActive)))
+		Adjustment == ESFLatchedTransformMode::None || Adjustment == ESFLatchedTransformMode::Spacing))
 	{
 		return LastAxisInput;
 	}
@@ -2311,11 +2201,11 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 
 		ESFScaleAxis ExtendAxis = ESFScaleAxis::X;
 		bool bHasExtendTarget = false;
-		if (bSpacingModeActive || bStepsModeActive || bRotationModeActive)
+		if (Adjustment != ESFLatchedTransformMode::None && Adjustment != ESFLatchedTransformMode::Stagger)
 		{
 			const ESFPlayerRelativeSlot Slot =
-				  bSpacingModeActive ? PlayerRelativeSlots.Spacing
-				: bStepsModeActive   ? PlayerRelativeSlots.Steps
+				  Adjustment == ESFLatchedTransformMode::Spacing ? PlayerRelativeSlots.Spacing
+				: Adjustment == ESFLatchedTransformMode::Steps   ? PlayerRelativeSlots.Steps
 				:                      PlayerRelativeSlots.Rotation;
 			ExtendAxis = Slot == ESFPlayerRelativeSlot::Vertical ? ESFScaleAxis::Z
                 : (Slot == ESFPlayerRelativeSlot::Side ? ESFScaleAxis::Y : ESFScaleAxis::X);
@@ -2337,18 +2227,17 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 	// Transform modals own the wheel while active. The arrow communicates the selected ROLE's
 	// positive direction, not the current counter sign: Forward always points forward, Side always
 	// points right, and Vertical always points up. Wheel-down adjusts against that arrow.
-	if (bSpacingModeActive || bStepsModeActive || bStaggerModeActive || bRotationModeActive)
+	if (Adjustment != ESFLatchedTransformMode::None)
 	{
 		const ESFPlayerRelativeSlot Slot =
-			  bSpacingModeActive ? PlayerRelativeSlots.Spacing
-			: bStepsModeActive   ? PlayerRelativeSlots.Steps
-			: bStaggerModeActive ? PlayerRelativeSlots.Stagger
+			  Adjustment == ESFLatchedTransformMode::Spacing ? PlayerRelativeSlots.Spacing
+			: Adjustment == ESFLatchedTransformMode::Steps   ? PlayerRelativeSlots.Steps
+			: Adjustment == ESFLatchedTransformMode::Stagger ? PlayerRelativeSlots.Stagger
 			:                      PlayerRelativeSlots.Rotation;
 		ESFScaleAxis ModalAxis;
 		int32 ModalSign;
-		SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, Slot, bSpacingModeActive,
-			bStaggerModeActive, PrimaryAxis, PrimarySign, LateralAxis, LateralSign,
-			ModalAxis, ModalSign, bSpacingModeActive ? ActiveHologram.Get() : nullptr);
+		SF_ResolvePlayerRelativeModalAxisAndSign(CounterState, Slot, Adjustment, PrimaryAxis, PrimarySign, LateralAxis, LateralSign,
+			ModalAxis, ModalSign, Adjustment == ESFLatchedTransformMode::Spacing ? ActiveHologram.Get() : nullptr);
 		if (OutDirectionSign)
 		{
 			*OutDirectionSign =
@@ -2357,7 +2246,7 @@ ELastAxisInput USFSubsystem::GetEffectiveArrowAxisInput(int32* OutDirectionSign)
 				:                                           PrimarySign;
 		}
 
-		if (bStaggerModeActive)
+		if (Adjustment == ESFLatchedTransformMode::Stagger)
 		{
 			// Stagger stores family + progression, while the arrow communicates the horizontal drift.
 			switch (ModalAxis)
@@ -2581,14 +2470,7 @@ void USFSubsystem::OnScaleYChanged(const FInputActionValue& Value)
 		ESFScaleAxis OvAxis; int32 OvSign;
 		if (ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Side, OvAxis, OvSign))
 		{
-			const auto Result = GridStateService->DispatchValueAdjust(
-				CounterState, /*AccumulatedSteps*/ 1, Direction,
-				bRecipeModeActive, bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive,
-				CachedScrollIncrements, /*bUseAxisOverride*/ true, OvAxis, OvSign);
-			if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
-			{
-				UpdateCounterState(CounterState);
-			}
+			ApplyPlacementValueAdjust(1, Direction, true, OvAxis, OvSign);
 			return;
 		}
 	}
@@ -2638,12 +2520,13 @@ void USFSubsystem::OnScaleZChanged(const FInputActionValue& Value)
 
     // No modifiers → Default Z-axis behavior
     const int32 Direction = AxisValue > 0.0f ? +1 : -1;
+    const ESFLatchedTransformMode Adjustment = GetEffectiveScalingAdjustment();
 
     // [#209] Stagger family select - BOTH control modes: Num9 = Stack (the vertical pile leans),
     // Num3 = Flat (a horizontal run drifts). Direct select (idempotent), keeps the axis pick.
     // Part of the stagger 2x2 navigation change; replaces Z grid scaling while Stagger is held.
     // NOT during Smart Walking: walk repurposes Z scaling as stack count (ApplyAxisScaling below).
-    if (bStaggerModeActive && GridStateService && !(WalkService && WalkService->IsActive()))
+    if (Adjustment == ESFLatchedTransformMode::Stagger && GridStateService && !(WalkService && WalkService->IsActive()))
     {
         SetStaggerFamilyProjection(/*bStack*/ Direction > 0);
         return;
@@ -2656,7 +2539,7 @@ void USFSubsystem::OnScaleZChanged(const FInputActionValue& Value)
     // Replaces Z grid scaling during the U-hold (practically unused there; same repurposing class
     // as stagger's Num9/3 above).
     if ((bRecipeModeActive || bAutoConnectSettingsModeActive) &&
-        !bSpacingModeActive && !bStepsModeActive && !bStaggerModeActive && !bRotationModeActive)
+        Adjustment == ESFLatchedTransformMode::None)
     {
         if (USFRestoreService* Restore = GetRestoreService())
         {
@@ -2671,21 +2554,14 @@ void USFSubsystem::OnScaleZChanged(const FInputActionValue& Value)
     // (PR off) falls through: Num9/3 keep scaling the Z grid as they always have.
     if (IsPlayerRelativeEnabled() &&
         !(WalkService && WalkService->IsActive()) &&
-        (bSpacingModeActive || bStepsModeActive || bRotationModeActive))
+        Adjustment != ESFLatchedTransformMode::None)
     {
-        if (bSpacingModeActive && GridStateService)
+        if (Adjustment == ESFLatchedTransformMode::Spacing && GridStateService)
         {
             ESFScaleAxis OvAxis; int32 OvSign;
             if (ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Vertical, OvAxis, OvSign))
             {
-                const auto Result = GridStateService->DispatchValueAdjust(
-                    CounterState, /*AccumulatedSteps*/ 1, Direction,
-                    bRecipeModeActive, bSpacingModeActive, bStepsModeActive, bStaggerModeActive, bRotationModeActive,
-                    CachedScrollIncrements, /*bUseAxisOverride*/ true, OvAxis, OvSign);
-                if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
-                {
-                    UpdateCounterState(CounterState);
-                }
+                ApplyPlacementValueAdjust(1, Direction, true, OvAxis, OvSign);
             }
         }
         return;
@@ -2718,11 +2594,6 @@ void USFSubsystem::OnValueIncreased(const FInputActionValue& Value)
         return;
     }
 
-    // Support for fast input accumulation (e.g., high-speed mouse wheels)
-    const int32 AccumulatedSteps = (int32)FMath::Abs(AxisValue);
-    const int32 Direction = +1; // Always increase in OnValueIncreased
-
-
     // Auto-Connect Settings Mode takes priority
     if (bAutoConnectSettingsModeActive)
     {
@@ -2742,26 +2613,8 @@ void USFSubsystem::OnValueIncreased(const FInputActionValue& Value)
         ESFScaleAxis OvAxis = ESFScaleAxis::X; int32 OvSign = +1;
         const bool bPR = ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Forward, OvAxis, OvSign);
 
-        const auto Result = GridStateService->DispatchValueAdjust(
-            CounterState,
-            /*AccumulatedSteps*/ 1,
-            /*Direction*/ +1,
-            bRecipeModeActive,
-            bSpacingModeActive,
-            bStepsModeActive,
-            bStaggerModeActive,
-            bRotationModeActive,
-            CachedScrollIncrements,  // [#217] config-driven per-notch increments
-            /*bUseAxisOverride*/ bPR, OvAxis, OvSign);
-
-        if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
+        if (ApplyPlacementValueAdjust(1, +1, bPR, OvAxis, OvSign))
         {
-            UpdateCounterState(CounterState);
-            return;
-        }
-        if (Result == USFGridStateService::EValueAdjustResult::RecipeChanged)
-        {
-            CycleRecipeForward(1);
             return;
         }
     }
@@ -2822,27 +2675,8 @@ void USFSubsystem::OnMouseWheelChanged(const FInputActionValue& Value)
         ESFScaleAxis OvAxis = ESFScaleAxis::X; int32 OvSign = +1;
         const bool bPR = ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ false, ESFPlayerRelativeSlot::Forward, OvAxis, OvSign);
 
-        const auto Result = GridStateService->DispatchValueAdjust(
-            CounterState,
-            AccumulatedSteps,
-            Direction,
-            bRecipeModeActive,
-            bSpacingModeActive,
-            bStepsModeActive,
-            bStaggerModeActive,
-            bRotationModeActive,
-            CachedScrollIncrements,  // [#217] config-driven per-notch increments
-            /*bUseAxisOverride*/ bPR, OvAxis, OvSign);
-
-        if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
+        if (ApplyPlacementValueAdjust(AccumulatedSteps, Direction, bPR, OvAxis, OvSign))
         {
-            UpdateCounterState(CounterState);
-            return;
-        }
-        if (Result == USFGridStateService::EValueAdjustResult::RecipeChanged)
-        {
-            if (Direction > 0) { CycleRecipeForward(AccumulatedSteps); }
-            else { CycleRecipeBackward(AccumulatedSteps); }
             return;
         }
     }
@@ -2877,8 +2711,6 @@ void USFSubsystem::OnValueDecreased(const FInputActionValue& Value)
 
     // Support for fast input accumulation (e.g., high-speed mouse wheels)
     const int32 AccumulatedSteps = (int32)FMath::Abs(AxisValue);
-    const int32 Direction = -1; // Always decrease in OnValueDecreased
-
 
     // Auto-Connect Settings Mode takes priority
     if (bAutoConnectSettingsModeActive)
@@ -2898,26 +2730,8 @@ void USFSubsystem::OnValueDecreased(const FInputActionValue& Value)
         ESFScaleAxis OvAxis = ESFScaleAxis::X; int32 OvSign = +1;
         const bool bPR = ResolvePlayerRelativeModalTarget(/*bSelectSlot*/ true, ESFPlayerRelativeSlot::Forward, OvAxis, OvSign);
 
-        const auto Result = GridStateService->DispatchValueAdjust(
-            CounterState,
-            /*AccumulatedSteps*/ 1,
-            /*Direction*/ -1,
-            bRecipeModeActive,
-            bSpacingModeActive,
-            bStepsModeActive,
-            bStaggerModeActive,
-            bRotationModeActive,
-            CachedScrollIncrements,  // [#217] config-driven per-notch increments
-            /*bUseAxisOverride*/ bPR, OvAxis, OvSign);
-
-        if (Result == USFGridStateService::EValueAdjustResult::CountersChanged)
+        if (ApplyPlacementValueAdjust(1, -1, bPR, OvAxis, OvSign))
         {
-            UpdateCounterState(CounterState);
-            return;
-        }
-        if (Result == USFGridStateService::EValueAdjustResult::RecipeChanged)
-        {
-            CycleRecipeBackward(1);
             return;
         }
         // If Result == None, fall through to default scaling fallback

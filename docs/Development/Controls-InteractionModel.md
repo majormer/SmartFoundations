@@ -15,6 +15,70 @@ any control, HUD-navigation, or transform-input code.
 > HUD aligned to the *current PR mode*. PR forks behavior — but you never fork one surface without the
 > others, and the HUD must always report the state the input surfaces are actually in.**
 
+### Adding a configurable control
+
+1. Name the feature function that changes the current build and the state it owns.
+   Route equivalent key, wheel and Panel edits through it. Resolve player-relative input
+   against the current facing before applying the building-local edit. The Panel uses
+   absolute axes. Extend keeps its Chain/Rows interpretation and Walking edits its active segment.
+   Before adding a shortcut, trace the existing adjustment for that value in the
+   [input handler](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Input.cpp).
+   Identify when the command is available and which build or segment it may edit.
+   For a shortcut that acts on the current Scaling adjustment, use
+   [`GetEffectiveScalingAdjustment()`](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingPlacementEdit.cpp).
+   When several transform keys are held, Spacing wins over Steps, then Stagger, then Rotation.
+   The wheel, axis selection, HUD and shortcut should identify the same adjustment.
+   For example, a shortcut for the current Scaling Steps adjustment inherits the held
+   and latched Steps routes. The Panel's Steps fields edit its draft independently of
+   either input mode. Giving the shortcut a meaning in Walking is a separate player behavior.
+   Keep availability with the owning feature so the shortcut and its HUD hint agree.
+   Read native grid axes from [ISFHologramAdapter::SupportsScalingAxis](../../Source/SmartFoundations/Public/Holograms/Adapters/ISFHologramAdapter.h).
+   Water Extractor Extend offers X/Y, ordinary factory Extend also offers Z layers, and Walking owns its segment and bus controls.
+2. Put persistent defaults and per-notch preferences in [Mod Settings](Config-Settings-Guide.md).
+   When an option changes what a grid command does, the feature reads that option for both surfaces.
+   The shortcut edits a copy of the applied grid. The Panel passes the draft from
+   [ReadPanelCounterState](../../Source/SmartFoundations/Private/UI/SmartSettingsFormWidget_Presets.cpp),
+   including edits already on screen. Apply commits through
+   [ApplyPlacementEdit](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingPlacementEdit.cpp).
+   Cancel discards the draft and Apply Immediately commits it when permitted.
+   Pass the current editing hologram when applying an existing grid so an unchanged edit
+   can skip the preview refresh. A new or replaced hologram still needs its first refresh.
+   If a command requires an expanded grid, use
+   [`FSFCounterState::HasExpandedGrid()`](../../Source/SmartFoundations/Public/HUD/SFHUDTypes.h)
+   on the state that command edits. A two-cell row qualifies in either direction on any
+   axis. A spacing or Steps value alone does not expand the grid.
+   Add a per-build override only when players need to make a separate choice for this build.
+   For example, a player can select a 1.2 m spacing increment. [RefreshScrollIncrements](../../Source/SmartFoundations/Private/Subsystem/SFSubsystem_Config.cpp)
+   normalizes distance increments to 0.1 m steps within 0.1–8 m before converting to centimetres.
+3. Check the [authored actions and mapping contexts](../../Content/SmartFoundations/Input)
+   and [BindInputActionsToSubsystem](../../Source/SmartFoundations/Private/Input/SFInputRegistry.cpp).
+   To add a button, duplicate a Boolean action such as `IA_Smart_CycleAxis` in the Content Browser,
+   give it its own name, and save its player-mappable entry in the active context. An Editor script
+   can use `unreal.EditorAssetLibrary.duplicate_asset` for the same operation. Give the new entry
+   its own mapping ID. Enhanced Input uses that ID to restore saved keybinds, including deliberately
+   empty slots. Edit the display text when renaming a control for players. An intentional change
+   to a published ID needs a tested migration for existing profiles.
+   Include the settings Blueprint when adding a persistent preference. Run
+   `python scripts/ci/check_input_assets.py` to catch missing files before opening the Editor.
+   Wire the control into the [authored Panel widget](../../Content/SmartFoundations/UI/Smart_SettingsForm_Widget.uasset)
+   and its [callbacks](../../Source/SmartFoundations/Private/UI/SmartSettingsFormWidget_Controls.cpp).
+   Have the HUD read the applied state.
+4. Test the [registered settings asset](../../Source/SmartFoundations/Private/Config/SmartConfigAssetTests.cpp)
+   and a reloaded non-default preference. Exercise a rebound key, wheel-only input and the actual Panel's draft, Apply and Cancel.
+   For the same local edit, verify that identical starting values and the same preference produce the
+   same result through the shortcut and Panel.
+   Compare the resulting preview at two headings in both coordinate modes. For a placement change,
+   check the built result and its charge. The [maintained Scaling spacing test](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingSpacingControlsTests.cpp)
+   registers the authored context, rebinds and unbinds a key, and reads preview children through
+   `GetSpawnedChildren()`. For Slate events or visibility, mount the Panel or call `TakeWidget()`
+   on the isolated control. Before exercising a button, check its task is active and the button is visible and enabled.
+   Register new automation names in the [CI manifest](../../scripts/ci/expected-automation-tests.txt)
+   and confirm that disconnecting a required binding in a disposable checkout makes a test fail.
+   For a mode-specific shortcut, exercise the active mode and the same input after leaving
+   it or entering a neighboring mode. Check the intended state change and whether the
+   other mode's grid or segment was edited. For a Panel control, exercise its own draft
+   and Apply behavior even when the keyboard modifier is released.
+
 ---
 
 ## 1. The three surfaces (+ the settings layer)
@@ -40,6 +104,18 @@ without exposing those storage axes in the runtime HUD. So:
 - No schema change; **presets / Smart Restore / multiplayer replay identically**.
 - The Panel keeps absolute **X/Y/Z** labels everywhere (one vocabulary, no translation).
 - PR only changes *what your scroll/keys do*, never *what the HUD calls things*.
+
+### Tracing a Scaling spacing change
+
+| Player action | Decision point | Observable result |
+|---|---|---|
+| Change the Spacing Increment under Building Behavior in Mod Settings | `USFSubsystem::RefreshScrollIncrements` converts meters to centimeters when settings refresh. | Each wheel notch or increase/decrease press uses the configured increment. |
+| Hold or latch Spacing, then use a bound key or the wheel | `USFInputRegistry::BindInputActionsToSubsystem` binds actions. The input handler resolves the target before `ApplyPlacementValueAdjust` adjusts geometry. | Building Relative uses the selected building axis. Player Relative resolves Forward or Side from the current facing, including a rotated building. |
+| Edit X, Y or Z in the Smart Panel | `ReadPanelCounterState` converts signed meters to building-local centimeters. Apply and Apply Immediately both call `ApplyPlacementEdit`. | A draft leaves the preview in place until Apply. Cancel restores the last applied geometry. Apply Immediately updates the preview as a value changes. |
+
+`Features/Scaling/SFScalingPlacementEdit.cpp` owns the local edit. Changing spacing moves existing child holograms. Changing grid dimensions also reconciles the set of cells. The grid spawner notifies the edited parent's applicable connection handlers once the new positions are available. A settings change such as pipe tier can still force a routing refresh. Walking routes its inputs to the active segment before grid dispatch. A remote build consumes the owning player's staged scaling spec.
+
+`SmartFoundations.Scaling.SpacingControls` exercises both coordinate modes, the authored key and wheel bindings, the Smart Panel controls, an off-grid origin and a 37-degree rotation alongside the four cardinal headings. It checks child world transforms and unrelated parent and player state. The in-game complement is a scaled row of supports with Auto-Connect enabled. Compare the placed row to its preview, verify flow across each connection and check the dedicated client's material charge.
 
 ### Explicit Extend entry
 
@@ -288,6 +364,9 @@ composes with the classic Y-negation — **feel-verify** remains the gate for st
 - **Auto-Connect settings mode** (own Num0 meaning) — untouched.
 
 ## 6. Alignment invariant (the checklist)
+
+For a remappable world control, follow the [SpacingControls test](../../Source/SmartFoundations/Private/Features/Scaling/SFScalingSpacingControlsTests.cpp).
+It sends a simulated key or wheel event through the player controller, ticks Enhanced Input, and checks the grid and child position after the authored mapping and Smart handler run. The original key and the unbound key are controls for the remap. Hardware input and the rendered Controls menu need a gameplay check.
 
 When adding or changing a control, verify:
 

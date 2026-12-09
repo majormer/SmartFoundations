@@ -510,7 +510,7 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
                 if (!Walking)
                 {
                     FSFScalingSpec BeltInput;
-                    SFScalingSpecExpansion::CaptureConduitPlan(Holo, BeltInput);
+                    if (!SFScalingSpecExpansion::CaptureConduitPlan(Holo, BeltInput)) { scope.Cancel(); return; }
                     if (FSFConveyorBeltPlan::HasBelts(BeltInput))
                     {
                         auto* Player = Cast<AFGCharacterPlayer>(Holo->GetConstructionInstigator());
@@ -1036,16 +1036,10 @@ void USFGameInstanceModule::RegisterSpecConstructionHooks()
             if (!SFExtendCommitValidation::IsRequestActive() || !IsExtendConstructionRequest(self))
             {
                 scope(self, Inventory);
-                // Native payment follows Construct. Expansion consumes the staged
-                // grid and builds staged wires outside the hologram tree,
-                // so a later quote would otherwise omit their cable cost. Keep only
-                // the authority's validated root quote, scoped to this native request.
+                // Native payment follows Construct, after the staged spec has been consumed.
                 FSFScalingSpec PaymentSpec;
-                if (self && self->CanConstruct() && FindStagedSpec(self, PaymentSpec, false)
-                    && (PaymentSpec.bScaleDaisyChainPower
-                        || PaymentSpec.ConduitPlan.ContainsByPredicate([](const FSFConduitPlanEntry& Entry)
-                            { return Entry.Kind == ESFConduitPlanKind::Wire; })))
-                    SFProxyGridConstructionCost::RetainForRequest(self, self->GetCost(true));
+                if (self && self->CanConstruct() && FindStagedSpec(self, PaymentSpec, false))
+                    SFProxyGridConstructionCost::RetainStagedCostForRequest(self, PaymentSpec);
                 return;
             }
             USFSubsystem* SS = USFSubsystem::Get(self->GetWorld());

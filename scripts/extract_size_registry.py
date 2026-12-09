@@ -17,7 +17,10 @@ CSV columns (Inheritance dropped — documentation only, per the ADR):
 
 Usage:
     python scripts/extract_size_registry.py            # parse + write CSV + round-trip verify
-    python scripts/extract_size_registry.py --check     # parse + verify only, do NOT write CSV
+    python scripts/extract_size_registry.py --check     # verify the current CSV against the generated C++
+
+The extraction mode is the historical one-time migration. For routine regeneration
+and verification of today's canonical CSV use gen_size_registry.py.
 """
 import csv
 import glob
@@ -192,7 +195,10 @@ def key(r):
 
 
 def main():
-    check_only = "--check" in sys.argv[1:]
+    if "--check" in sys.argv[1:]:
+        sys.dont_write_bytecode = True
+        from gen_size_registry import main as verify_registry
+        return verify_registry(["--check"])
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:
@@ -216,12 +222,11 @@ def main():
         for nm, a, b in dupes[:20]:
             print("     %s (rows %d, %d)" % (nm, a, b))
 
-    if not check_only:
-        write_csv(records)
-        print("\nWrote %s" % CSV_PATH)
+    write_csv(records)
+    print("\nWrote %s" % CSV_PATH)
 
     # Round-trip: re-parse cpp + re-read csv, compare multisets.
-    if not check_only and os.path.exists(CSV_PATH):
+    if os.path.exists(CSV_PATH):
         fresh, _ = parse_all()
         from_csv = read_csv()
         a = sorted(key(r) for r in fresh)

@@ -271,7 +271,6 @@ bool FSFObserverPreviewAssembly::Add(const FSFObserverPreviewSnapshot& Fragment,
         if (!FSnapshot::IsNewer(Fragment.Revision, NewestRevision)) return false;
         Reset();
         NewestRevision = Fragment.Revision;
-        Deadline = Now + 0.5;
         Fragments.SetNum(Fragment.FragmentCount);
     }
     if (Fragment.FragmentCount != Fragments.Num() || Fragments[Fragment.FragmentIndex].IsSet()) return false;
@@ -282,6 +281,8 @@ bool FSFObserverPreviewAssembly::Add(const FSFObserverPreviewSnapshot& Fragment,
         return false;
     }
     Fragments[Fragment.FragmentIndex] = Fragment;
+    // A large preview may span many ticks. Only a new valid fragment counts as progress.
+    Deadline = Now + 0.5;
     if (++Received != Fragments.Num()) return false;
 
     Complete = {};

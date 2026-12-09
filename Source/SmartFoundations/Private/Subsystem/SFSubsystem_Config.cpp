@@ -6,6 +6,7 @@
  */
 
 #include "Subsystem/SFSubsystemImpl.h"
+#include "Features/PipeAutoConnect/SFPipeTierSettings.h"
 #include "Holograms/Core/SFSignSupportMode.h"
 #include "Holograms/Core/SFScalingSpecExpansion.h"
 #include "Features/Extend/Net/SFExtendAuthorityScope.h"
@@ -584,24 +585,6 @@ void USFSubsystem::OnRecipeModeChanged(const FInputActionValue& Value)
 			// Try to acquire lock
 			TryAcquireHologramLock();
 
-			// Smart Walking: the enable toggle is moot during a walk, so don't show it as the entry setting — skip to
-			// the first setting that actually shapes the run (belt Tier / pipe Tier).
-			if (USFWalkService* WalkSvc = GetWalkService(); WalkSvc && WalkSvc->IsActive())
-			{
-				if (CurrentAutoConnectSetting == EAutoConnectSetting::StackableBeltEnabled)
-				{
-					CurrentAutoConnectSetting = EAutoConnectSetting::StackableBeltTier;
-				}
-				else if (CurrentAutoConnectSetting == EAutoConnectSetting::Enabled)
-				{
-					CurrentAutoConnectSetting = EAutoConnectSetting::PipeTierMain;
-				}
-				else if (CurrentAutoConnectSetting == EAutoConnectSetting::HypertubeEnabled)
-				{
-					CurrentAutoConnectSetting = EAutoConnectSetting::HypertubeRoutingMode;
-				}
-			}
-
 			// Hypertube poles expose only Enabled + Routing; if the cursor is on a non-hypertube setting
 			// (left over from a belt/pipe pole), seed it onto a hypertube setting so the first U-hold shows the
 			// right control instead of a stale one (parallels the Smart Walking seed above).
@@ -609,12 +592,10 @@ void USFSubsystem::OnRecipeModeChanged(const FInputActionValue& Value)
 				&& CurrentAutoConnectSetting != EAutoConnectSetting::HypertubeEnabled
 				&& CurrentAutoConnectSetting != EAutoConnectSetting::HypertubeRoutingMode)
 			{
-				// During a walk the enable is moot (the run always lays tube): seed onto Routing; otherwise Enabled.
-				const USFWalkService* WalkSvcH = GetWalkService();
-				CurrentAutoConnectSetting = (WalkSvcH && WalkSvcH->IsActive())
-					? EAutoConnectSetting::HypertubeRoutingMode
-					: EAutoConnectSetting::HypertubeEnabled;
+				CurrentAutoConnectSetting = EAutoConnectSetting::HypertubeEnabled;
 			}
+
+			CurrentAutoConnectSetting = ResolveSelectableAutoConnectSetting(CurrentAutoConnectSetting);
 
 			// Update HUD to show current active setting
 			UpdateCounterDisplay();
@@ -1014,6 +995,9 @@ TSubclassOf<UFGRecipe> USFSubsystem::GetPipeRecipeForTier(int32 Tier, bool bWith
 
 int32 USFSubsystem::GetHighestUnlockedPipeTier(AFGPlayerController* PlayerController)
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (HighestPipeTierForTest.IsSet()) return HighestPipeTierForTest.GetValue();
+#endif
 	if (!PlayerController)
 	{
 		UE_LOG(LogSmartFoundations, Verbose, TEXT("GetHighestUnlockedPipeTier: No player controller, defaulting to Mk1"));
@@ -1067,6 +1051,9 @@ int32 USFSubsystem::GetHighestUnlockedPipeTier(AFGPlayerController* PlayerContro
 
 bool USFSubsystem::AreCleanPipesUnlocked(AFGPlayerController* PlayerController)
 {
+#if WITH_DEV_AUTOMATION_TESTS
+	if (CleanPipesUnlockedForTest.IsSet()) return CleanPipesUnlockedForTest.GetValue();
+#endif
 	if (!PlayerController)
 	{
 		return false;
@@ -1227,15 +1214,16 @@ void USFSubsystem::CycleAutoConnectSetting()
             break;
         }
     }
-    else if (USFAutoConnectService::IsPassthroughPipeHologram(ActiveHologram.Get()))
+    else if (bIsStackablePipe || USFAutoConnectService::IsPassthroughPipeHologram(ActiveHologram.Get()))
     {
-        // Floor Hole Pipe cycle: Enabled -> To Building Tier -> Indicator -> Routing Mode -> Enabled
+        // Supports and floor holes share the single tier exposed by the Smart Panel.
         switch (CurrentAutoConnectSetting)
         {
         case EAutoConnectSetting::Enabled:
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeTierToBuilding;
+            CurrentAutoConnectSetting = SFPipeTierSettings::SupportControl;
             break;
-        case EAutoConnectSetting::PipeTierToBuilding:
+        case EAutoConnectSetting::PipeTierMain: // Active pipe Walking edits Main.
+        case SFPipeTierSettings::SupportControl:
             CurrentAutoConnectSetting = EAutoConnectSetting::PipeIndicator;
             break;
         case EAutoConnectSetting::PipeIndicator:
@@ -1263,30 +1251,6 @@ void USFSubsystem::CycleAutoConnectSetting()
             break;
         default:
             CurrentAutoConnectSetting = EAutoConnectSetting::HypertubeEnabled;
-            break;
-        }
-    }
-    else if (bIsStackablePipe)
-    {
-        // Stackable Pipe cycle: Enabled -> Main Tier -> Indicator -> Routing Mode -> Enabled
-        // NOTE: No TierToBuilding - stackable pipes only connect to each other, not buildings
-        switch (CurrentAutoConnectSetting)
-        {
-        case EAutoConnectSetting::Enabled:
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeTierMain;
-            break;
-        case EAutoConnectSetting::PipeTierMain:
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeIndicator;
-            break;
-        case EAutoConnectSetting::PipeIndicator:
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeRoutingMode;
-            break;
-        case EAutoConnectSetting::PipeRoutingMode:
-            CurrentAutoConnectSetting = EAutoConnectSetting::Enabled;
-            break;
-        default:
-            // If on unrelated setting, jump to first pipe setting
-            CurrentAutoConnectSetting = EAutoConnectSetting::Enabled;
             break;
         }
     }
@@ -1346,24 +1310,7 @@ void USFSubsystem::CycleAutoConnectSetting()
         }
     }
 
-    // Smart Walking: the enable toggle (Auto-Connect ON/OFF) is moot during a walk — the run always lays its own
-    // conveyance — so skip it; while walking the cycle only steps through settings that actually shape the run
-    // (belt: Tier/Routing/Direction; pipe: Tier/Style/Routing).
-    if (USFWalkService* WalkSvc = GetWalkService(); WalkSvc && WalkSvc->IsActive())
-    {
-        if (CurrentAutoConnectSetting == EAutoConnectSetting::StackableBeltEnabled)
-        {
-            CurrentAutoConnectSetting = EAutoConnectSetting::StackableBeltTier;
-        }
-        else if (CurrentAutoConnectSetting == EAutoConnectSetting::Enabled)
-        {
-            CurrentAutoConnectSetting = EAutoConnectSetting::PipeTierMain;
-        }
-        else if (CurrentAutoConnectSetting == EAutoConnectSetting::HypertubeEnabled)
-        {
-            CurrentAutoConnectSetting = EAutoConnectSetting::HypertubeRoutingMode;
-        }
-    }
+    CurrentAutoConnectSetting = ResolveSelectableAutoConnectSetting(CurrentAutoConnectSetting);
 
     // [AC-HUD #403 diag] Log-level: shows whether the Num0 cycle actually reaches Pipe Routing Mode on a pipe support
     // (and which type branch was taken) vs belt - the static path is symmetric so this isolates the runtime divergence.
@@ -1372,8 +1319,47 @@ void USFSubsystem::CycleAutoConnectSetting()
     UpdateCounterDisplay();
 }
 
+USFSubsystem::EAutoConnectSetting USFSubsystem::ResolveSelectableAutoConnectSetting(EAutoConnectSetting Setting)
+{
+    if (Setting == EAutoConnectSetting::PipeIndicator && !AreCleanPipesUnlocked(LastController.Get()))
+        return EAutoConnectSetting::PipeRoutingMode;
+
+    // Walking always lays its conveyance; the per-placement enable toggle has no effect here.
+    if (const USFWalkService* Walk = GetWalkService(); Walk && Walk->IsActive())
+    {
+        switch (Setting)
+        {
+        case EAutoConnectSetting::StackableBeltEnabled: return EAutoConnectSetting::StackableBeltTier;
+        case EAutoConnectSetting::Enabled: return EAutoConnectSetting::PipeTierMain;
+        case EAutoConnectSetting::HypertubeEnabled: return EAutoConnectSetting::HypertubeRoutingMode;
+        case SFPipeTierSettings::SupportControl:
+            if (Walk->GetConveyanceType() == ESFWalkConveyanceType::Pipe) return EAutoConnectSetting::PipeTierMain;
+            break;
+        default: break;
+        }
+        return Setting;
+    }
+
+    // The previous hologram may have left the HUD on a junction's Main tier.
+    if (Setting == EAutoConnectSetting::PipeTierMain && AutoConnectService
+        && (AutoConnectService->IsPipeSupportHologram(ActiveHologram.Get())
+            || USFAutoConnectService::IsPassthroughPipeHologram(ActiveHologram.Get())))
+    {
+        return SFPipeTierSettings::SupportControl;
+    }
+    return Setting;
+}
+
 void USFSubsystem::AdjustAutoConnectSetting(int32 Delta)
 {
+    const EAutoConnectSetting Selectable = ResolveSelectableAutoConnectSetting(CurrentAutoConnectSetting);
+    if (Selectable != CurrentAutoConnectSetting)
+    {
+        CurrentAutoConnectSetting = Selectable;
+        UpdateCounterDisplay();
+        return;
+    }
+
     // Mark settings as modified (initialized) when user makes changes
     AutoConnectRuntimeSettings.bInitialized = true;
 
@@ -1420,13 +1406,11 @@ void USFSubsystem::AdjustAutoConnectSetting(int32 Delta)
 
 
     case EAutoConnectSetting::PipeTierMain:
-        // Cycle through 0 (Auto), 1 (Mk1), 2 (Mk2)
-        AutoConnectRuntimeSettings.PipeTierMain = FMath::Clamp(AutoConnectRuntimeSettings.PipeTierMain + Delta, 0, 2);
-        break;
-
     case EAutoConnectSetting::PipeTierToBuilding:
-        // Cycle through 0 (Auto), 1 (Mk1), 2 (Mk2)
-        AutoConnectRuntimeSettings.PipeTierToBuilding = FMath::Clamp(AutoConnectRuntimeSettings.PipeTierToBuilding + Delta, 0, 2);
+        {
+            int32& Tier = SFPipeTierSettings::Value(AutoConnectRuntimeSettings, CurrentAutoConnectSetting);
+            Tier = FMath::Clamp(Tier + Delta, 0, GetHighestUnlockedPipeTier(LastController.Get()));
+        }
         break;
 
     case EAutoConnectSetting::PipeIndicator:
@@ -1486,6 +1470,9 @@ void USFSubsystem::AdjustAutoConnectSetting(int32 Delta)
         // Cycle through 0 (Auto), 1 (X), 2 (Y), 3 (X+Y)
         AutoConnectRuntimeSettings.PowerGridAxis = FMath::Clamp(AutoConnectRuntimeSettings.PowerGridAxis + Delta, 0, 3);
         break;
+
+    case EAutoConnectSetting::PowerBuildingRange:
+        return; // This setting is edited only through the mod configuration.
 
     case EAutoConnectSetting::LiftUsageMode:
         AutoConnectRuntimeSettings.LiftUsageMode = (AutoConnectRuntimeSettings.LiftUsageMode + Delta % 3 + 3) % 3;
@@ -1605,10 +1592,15 @@ void USFSubsystem::AdjustAutoConnectSetting(int32 Delta)
 
 FString USFSubsystem::GetAutoConnectSettingDisplayString() const
 {
+    return GetAutoConnectSettingDisplayString(CurrentAutoConnectSetting);
+}
+
+FString USFSubsystem::GetAutoConnectSettingDisplayString(EAutoConnectSetting Setting) const
+{
     FString SettingName;
     FString SettingValue;
 
-    switch (CurrentAutoConnectSetting)
+    switch (Setting)
     {
     case EAutoConnectSetting::Enabled:
         // Context-aware display: show belt or pipe auto-connect status
@@ -1812,6 +1804,9 @@ FString USFSubsystem::GetAutoConnectSettingDisplayString() const
         SettingName = NSLOCTEXT("SmartFoundations", "ACSetting_ReservedSlots", "Reserved Slots").ToString();
         SettingValue = FString::Printf(TEXT("%d"), AutoConnectRuntimeSettings.PowerReserved);
         break;
+
+    case EAutoConnectSetting::PowerBuildingRange:
+        return FString::Printf(TEXT("Building Range: %dm"), FMath::RoundToInt(AutoConnectRuntimeSettings.PowerBuildingRange / 100.0f));
     }
 
     return FText::Format(NSLOCTEXT("SmartFoundations", "ACSetting_Summary", "{0}: {1}"), FText::FromString(SettingName), FText::FromString(SettingValue)).ToString();
@@ -1866,201 +1861,64 @@ bool USFSubsystem::IsCurrentHologramWalkable() const
 
 TArray<FString> USFSubsystem::GetDirtyAutoConnectSettings() const
 {
-	TArray<FString> DirtySettings;
-
-	if (!bConfigLoaded)
+	TArray<FString> Labels;
+	for (const EAutoConnectSetting Setting : GetDirtyAutoConnectSettingIds())
 	{
-		return DirtySettings; // No config to compare against
+		Labels.Add(GetAutoConnectSettingDisplayString(Setting));
+	}
+	return Labels;
+}
+
+TArray<USFSubsystem::EAutoConnectSetting> USFSubsystem::GetDirtyAutoConnectSettingIds() const
+{
+	TArray<EAutoConnectSetting> DirtySettings;
+
+	AFGHologram* Hologram = GetActiveHologram();
+	if (!bConfigLoaded || !Hologram || !AutoConnectService)
+	{
+		return DirtySettings;
 	}
 
-	// Determine hologram type to filter relevant settings
-	bool bIsPipeJunction = false;
-	bool bIsDistributor = false;
-	bool bIsPowerPole = false;
-	bool bIsStackableSupport = false;   // belt supports (stackable/ceiling/wall/regular conveyor pole)
-	bool bIsPipeSupport = false;        // #403: pipe supports (stackable/regular/wall) → show PIPE settings
-	bool bIsPassthroughPipe = false;
-	bool bIsStackableHypertube = false; // #405: hypertube supports → show HYPERTUBE settings
-	if (ActiveHologram.IsValid() && AutoConnectService)
+	const auto AddIf = [&](bool bDirty, EAutoConnectSetting Setting)
 	{
-		AFGHologram* Hologram = ActiveHologram.Get();
-		bIsPipeJunction = AutoConnectService->IsPipelineJunctionHologram(Hologram);
-		bIsDistributor = AutoConnectService->IsDistributorHologram(Hologram);
-		bIsPowerPole = AutoConnectService->IsPowerPoleHologram(Hologram);
-		bIsStackableSupport = USFAutoConnectService::IsBeltSupportHologram(Hologram);
-		bIsPipeSupport = AutoConnectService->IsPipeSupportHologram(Hologram);
-		bIsPassthroughPipe = USFAutoConnectService::IsPassthroughPipeHologram(Hologram);
-		bIsStackableHypertube = USFAutoConnectService::IsHypertubeAutoConnectSupportHologram(Hologram);
+		if (bDirty) DirtySettings.Add(Setting);
+	};
+	const FAutoConnectRuntimeSettings& Runtime = AutoConnectRuntimeSettings;
+	const FSmart_ConfigStruct& Config = CachedConfig;
+	const bool bBeltSupport = USFAutoConnectService::IsBeltSupportHologram(Hologram);
+
+	if (AutoConnectService->IsPipelineJunctionHologram(Hologram)
+		|| USFAutoConnectService::IsPassthroughPipeHologram(Hologram) || AutoConnectService->IsPipeSupportHologram(Hologram))
+	{
+		AddIf(Runtime.bPipeAutoConnectEnabled != Config.bPipeAutoConnectEnabled, EAutoConnectSetting::Enabled);
+		AddIf(Runtime.PipeTierMain != Config.PipeLevelMain, EAutoConnectSetting::PipeTierMain);
+		AddIf(Runtime.PipeTierToBuilding != Config.PipeLevelToBuilding, EAutoConnectSetting::PipeTierToBuilding);
+		AddIf(Runtime.bPipeIndicator != Config.PipeIndicator, EAutoConnectSetting::PipeIndicator);
+		AddIf(Runtime.LiftUsageMode != Config.LiftUsageMode, EAutoConnectSetting::LiftUsageMode);
+		AddIf(Runtime.PipeRoutingMode != Config.PipeRoutingMode, EAutoConnectSetting::PipeRoutingMode);
 	}
-
-	// CRITICAL FIX: Only show settings relevant to current hologram type
-	// Pipe junctions should only show pipe settings, distributors should only show belt settings
-
-	if (bIsPipeJunction || bIsPassthroughPipe || bIsPipeSupport)
+	else if (AutoConnectService->IsDistributorHologram(Hologram) || bBeltSupport)
 	{
-		// Pipe junction, floor hole passthrough, or pipe support (#403): Show pipe-related settings
-		if (AutoConnectRuntimeSettings.bPipeAutoConnectEnabled != CachedConfig.bPipeAutoConnectEnabled)
-		{
-			DirtySettings.Add(FString::Printf(TEXT("Pipe Auto-Connect: %s"),
-				AutoConnectRuntimeSettings.bPipeAutoConnectEnabled ? TEXT("ON") : TEXT("OFF")));
-		}
-
-		if (AutoConnectRuntimeSettings.PipeTierMain != CachedConfig.PipeLevelMain)
-		{
-			const FString TierText = (AutoConnectRuntimeSettings.PipeTierMain == 0) ?
-				TEXT("Auto") : FString::Printf(TEXT("Mk%d"), AutoConnectRuntimeSettings.PipeTierMain);
-			DirtySettings.Add(FString::Printf(TEXT("Pipe Tier (Main): %s"), *TierText));
-		}
-
-		if (AutoConnectRuntimeSettings.PipeTierToBuilding != CachedConfig.PipeLevelToBuilding)
-		{
-			const FString TierText = (AutoConnectRuntimeSettings.PipeTierToBuilding == 0) ?
-				TEXT("Auto") : FString::Printf(TEXT("Mk%d"), AutoConnectRuntimeSettings.PipeTierToBuilding);
-			DirtySettings.Add(FString::Printf(TEXT("Pipe Tier (To Building): %s"), *TierText));
-		}
-
-		if (AutoConnectRuntimeSettings.bPipeIndicator != CachedConfig.PipeIndicator)
-		{
-			DirtySettings.Add(FString::Printf(TEXT("Pipe Style: %s"),
-				AutoConnectRuntimeSettings.bPipeIndicator ? TEXT("Normal") : TEXT("Clean")));
-		}
-
-		if (AutoConnectRuntimeSettings.LiftUsageMode != CachedConfig.LiftUsageMode)
-		{
-			const TCHAR* Names[] = { TEXT("Belts Only"), TEXT("Lift at Distributor"), TEXT("Lift at Building") };
-			DirtySettings.Add(FString::Printf(TEXT("Factory Connection: %s"), Names[FMath::Clamp(AutoConnectRuntimeSettings.LiftUsageMode, 0, 2)]));
-		}
-
-		// A non-default routing mode persists on the HUD like every other deviating setting.
-		// Strings MUST match GetAutoConnectSettingDisplayString (case PipeRoutingMode) so the
-		// active-setting '*' highlight lines up when cycling with Num0.
-		if (AutoConnectRuntimeSettings.PipeRoutingMode != CachedConfig.PipeRoutingMode)
-		{
-			FString RouteText;
-			switch (AutoConnectRuntimeSettings.PipeRoutingMode)
-			{
-			case 0: RouteText = TEXT("Auto"); break;
-			case 1: RouteText = TEXT("Auto 2D"); break;
-			case 2: RouteText = TEXT("Straight"); break;
-			case 3: RouteText = TEXT("Curve"); break;
-			case 4: RouteText = TEXT("Noodle"); break;
-			case 5: RouteText = TEXT("Horiz→Vert"); break;
-			default: RouteText = TEXT("Auto"); break;
-			}
-			DirtySettings.Add(FString::Printf(TEXT("Pipe Routing: %s"), *RouteText));
-		}
+		AddIf(Runtime.bEnabled != Config.bAutoConnectEnabled, EAutoConnectSetting::Enabled);
+		AddIf(Runtime.BeltTierMain != Config.BeltLevelMain,
+			bBeltSupport ? EAutoConnectSetting::StackableBeltTier : EAutoConnectSetting::BeltTierMain);
+		AddIf(Runtime.BeltTierToBuilding != Config.BeltLevelToBuilding, EAutoConnectSetting::BeltTierToBuilding);
+		AddIf(Runtime.bChainDistributors != Config.bAutoConnectDistributors, EAutoConnectSetting::ChainDistributors);
+		AddIf(Runtime.LiftUsageMode != Config.LiftUsageMode, EAutoConnectSetting::LiftUsageMode);
+		AddIf(Runtime.BeltRoutingMode != Config.BeltRoutingMode, EAutoConnectSetting::BeltRoutingMode);
 	}
-	else if (bIsDistributor || bIsStackableSupport)
+	else if (AutoConnectService->IsPowerPoleHologram(Hologram))
 	{
-		// Distributor: Show only belt-related settings
-		if (AutoConnectRuntimeSettings.bEnabled != CachedConfig.bAutoConnectEnabled)
-		{
-			DirtySettings.Add(FString::Printf(TEXT("Belt Auto-Connect: %s"),
-				AutoConnectRuntimeSettings.bEnabled ? TEXT("ON") : TEXT("OFF")));
-		}
-
-		if (AutoConnectRuntimeSettings.BeltTierMain != CachedConfig.BeltLevelMain)
-		{
-			const FString TierText = (AutoConnectRuntimeSettings.BeltTierMain == 0) ?
-				TEXT("Auto") : FString::Printf(TEXT("Mk%d"), AutoConnectRuntimeSettings.BeltTierMain);
-			DirtySettings.Add(FString::Printf(TEXT("Belt Tier (Main): %s"), *TierText));
-		}
-
-		if (AutoConnectRuntimeSettings.BeltTierToBuilding != CachedConfig.BeltLevelToBuilding)
-		{
-			const FString TierText = (AutoConnectRuntimeSettings.BeltTierToBuilding == 0) ?
-				TEXT("Auto") : FString::Printf(TEXT("Mk%d"), AutoConnectRuntimeSettings.BeltTierToBuilding);
-			DirtySettings.Add(FString::Printf(TEXT("Belt Tier (To Building): %s"), *TierText));
-		}
-
-		if (AutoConnectRuntimeSettings.bChainDistributors != CachedConfig.bAutoConnectDistributors)
-		{
-			DirtySettings.Add(FString::Printf(TEXT("Chain Distributors: %s"),
-				AutoConnectRuntimeSettings.bChainDistributors ? TEXT("ON") : TEXT("OFF")));
-		}
-
-		if (AutoConnectRuntimeSettings.LiftUsageMode != CachedConfig.LiftUsageMode)
-		{
-			const TCHAR* Names[] = { TEXT("Belts Only"), TEXT("Lift at Distributor"), TEXT("Lift at Building") };
-			DirtySettings.Add(FString::Printf(TEXT("Factory Connection: %s"), Names[FMath::Clamp(AutoConnectRuntimeSettings.LiftUsageMode, 0, 2)]));
-		}
-
-		// A non-default routing mode persists on the HUD like every other deviating setting.
-		// Strings MUST match GetAutoConnectSettingDisplayString (case BeltRoutingMode).
-		if (AutoConnectRuntimeSettings.BeltRoutingMode != CachedConfig.BeltRoutingMode)
-		{
-			FString RouteText;
-			switch (AutoConnectRuntimeSettings.BeltRoutingMode)
-			{
-			case 0: RouteText = TEXT("Default"); break;
-			case 1: RouteText = TEXT("Curve"); break;
-			case 2: RouteText = TEXT("Straight"); break;
-			default: RouteText = TEXT("Default"); break;
-			}
-			DirtySettings.Add(FString::Printf(TEXT("Belt Routing: %s"), *RouteText));
-		}
+		AddIf(Runtime.bConnectPower != Config.bPowerAutoConnectEnabled, EAutoConnectSetting::PowerEnabled);
+		AddIf(Runtime.PowerReserved != Config.PowerConnectReserved, EAutoConnectSetting::PowerReserved);
+		AddIf(Runtime.PowerGridAxis != Config.PowerConnectMode, EAutoConnectSetting::PowerGridAxis);
+		const int32 RangeMeters = FMath::RoundToInt(Runtime.PowerBuildingRange / 100.0f);
+		AddIf(RangeMeters != Config.PowerConnectRange, EAutoConnectSetting::PowerBuildingRange);
 	}
-	else if (bIsPowerPole)
+	else if (USFAutoConnectService::IsHypertubeAutoConnectSupportHologram(Hologram))
 	{
-		// Power pole: Show only power-related settings
-		if (AutoConnectRuntimeSettings.bConnectPower != CachedConfig.bPowerAutoConnectEnabled)
-		{
-			DirtySettings.Add(FString::Printf(TEXT("Power Auto-Connect: %s"),
-				AutoConnectRuntimeSettings.bConnectPower ? TEXT("ON") : TEXT("OFF")));
-		}
-
-		if (AutoConnectRuntimeSettings.PowerReserved != CachedConfig.PowerConnectReserved)
-		{
-			DirtySettings.Add(FString::Printf(TEXT("Reserved Slots: %d"), AutoConnectRuntimeSettings.PowerReserved));
-		}
-
-		if (AutoConnectRuntimeSettings.PowerGridAxis != CachedConfig.PowerConnectMode)
-		{
-			FString AxisText;
-			switch (AutoConnectRuntimeSettings.PowerGridAxis)
-			{
-			case 0: AxisText = TEXT("Auto"); break;
-			case 1: AxisText = TEXT("X"); break;
-			case 2: AxisText = TEXT("Y"); break;
-			case 3: AxisText = TEXT("X+Y"); break;
-			default: AxisText = TEXT("Auto"); break;
-			}
-			DirtySettings.Add(FString::Printf(TEXT("Grid Axis: %s"), *AxisText));
-		}
-
-		// Building range is config-only, but we can show if runtime value differs
-		// Convert both to meters for comparison (runtime is in cm, config is in meters)
-		int32 RuntimeRangeMeters = FMath::RoundToInt(AutoConnectRuntimeSettings.PowerBuildingRange / 100.0f);
-		if (RuntimeRangeMeters != CachedConfig.PowerConnectRange)
-		{
-			DirtySettings.Add(FString::Printf(TEXT("Building Range: %dm"), RuntimeRangeMeters));
-		}
-	}
-	else if (bIsStackableHypertube)
-	{
-		// Hypertube supports (#405): show only hypertube settings (enable + routing).
-		// Strings MUST match GetAutoConnectSettingDisplayString so the active-setting highlight lines up.
-		if (AutoConnectRuntimeSettings.bHypertubeAutoConnectEnabled != CachedConfig.bHypertubeAutoConnectEnabled)
-		{
-			DirtySettings.Add(FString::Printf(TEXT("Hypertube AC: %s"),
-				AutoConnectRuntimeSettings.bHypertubeAutoConnectEnabled ? TEXT("ON") : TEXT("OFF")));
-		}
-
-		if (AutoConnectRuntimeSettings.HypertubeRoutingMode != CachedConfig.HypertubeRoutingMode)
-		{
-			FString RouteText;
-			switch (AutoConnectRuntimeSettings.HypertubeRoutingMode)
-			{
-			case 0: RouteText = TEXT("Auto"); break;
-			case 1: RouteText = TEXT("Auto 2D"); break;
-			case 2: RouteText = TEXT("Straight"); break;
-			case 3: RouteText = TEXT("Curve"); break;
-			case 4: RouteText = TEXT("Noodle"); break;
-			case 5: RouteText = TEXT("Horiz→Vert"); break;
-			default: RouteText = TEXT("Auto"); break;
-			}
-			DirtySettings.Add(FString::Printf(TEXT("Hypertube Routing: %s"), *RouteText));
-		}
+		AddIf(Runtime.bHypertubeAutoConnectEnabled != Config.bHypertubeAutoConnectEnabled, EAutoConnectSetting::HypertubeEnabled);
+		AddIf(Runtime.HypertubeRoutingMode != Config.HypertubeRoutingMode, EAutoConnectSetting::HypertubeRoutingMode);
 	}
 
 	return DirtySettings;

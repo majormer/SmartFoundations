@@ -89,6 +89,13 @@ bool FSFConveyorBeltPlan::HasBelts(const FSFScalingSpec& Spec)
     return Spec.ConduitPlan.ContainsByPredicate([](const FSFConduitPlanEntry& E) { return IsBelt(E); });
 }
 
+bool FSFConveyorBeltPlan::MatchesPreviewQuote(const FSFScalingSpec& Spec, const TArray<FItemAmount>& DaisyChainCost)
+{
+    TArray<FItemAmount> PlannedCost;
+    return SFScalingSpecExpansion::TryBuildConduitPlanCost(Spec, DaisyChainCost, PlannedCost)
+        && SameCost(PlannedCost, Spec.ConduitPlanCost);
+}
+
 bool FSFConveyorBeltPlan::Prepare(AFGHologram* Root, const FSFScalingSpec& Input, bool bReconstruct)
 {
     if (!IsInGameThread() || RequestDepth <= 0 || !IsValid(Root) || !Root->HasAuthority()
@@ -111,7 +118,6 @@ bool FSFConveyorBeltPlan::Prepare(AFGHologram* Root, const FSFScalingSpec& Input
         return false;
     };
     FSFScalingSpec Spec = Input;
-    TArray<FItemAmount> QuotedEntries;
     for (const auto& Entry : Spec.ConduitPlan)
     {
         if (!Entry.HasBoundedConveyorIntent())
@@ -119,9 +125,7 @@ bool FSFConveyorBeltPlan::Prepare(AFGHologram* Root, const FSFScalingSpec& Input
                 static_cast<int32>(Entry.Kind), Entry.bExactConveyorEndpoints, *GetNameSafe(Entry.BuildClass.Get()), *GetNameSafe(Entry.Recipe.Get()),
                 Entry.ConveyorFrom.bPresent, Entry.ConveyorFrom.IsBounded(), Entry.ConveyorTo.bPresent, Entry.ConveyorTo.IsBounded(),
                 Entry.SplinePoints.Num(), Entry.Cost.Num(), !Entry.Location.ContainsNaN() && !Entry.Rotation.ContainsNaN()));
-        QuotedEntries.Append(Entry.Cost);
     }
-    if (!SameCost(QuotedEntries, Spec.ConduitPlanCost)) return Reject(TEXT("aggregate_entry_quote_mismatch"));
     if (bReconstruct)
     {
         if (!Spec.bValid || Spec.BuildClass != Root->GetBuildClass()) return Reject(TEXT("authority_grid_intent_unavailable"));
@@ -145,6 +149,13 @@ bool FSFConveyorBeltPlan::Prepare(AFGHologram* Root, const FSFScalingSpec& Input
                 Entry.ConveyorFrom.AddPreviewWorldOffset(Shift); Entry.ConveyorTo.AddPreviewWorldOffset(Shift);
             }
         }
+    }
+    // The preview total includes lift routes and Blueprint seams outside ConduitPlan.
+    // For a remote player, measure daisy-chain spans on the authority grid using that player's settings.
+    const auto DaisyChainCost = SFScalingSpecExpansion::GetScaleDaisyChainPowerCost(Root, bReconstruct ? &Spec : nullptr);
+    if (!MatchesPreviewQuote(Spec, DaisyChainCost)) return Reject(TEXT("aggregate_entry_quote_mismatch"));
+    if (bReconstruct)
+    {
         const int32 Made = SFScalingSpecExpansion::SpawnConduitPlanChildren(Root, Spec);
         int32 Expected = 0;
         for (const auto& E : Spec.ConduitPlan) Expected += E.Kind != ESFConduitPlanKind::Wire;
@@ -205,6 +216,9 @@ bool FSFConveyorBeltPlan::Prepare(AFGHologram* Root, const FSFScalingSpec& Input
     auto* State = Prepared.Find(Root);
     if (!State || State->World.Get() != Root->GetWorld()) return Reject(TEXT("authority_plan_lifetime_changed"));
     State->Belts = MoveTemp(Belts);
+    // Daisy-chain wires have no priced hologram in either tree. Replay other wire costs only
+    // when reconstruction deferred those children. Native GetCost already includes each lift.
+    State->DeferredWireCost = DaisyChainCost;
     if (bReconstruct) for (const auto& E : Spec.ConduitPlan)
         if (E.Kind == ESFConduitPlanKind::Wire) State->DeferredWireCost.Append(E.Cost);
     State->bReady = true;

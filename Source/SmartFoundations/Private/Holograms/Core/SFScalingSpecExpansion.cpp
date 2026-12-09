@@ -167,7 +167,7 @@ bool CaptureScalingSpec(AFGHologram* Hologram, FSFScalingSpec& OutSpec)
 	const FSFBuildableSizeProfile Profile = USFBuildableSizeRegistry::GetProfile(Hologram->GetBuildClass());
 
 	OutSpec.Counters = Counters;
-	OutSpec.ItemSize = Profile.DefaultSize;
+	OutSpec.ItemSize = SFScalingFootprint::MeasureUnprofiledFactory(Hologram).Get(Profile.DefaultSize);
 	// Preview and authority use the same selected beam geometry and surface-attachment footprint.
 	SFScalingFootprint::TryGetDimensions(Hologram, OutSpec.ItemSize);
 	OutSpec.AnchorOffset = Profile.AnchorOffset;
@@ -582,6 +582,8 @@ void BeginDeferredSpecExpansion(AFGHologram* Parent, const FSFScalingSpec& Spec,
 	TSharedPtr<FSFDeferredSpecJob> Job = MakeShared<FSFDeferredSpecJob>();
 	Job->World = World;
 	Job->Spec = Spec;
+	// Resolve from the authority's parent once per job, including older clients' default pitch.
+	Job->Spec.ItemSize = SFScalingFootprint::MeasureUnprofiledFactory(Parent).Get(Spec.ItemSize);
 	Job->Recipe = Recipe;
 	Job->ConstructionID = ConstructionID;
 	Job->ParentLoc = Parent->GetActorLocation();
@@ -637,6 +639,7 @@ int32 ExpandScalingSpecIntoChildren(AFGHologram* Parent, const FSFScalingSpec& S
 	const FSFCounterState& C = Spec.Counters;
 	const FVector ParentLoc = Parent->GetActorLocation();
 	const FRotator ParentRot = Parent->GetActorRotation();
+	const FVector ItemSize = SFScalingFootprint::MeasureUnprofiledFactory(Parent).Get(Spec.ItemSize);
 
 	const int32 NX = FMath::Max(1, FMath::Abs(C.GridCounters.X));
 	const int32 NY = FMath::Max(1, FMath::Abs(C.GridCounters.Y));
@@ -683,7 +686,7 @@ int32 ExpandScalingSpecIntoChildren(AFGHologram* Parent, const FSFScalingSpec& S
 				// grid children sank half-height while the parent sat correctly.
 				FVector CellLoc = Calc.CalculateChildPosition(
 					GX, GY, GZ, ParentLoc, ParentRot,
-					Spec.ItemSize, C, LinearIndex, FVector::ZeroVector, Parent->GetBuildClass());
+					ItemSize, C, LinearIndex, FVector::ZeroVector, Parent->GetBuildClass());
 				++LinearIndex;
 
 				// [#168-MP] Blueprint copies: RECONSTRUCT the client preview's exact cell position
@@ -950,33 +953,39 @@ int32 ExpandScalingSpecIntoChildren(AFGHologram* Parent, const FSFScalingSpec& S
 	return SpawnedChildren;
 }
 
-// Merge one preview's cost items into the plan's aggregated cost (per item class).
-static void SF_MergePlanCost(FSFScalingSpec& Spec, const TArray<FItemAmount>& Items)
+bool TryBuildConduitPlanCost(const FSFScalingSpec& Spec, const TArray<FItemAmount>& DaisyChainCost,
+	TArray<FItemAmount>& OutCost)
 {
-	for (const FItemAmount& Item : Items)
+	OutCost.Reset();
+	TArray<FItemAmount> Total;
+	auto AddCost = [&Total](const TArray<FItemAmount>& Items)
 	{
-		bool bMerged = false;
-		for (FItemAmount& Existing : Spec.ConduitPlanCost)
+		for (const FItemAmount& Item : Items)
 		{
-			if (Existing.ItemClass == Item.ItemClass)
+			if (!Item.ItemClass || Item.Amount < 0) return false;
+			if (auto* Existing = Total.FindByPredicate([&](const FItemAmount& Row) { return Row.ItemClass == Item.ItemClass; }))
 			{
-				Existing.Amount += Item.Amount;
-				bMerged = true;
-				break;
+				if (Item.Amount > MAX_int32 - Existing->Amount) return false;
+				Existing->Amount += Item.Amount;
 			}
+			else Total.Add(Item);
 		}
-		if (!bMerged)
-		{
-			Spec.ConduitPlanCost.Add(Item);
-		}
-	}
+		return true;
+	};
+	for (const auto& Entry : Spec.ConduitPlan) if (!AddCost(Entry.Cost)) return false;
+	for (const auto& Route : Spec.LiftRoutes) if (!AddCost(Route.Cost)) return false;
+	for (const auto& Seam : Spec.BlueprintLiftSeams) if (!AddCost(Seam.Cost)) return false;
+	for (const auto& Seam : Spec.BlueprintVehicleSeams) if (!AddCost(Seam.Cost)) return false;
+	if (!AddCost(Spec.BlueprintRailCost) || !AddCost(DaisyChainCost)) return false;
+	OutCost = MoveTemp(Total);
+	return true;
 }
 
-void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
+bool CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
 {
 	if (!Hologram)
 	{
-		return;
+		return false;
 	}
 
 	// All Smart auto-connect previews are TAGGED holograms somewhere in the parent's DESCENDANT
@@ -1129,13 +1138,16 @@ void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
 		Entry.Location = Child->GetActorLocation();
 		Entry.Rotation = Child->GetActorRotation();
 
-		// Exact vanilla preview cost, merged per item class. Charged by the server's GetCost hook
-		// alongside the cell-scaled grid cost.
-		SF_MergePlanCost(InOutSpec, Entry.Cost);
-
 		++PerKind[(int32)Entry.Kind];
 		InOutSpec.ConduitPlan.Add(MoveTemp(Entry));
 	}
+
+	SFLiftRoutePlan::Capture(Hologram, InOutSpec.LiftRoutes);
+	FSFBlueprintLiftSeams::Capture(Hologram, InOutSpec);
+	FSFBlueprintRailSeams::Capture(Hologram, InOutSpec.BlueprintRailSeams, InOutSpec.BlueprintRailCost);
+	FSFBlueprintVehicleSeams::Capture(Hologram, InOutSpec.BlueprintVehicleSeams);
+	if (!TryBuildConduitPlanCost(InOutSpec, GetScaleDaisyChainPowerCost(Hologram), InOutSpec.ConduitPlanCost))
+		return false;
 
 	if (InOutSpec.ConduitPlan.Num() > 0)
 	{
@@ -1144,19 +1156,11 @@ void CaptureConduitPlan(AFGHologram* Hologram, FSFScalingSpec& InOutSpec)
 			PerKind[0], PerKind[1], PerKind[2], PerKind[3], PerKind[4], InOutSpec.ConduitPlanCost.Num());
 	}
 
-	SFLiftRoutePlan::Capture(Hologram, InOutSpec.LiftRoutes);
-    FSFBlueprintLiftSeams::Capture(Hologram, InOutSpec);
-    for (const auto& Route : InOutSpec.BlueprintLiftSeams) SF_MergePlanCost(InOutSpec, Route.Cost);
-    FSFBlueprintRailSeams::Capture(Hologram, InOutSpec.BlueprintRailSeams, InOutSpec.BlueprintRailCost);
-    SF_MergePlanCost(InOutSpec, InOutSpec.BlueprintRailCost);
-    FSFBlueprintVehicleSeams::Capture(Hologram, InOutSpec.BlueprintVehicleSeams);
-    for (const auto& Route : InOutSpec.BlueprintVehicleSeams) SF_MergePlanCost(InOutSpec, Route.Cost);
-	for (const auto& Route : InOutSpec.LiftRoutes) SF_MergePlanCost(InOutSpec, Route.Cost);
-	SF_MergePlanCost(InOutSpec, GetScaleDaisyChainPowerCost(Hologram));
 	if (USFSubsystem* SS = Hologram ? USFSubsystem::Get(Hologram->GetWorld()) : nullptr)
 	{
 		InOutSpec.bScaleDaisyChainPower = SS->GetAutoConnectRuntimeSettings().bScaleDaisyChainPower;
 	}
+	return true;
 }
 
 namespace
@@ -1344,11 +1348,18 @@ bool HasScaleDaisyChainRow(const UClass* BuildClass, const FSFCounterState& Coun
 	return FMath::Abs(SF_IsWallFloodlightRow(BuildClass) ? Counters.GridCounters.Y : Counters.GridCounters.X) >= 2;
 }
 
-TArray<FItemAmount> GetScaleDaisyChainPowerCost(AFGHologram* Parent)
+static void CollectScaleDaisySpans(AFGHologram* Parent, const FSFCounterState& Counters, TArray<TPair<FVector, FVector>>& OutSpans);
+
+TArray<FItemAmount> GetScaleDaisyChainPowerCost(AFGHologram* Parent, const FSFScalingSpec* Staged)
 {
 	TArray<FItemAmount> Cost;
 	TArray<TPair<FVector, FVector>> Spans;
-	GetScaleDaisyChainPowerSpans(Parent, Spans);
+	if (Staged)
+	{
+		if (Staged->bScaleDaisyChainPower && Parent)
+			CollectScaleDaisySpans(Parent, Staged->Counters, Spans);
+	}
+	else GetScaleDaisyChainPowerSpans(Parent, Spans);
 	for (const TPair<FVector, FVector>& Span : Spans)
 	{
 		SF_AddScaleDaisyCableCost(FVector::Dist(Span.Key, Span.Value), Cost);
@@ -1361,15 +1372,17 @@ void GetScaleDaisyChainPowerSpans(AFGHologram* Parent, TArray<TPair<FVector, FVe
 	OutSpans.Reset();
 	USFSubsystem* SS = Parent ? USFSubsystem::Get(Parent->GetWorld()) : nullptr;
 	const bool bRequested = SS && SS->GetAutoConnectRuntimeSettings().bScaleDaisyChainPower;
-	if (!bRequested || !SS->IsScaleDaisyChainAvailable(Parent) || SS->IsExtendModeActive())
+	if (bRequested && !SS->IsExtendModeActive())
 	{
-		return;
+		CollectScaleDaisySpans(Parent, SS->GetCounterState(), OutSpans);
 	}
+}
 
-	const FSFCounterState Counters = SS->GetCounterState();
+static void CollectScaleDaisySpans(AFGHologram* Parent, const FSFCounterState& Counters, TArray<TPair<FVector, FVector>>& OutSpans)
+{
 	UClass* BuildClass = Parent->GetBuildClass();
 	// Wall floodlights scale laterally along their mounting surface.
-	if (!HasScaleDaisyChainRow(BuildClass, Counters))
+	if (!HasScaleDaisyChainRow(BuildClass, Counters) || !IsScaleDaisyChainAvailable(BuildClass, Parent->GetWorld()))
 	{
 		return;
 	}

@@ -568,7 +568,7 @@ SetPlacementMaterialState (27–362); `Construct` (363–620, 257); `GetCost` (6
 
 ## SFUpgradeExecutionService.cpp (live 2,537) — advances criterion #5
 
-Fn map (live): lifecycle/timer (Init/Cleanup/Tick/`ProcessUpgradeTimer`/`StartUpgrade` 116–250/
+Historical function map: lifecycle (Init/Cleanup/`StartUpgrade` 116–250/
 `CancelUpgrade`); target-gather (`GatherUpgradeTargets` 276–441, `NormalizeConveyorUpgradeTargets`
 442–539, `CollectConnectedConveyorCohort`, `ConveyorIntersectsRadius`, `ConveyorFullyInsideRadius`
 540–647); `GetTargetRecipeForBuildable` (623); **`ProcessSingleUpgrade` (648–1625, 977!)**;
@@ -588,9 +588,8 @@ Fn map (live): lifecycle/timer (Init/Cleanup/Tick/`ProcessUpgradeTimer`/`StartUp
 - Extraction approach: careful move; helper takes back-ref to the service (for the target list) or
   the manifests pass by value. Forwarders on the service.
 - Hidden helpers: `[VERIFY]` anon-namespace.
-- Runtime coupling (SMOKE-CRITICAL): the WHOLE point of batch-repair is FRAME-ORDER — save
-  connection refs BEFORE buildables are destroyed, fix AFTER respawn (across the upgrade timer
-  ticks in `ProcessUpgradeTimer`). Extremely tick-order sensitive. Smoke: upgrade a connected
+- Batch repair captures connections before destruction and restores them after replacement
+  in the same synchronous upgrade. Smoke: upgrade a connected
   belt+pipe network (radius + entire-map), verify all connections survive the destroy/respawn.
 - Size delta: −~600; SFUpgradeExecutionService.cpp → ~1,937 (<2k ✓).
 - Depends on: none. `ProcessSingleUpgrade` (977) stays but file is now <2k; optional later

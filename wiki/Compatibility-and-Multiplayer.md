@@ -4,7 +4,7 @@ Smart! is designed to be save-friendly. It places normal Satisfactory buildings 
 
 ## Supported Game Version
 
-Smart! 35.1.7 targets **Satisfactory 1.2.5.1 / CL 520140 or newer** and **SML 3.12.1**. Update the game and mod loader before installing. Older game builds are unsupported.
+Smart! 35.1.8 targets **Satisfactory 1.2.5.1 / CL 520140 or newer** and **SML 3.12.1**. Update the game and mod loader before installing. Older game builds are unsupported.
 
 Smart Camera 2.0 and Smart! 35.1 must be updated as a compatible pair when both are installed. Camera also works alone; Smart's building tools do not require Camera. Camera preferences and HUD appearance belong to each local player, not everyone on the server.
 
@@ -50,4 +50,4 @@ Supported native placements retain Designer ownership so they are captured when 
 
 ---
 
-_Last updated: 2026-12-02 · Smart! v35.1.7 / Smart Camera v2.0.0_
+_Last updated: 2026-12-08 · Smart! v35.1.8 / Smart Camera v2.0.0_

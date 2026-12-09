@@ -18,6 +18,76 @@
 #include "Components/SizeBox.h"
 #include "Components/ComboBoxString.h"
 #include "Components/SpinBox.h"
+#include "Features/Restore/SFPresetFileFixture.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFPresetOverwriteWorkflowTest, "SmartFoundations.Interface.PresetOverwrite",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSFPresetOverwriteWorkflowTest::RunTest(const FString&)
+{
+    auto* Subsystem = NewObject<USFSubsystem>();
+    auto* Service = Subsystem->GetRestoreService();
+    if (!TestNotNull(TEXT("Panel restore service"), Service)) return false;
+    FSFPresetFileFixture Files(*Service);
+    if (!TestTrue(TEXT("Isolated empty preset directory"), Files.bReady)) return false;
+    auto* Panel = NewObject<USmartSettingsFormWidget>();
+    Panel->WidgetTree = NewObject<UWidgetTree>(Panel);
+    Panel->CachedSubsystem = Subsystem;
+    Panel->PresetNameInput = NewObject<UEditableTextBox>(Panel);
+    Panel->PresetDescriptionInput = NewObject<UEditableTextBox>(Panel);
+    Panel->PresetDropdown = NewObject<UComboBoxString>(Panel);
+    Panel->PresetNameInput->SetText(FText::FromString(TEXT("Original")));
+    Panel->PresetDescriptionInput->SetText(FText::FromString(TEXT("Original description")));
+    Panel->OnSavePresetClicked();
+    TArray<uint8> OriginalBytes;
+    if (!TestTrue(TEXT("Saving a new name works without a confirmation dialog"), Files.Read(TEXT("Original"), OriginalBytes))) return false;
+    Panel->PresetDescriptionInput->SetText(FText::FromString(TEXT("Confirmed description")));
+
+    Panel->OnSavePresetClicked();
+    TestFalse(TEXT("Missing dialog leaves no confirmation pending"), Panel->HasPendingConfirmation());
+    TestTrue(TEXT("Missing dialog preserves original bytes"), Files.Matches(TEXT("Original"), OriginalBytes));
+    Panel->OnConfirmYesClicked();
+    TestTrue(TEXT("A late Yes cannot revive a missing dialog"), Files.Matches(TEXT("Original"), OriginalBytes));
+
+    Panel->ConfirmationSizeBox = NewObject<USizeBox>(Panel);
+    Panel->ConfirmationTitle = NewObject<UTextBlock>(Panel);
+    Panel->ConfirmationMessage = NewObject<UTextBlock>(Panel);
+    Panel->ConfirmNoButton = NewObject<UButton>(Panel);
+    Panel->OnUpdatePresetClicked();
+    TestFalse(TEXT("A dialog without a Yes button cannot authorize Update"), Panel->HasPendingConfirmation());
+    Panel->OnConfirmNoClicked();
+    Panel->ConfirmYesButton = NewObject<UButton>(Panel);
+
+    Panel->OnSavePresetClicked();
+    TestTrue(TEXT("An existing name opens the overwrite prompt"), Panel->HasPendingConfirmation());
+    Panel->OnConfirmNoClicked();
+    Panel->OnConfirmYesClicked();
+    TestTrue(TEXT("Cancel followed by a late Yes preserves original bytes"), Files.Matches(TEXT("Original"), OriginalBytes));
+
+    FSFRestorePreset Neighbor;
+    Neighbor.Name = TEXT("Neighbor");
+    if (!TestTrue(TEXT("Create a neighboring target"), Service->SavePreset(Neighbor))) return false;
+    TArray<uint8> NeighborBytes;
+    if (!TestTrue(TEXT("Read neighboring target"), Files.Read(Neighbor.Name, NeighborBytes))) return false;
+    Panel->PresetDropdown->AddOption(Neighbor.Name);
+    Panel->OnUpdatePresetClicked();
+    TestTrue(TEXT("Updating the selected grid requires confirmation"), Panel->HasPendingConfirmation());
+    Panel->PresetDropdown->SetSelectedOption(Neighbor.Name);
+    Panel->PresetDescriptionInput->SetText(FText::FromString(TEXT("A later draft")));
+    Panel->OnConfirmYesClicked();
+    bool bFound = false;
+    const auto Saved = Service->LoadPreset(TEXT("Original"), bFound);
+    TestTrue(TEXT("Original target remains loadable"), bFound);
+    TestEqual(TEXT("Yes applies the draft offered in the prompt"), Saved.Description, FString(TEXT("Confirmed description")));
+    TestTrue(TEXT("A changed selection never redirects the write"), Files.Matches(Neighbor.Name, NeighborBytes));
+
+    Panel->PresetDropdown->SetSelectedOption(TEXT("Original"));
+    Panel->OnUpdatePresetClicked();
+    TestTrue(TEXT("Fresh Update prompts again"), Panel->HasPendingConfirmation());
+    TestTrue(TEXT("Remove target while confirmation is pending"), Service->DeletePreset(TEXT("Original")));
+    Panel->OnConfirmYesClicked();
+    TestFalse(TEXT("A stale Yes cannot recreate a deleted target"), Service->PresetExists(TEXT("Original")));
+    return true;
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFTabbedRestoreDraftsTest, "SmartFoundations.Interface.TabbedRestoreDrafts", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 bool FSFTabbedRestoreDraftsTest::RunTest(const FString&)

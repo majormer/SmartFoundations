@@ -113,43 +113,39 @@ void FSFPipeAutoConnectManager::ProcessAllJunctions(AFGHologram* ParentJunctionH
 		return;
 	}
 
-	// [#500] Route-signature skip (#497 L1 analog, mirrors the belt orchestrator): the
-	// debounced eval fires repeatedly during a held drag and re-scores every junction against
-	// every candidate connector even when nothing moved. Skip when the parent transform + lock
-	// state, junction count, first/last junction positions (catches spacing/stagger moves at
-	// constant count), and pipe settings are unchanged. Existing previews stand.
+	// Skip the expensive port search on steady frames. Interior junctions can move or be
+	// replaced while the two ends stand still, and shared port claims depend on scan order.
 	{
 		const bool bParentLockedNow = ParentJunctionHologram->IsHologramLocked();
 		const float RangeNow = Subsystem->GetAutoConnectRuntimeSettings().NearbyLogisticsRange;
-		const FTransform ParentTransformNow = ParentJunctionHologram->GetActorTransform();
-		const FVector FirstLoc = AllJunctions[0] ? AllJunctions[0]->GetActorLocation() : FVector::ZeroVector;
-		const FVector LastLoc = AllJunctions.Last() ? AllJunctions.Last()->GetActorLocation() : FVector::ZeroVector;
+		bool bSameGrid = AllJunctions.Num() == LastEvaluatedJunctions.Num();
+		LastEvaluatedJunctions.SetNum(AllJunctions.Num(), EAllowShrinking::No);
 		uint32 NativeReservations = 0;
-		for (AFGHologram* Junction : AllJunctions)
+		for (int32 Index = 0; Index < AllJunctions.Num(); ++Index)
 		{
+			AFGHologram* Junction = AllJunctions[Index];
+			const FTransform Pose = Junction->GetActorTransform();
+			FEvaluatedJunction& Previous = LastEvaluatedJunctions[Index];
+			if (Previous.Junction.Get() != Junction || !Previous.Pose.TranslationEquals(Pose, 0.5f)
+				|| !Previous.Pose.RotationEquals(Pose) || !Previous.Pose.Scale3DEquals(Pose))
+			{
+				Previous = { Junction, Pose };
+				bSameGrid = false;
+			}
 			for (FName Port : FSFPipeConnectorFinder::GetNativeSnapReservations(Junction))
 				NativeReservations = HashCombine(NativeReservations, HashCombine(GetTypeHash(Junction), GetTypeHash(Port)));
 		}
 
-		if (bHasLastEvalSignature
-			&& AllJunctions.Num() == LastEvalJunctionCount
+		if (bSameGrid
 			&& bParentLockedNow == bLastEvalParentLocked
 			&& RangeNow == LastEvalLogisticsRange
-			&& NativeReservations == LastEvalNativeReservations
-			&& ParentTransformNow.Equals(LastEvalParentTransform, 0.5f)
-			&& FirstLoc.Equals(LastEvalFirstJunctionLoc, 0.5f)
-			&& LastLoc.Equals(LastEvalLastJunctionLoc, 0.5f))
+			&& NativeReservations == LastEvalNativeReservations)
 		{
 			UE_LOG(LogSmartAutoConnect, VeryVerbose, TEXT("🔧 PIPE: eval skipped - route signature unchanged (%d junctions)"), AllJunctions.Num());
 			return;
 		}
-		bHasLastEvalSignature = true;
 		LastEvalNativeReservations = NativeReservations;
-		LastEvalParentTransform = ParentTransformNow;
 		bLastEvalParentLocked = bParentLockedNow;
-		LastEvalJunctionCount = AllJunctions.Num();
-		LastEvalFirstJunctionLoc = FirstLoc;
-		LastEvalLastJunctionLoc = LastLoc;
 		LastEvalLogisticsRange = RangeNow;
 	}
 
@@ -157,7 +153,7 @@ void FSFPipeAutoConnectManager::ProcessAllJunctions(AFGHologram* ParentJunctionH
 	
 	// CRITICAL: Clean up pipe previews for junctions that no longer exist (removed children)
 	// This must happen while preview maps still have data (before any forced clear)
-	CleanupOrphanedPreviews(AllJunctions);
+	CleanupOrphanedPreviews(SeenJunctions);
 	
 	// CRITICAL FIX: Use persistent reservation map instead of creating a new local one each frame
 	// This prevents junctions from fighting over connectors and causing flickering
@@ -441,24 +437,6 @@ void FSFPipeAutoConnectManager::ProcessPipeJunctions(
 		UE_LOG(LogSmartAutoConnect, VeryVerbose, TEXT("PipeAutoConnectManager: Missing context for ProcessPipeJunctions"));
 		return;
 	}
-
-	// Check if junction has moved since last update
-	FTransform CurrentTransform = ParentJunctionHologram->GetActorTransform();
-	FTransform* LastTransform = LastJunctionTransforms.Find(ParentJunctionHologram);
-	
-	bool bJunctionMoved = false;
-	if (LastTransform)
-	{
-		FVector DeltaPos = CurrentTransform.GetLocation() - LastTransform->GetLocation();
-		if (DeltaPos.Size() > 1.0f) // Moved more than 1cm
-		{
-			bJunctionMoved = true;
-			UE_LOG(LogSmartAutoConnect, VeryVerbose, TEXT(" PIPE: Junction moved %.1f cm - updating preview"), DeltaPos.Size());
-		}
-	}
-	
-	// Store current transform
-	LastJunctionTransforms.Add(ParentJunctionHologram, CurrentTransform);
 
 	if (!FSFPipeConnectorFinder::IsPipelineJunctionHologram(ParentJunctionHologram))
 	{
@@ -1428,7 +1406,7 @@ void FSFPipeAutoConnectManager::ClearPipePreviews()
 	// The manager survives a clear. Its previous route signature no longer describes
 	// any previews, so an unchanged placement must be evaluated again after re-enabling
 	// Auto-Connect or changing its tier, style, or routing settings.
-	bHasLastEvalSignature = false;
+	LastEvaluatedJunctions.Reset();
 
 	UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE: Clearing all pipe children (%d building, %d buildingB, %d manifold, %d floorHole)"), 
 		BuildingPipeChildren.Num(), BuildingPipeChildrenB.Num(), ManifoldPipeChildren.Num(), FloorHolePipeChildren.Num());
@@ -1492,7 +1470,6 @@ void FSFPipeAutoConnectManager::ClearPipePreviews()
 	JunctionPipePreviews.Empty();
 	ManifoldPipePreviews.Empty();
 	
-	LastJunctionTransforms.Empty();  // Clear transform cache
 	ParentConnectorNames.Empty();
 	ParentConnectorNamesB.Empty();
 	ReservedConnectors.Empty();      // Clear persistent connector reservations
@@ -1551,6 +1528,11 @@ bool FSFPipeAutoConnectManager::CreatePipePreviewBetweenConnectors(
 }
 
 void FSFPipeAutoConnectManager::CleanupOrphanedPreviews(const TArray<AFGHologram*>& CurrentJunctions)
+{
+	CleanupOrphanedPreviews(TSet<AFGHologram*>(MakeArrayView(CurrentJunctions)));
+}
+
+void FSFPipeAutoConnectManager::CleanupOrphanedPreviews(const TSet<AFGHologram*>& CurrentJunctions)
 {
 	// Find and remove pipe children for junctions that no longer exist (removed children)
 	TArray<AFGHologram*> JunctionsToRemove;
@@ -1698,7 +1680,6 @@ void FSFPipeAutoConnectManager::CleanupOrphanedPreviews(const TArray<AFGHologram
 		ManifoldTargetJunctions.Remove(Junction);
 		JunctionPipePreviews.Remove(Junction);
 		ManifoldPipePreviews.Remove(Junction);
-		LastJunctionTransforms.Remove(Junction);
 		ParentConnectorNames.Remove(Junction);
 		ParentConnectorNamesB.Remove(Junction);
 		

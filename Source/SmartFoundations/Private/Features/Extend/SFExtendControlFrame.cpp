@@ -3,6 +3,7 @@
 #include "Features/Extend/SFExtendControlFrame.h"
 
 #include "Features/Extend/SFExtendCloneTopology.h"
+#include "Shared/SFGridArc.h"
 
 FSFExtendControlFrame FSFExtendControlFrame::FromState(const FSFCounterState& State)
 {
@@ -54,14 +55,11 @@ FSFExtendCellPlacement CalculateExtendCellPlacement(
     int32 LayerIndex)
 {
     const FSFExtendControlFrame Frame = FSFExtendControlFrame::FromState(State);
-    const float ChainDistance = FMath::Max(1.0f, BuildingSize.X + static_cast<float>(State.SpacingX));
+    const float ChainDistance = SFGridArc::ExtendChainPitch(State, BuildingSize);
     const float RowDistance = FMath::Max(1.0f, EffectiveRowHeight + static_cast<float>(State.SpacingY));
     const bool bRotationActive = !FMath::IsNearlyZero(State.RotationZ);
     const bool bRowsProgressRotation = State.RotationAxis == ESFScaleAxis::Y;
-    const float StepRadians = FMath::Abs(FMath::DegreesToRadians(State.RotationZ));
-    const float Radius = bRotationActive && StepRadians > KINDA_SMALL_NUMBER
-        ? ChainDistance / StepRadians
-        : 0.0f;
+    const float Radius = SFGridArc::RadiusFromPitch(ChainDistance, State.RotationZ);
     const float RotationSign = State.RotationZ >= 0.0f ? 1.0f : -1.0f;
 
     auto CalculateLocalCell = [&](int32 CellChain, int32 CellRow, FVector& OutLocation, float& OutYaw)

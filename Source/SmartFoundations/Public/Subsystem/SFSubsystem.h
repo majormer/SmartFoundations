@@ -8,7 +8,7 @@
 #include "InputActionValue.h"
 #include "Math/IntVector.h"
 
-// Type includes - needed for inline members (enums, structs used by value)
+#include "Core/Construction/SFStagedBuildCommits.h"
 #include "Features/Spacing/SFSpacingTypes.h"
 #include "Features/Scaling/SFScalingTypes.h"
 #include "Features/Arrows/FSFArrowTypes.h"
@@ -80,7 +80,6 @@ struct FSFRestoreAutoConnectState;
 
 // Smart! hologram forward declarations
 class ASFBuildableHologram;
-class ASFFactoryHologram;
 class ASFWireHologram;
 class ASFLogisticsHologram;
 class ASFFoundationHologram;
@@ -114,7 +113,20 @@ class SMARTFOUNDATIONS_API USFSubsystem : public UWorldSubsystem, public FTickab
     friend class FSFExtendAuthorityIsolationTest;
     friend class FSFWalkInputCleanupTest;
     friend class FSFWalkPanelRefreshTest;
+    friend class FSFWalkDetachedPreviewTest;
+    friend class FSFHudDaisyChainTest;
+    friend class FSFScalingSpacingControlsTest;
+    friend class FSFPipeControlUnlocksTest;
 	GENERATED_BODY()
+    friend class FSFPanelToggleCloseTest;
+#if WITH_DEV_AUTOMATION_TESTS
+    friend class FSFSupportPipeTierTest;
+    // An isolated Editor world has no SML settings store. Exercise both live input policies.
+    TOptional<bool> PlayerRelativeControlsForTest;
+    // The Editor SDK has no recipe manager. Exercise both sides of the player unlock queries.
+    TOptional<int32> HighestPipeTierForTest;
+    TOptional<bool> CleanPipesUnlockedForTest;
+#endif
 
 public:
     /** Ensure GridSpawnerService exists (lazy init) */
@@ -339,8 +351,9 @@ public:
 	UFUNCTION()
 	void OnToggleUpgradePanel();
 
-    /** Local interface tasks: 0 placement, 1 Walking, 2 Upgrade, 3 docked Restore. */
+    /** Local interface tasks: 0 Scaling, 1 Walking, 2 Upgrade, 3 Restore, 4 Extend. */
     bool CanNavigateInterfaceTask(int32 Task, FText* Reason = nullptr) const;
+    FText GetInterfaceNavigationBlockReason() const;
     FSFInterfaceCapabilities GetInterfaceCapabilities() const;
     bool IsWalkingOnlyContext() const;
     void NavigateInterfaceTask(int32 Task);
@@ -428,6 +441,8 @@ public:
 
   // Lightweight modal-state accessors for HUD service (implemented in .cpp due to forward declarations)
   bool IsSpacingModeActive() const;
+  /** Transform that owns the Scaling controls when keys overlap or a transform is latched. */
+  ESFLatchedTransformMode GetEffectiveScalingAdjustment() const;
   bool IsStepsModeActive() const;
   bool IsStaggerModeActive() const;
   bool IsRotationModeActive() const;
@@ -492,6 +507,9 @@ public:
 	/** Get Smart Walking service (#356) */
 	USFWalkService* GetWalkService() const { return WalkService; }
 
+	/** Visit preview actors owned by this build outside the native hologram child tree. */
+	bool VisitDetachedBuildPreviews(const AFGHologram* Root, TFunctionRef<bool(AFGHologram*)> Visit) const;
+
 	/** True while a Smart Walking Path is being steered. */
 	UFUNCTION(BlueprintCallable, Category = "Smart Walking")
 	bool IsWalkModeActive() const { return bWalkModeActive; }
@@ -539,8 +557,7 @@ public:
 	/** Check if Smart! is actively scaling (grid > 1x1x1) — any axis with abs > 1 */
 	bool IsSmartScalingActive() const
 	{
-		const FIntVector& G = GetCounterState().GridCounters;
-		return FMath::Abs(G.X) > 1 || FMath::Abs(G.Y) > 1 || FMath::Abs(G.Z) > 1;
+		return GetCounterState().HasExpandedGrid();
 	}
 
 	/** Get recipe management service */
@@ -598,7 +615,7 @@ public:
 	 * seam wiring (ASFConveyorBeltHologram::Construct's immediate 50cm scan). Both endpoints scan
 	 * for a nearby unconnected, direction-compatible pipe connector on an already-BUILT actor and
 	 * SetConnection, then the joined networks are merged + marked for rebuild so fluid flows.
-	 * Unlike RegisterPipeForDeferredWiring (next-tick timer + static queue, for the junction path's
+	 * Unlike RegisterPipeForDeferredWiring (next-tick queue in the current world, for the junction path's
 	 * unpredictable build order), the seam conduits construct AFTER every blueprint copy, so exact
 	 * in-frame wiring is both safe and more reliable — and it merges networks, which the deferred
 	 * path never does.
@@ -825,6 +842,10 @@ protected:
 	/** Timer for debounced recipe regeneration */
 	FTimerHandle RecipeRegenerationTimer;
 
+	void ProcessDeferredPipeWiring();
+	FTimerHandle DeferredPipeWiringTimer;
+	TArray<TWeakObjectPtr<AFGBuildablePipeline>> PendingDeferredPipes;
+
 	/** Timer for deferred power pole connections */
 	FTimerHandle PowerPoleDeferredTimer;
 
@@ -1001,6 +1022,8 @@ private:
 	 * DO NOT access individual counter variables directly!
 	 */
 	FSFCounterState CounterState;
+	void CommitCounterState(const FSFCounterState& NewState, bool bReconcileGridSize);
+	bool ApplyPlacementValueAdjust(int32 Steps, int32 Direction, bool bUseAxisOverride, ESFScaleAxis Axis, int32 AxisSign);
 
 public:
 	/** Get current counter state (read-only)
@@ -1030,6 +1053,10 @@ public:
 	
 	/** Update counter state and trigger HUD refresh */
 	void UpdateCounterState(const FSFCounterState& NewState);
+
+	/** Commit a player's resolved local geometry from world controls or the Panel. */
+	void ApplyPlacementEdit(const FSFCounterState& NewState);
+	void ApplyPlacementEdit(const FSFCounterState& NewState, const AFGHologram* EditingParent);
 
     /** Reset all counters to defaults and refresh HUD */
     void ResetCounters();
@@ -1112,19 +1139,10 @@ private:
 
     TMap<TWeakObjectPtr<APlayerController>, FSFScalingSpec> StagedScalingSpecs;
 
-    /** Server-only: pending Extend commit per player controller (transient, never saved). */
-    TMap<TWeakObjectPtr<APlayerController>, FSFExtendCommitSpec> StagedExtendCommits;
-
-    /** Server-only: staging time per commit ([EXTEND-MP] freshness TTL - commits are PRE-staged
-     *  continuously while the preview is active, so a live session refreshes every ~250ms; an
-     *  entry older than the TTL is an abandoned session and must not be consumed). */
-    TMap<TWeakObjectPtr<APlayerController>, double> StagedExtendCommitTimes;
-
-    /** Server-only: pending walk commit per player controller (transient, never saved). */
-    TMap<TWeakObjectPtr<APlayerController>, FSFWalkCommitSpec> StagedWalkCommits;
-
-    /** Server-only: staging time per walk commit (freshness TTL, same model as the Extend commit). */
-    TMap<TWeakObjectPtr<APlayerController>, double> StagedWalkCommitTimes;
+    /** Transient server intents. Walk takes precedence over a matching Extend preview. */
+    TSFStagedBuildCommits<FSFExtendCommitSpec> StagedExtendCommits;
+    TSFStagedBuildCommits<FSFWalkCommitSpec> StagedWalkCommits;
+    bool HasStagedExtendWithoutWalk(APlayerController* Player, UClass* BuildClass) const;
 
 public:
 
@@ -1387,7 +1405,7 @@ public:
 	// Auto-Connect Settings Mode (Context-Aware U Button)
 	// ========================================
 	
-	/** Auto-connect settings available for navigation with U button on distributors/junctions */
+	/** Identities shared by the Auto-Connect HUD and settings navigation. */
 	enum class EAutoConnectSetting
 	{
 		Enabled,                 // Global on/off toggle
@@ -1407,7 +1425,8 @@ public:
 		StackableBeltDirection, // Stackable Pole: Belt direction (Forward/Backward)
 		PowerEnabled,           // Power: Global on/off toggle for power
 		PowerReserved,          // Power: Reserved connections per pole (0-5)
-		PowerGridAxis           // Power: Grid connection axis (Auto, X, Y, X+Y)
+		PowerGridAxis,          // Power: Grid connection axis (Auto, X, Y, X+Y)
+		PowerBuildingRange      // Passive HUD readout for the configuration-only range
 	};
 	
 	/** Whether auto-connect settings mode is active (U held on distributor or pipe junction) */
@@ -1538,9 +1557,11 @@ public:
 	
 	/** Get display string for current auto-connect setting */
 	FString GetAutoConnectSettingDisplayString() const;
+	FString GetAutoConnectSettingDisplayString(EAutoConnectSetting Setting) const;
 	
-	/** Get display strings for settings that differ from global config */
+	/** Settings that differ from global config, in HUD display order. */
 	TArray<FString> GetDirtyAutoConnectSettings() const;
+	TArray<EAutoConnectSetting> GetDirtyAutoConnectSettingIds() const;
 	
 	/** Check if current hologram is an auto-connect capable type (distributor, pipe junction, power pole, stackable support) */
 	bool IsCurrentHologramAutoConnectCapable() const;
@@ -1804,6 +1825,7 @@ public:
 	UClass* GetHypertubeClassFromConfig(AFGPlayerController* PlayerController);
 
 private:
+	EAutoConnectSetting ResolveSelectableAutoConnectSetting(EAutoConnectSetting Setting);
 
 	/** Load configuration from SML config system */
 	void LoadConfiguration();
@@ -1844,8 +1866,6 @@ private:
 	/** Create a custom foundation hologram to replace a vanilla one */
 	ASFFoundationHologram* CreateCustomFoundationHologram(AFGHologram* OriginalHologram);
 	
-	/** Create a custom factory hologram to replace a vanilla one */
-	ASFFactoryHologram* CreateCustomFactoryHologram(AFGHologram* OriginalHologram);
 	
 	/** Create a custom logistics hologram to replace a vanilla one */
 	ASFLogisticsHologram* CreateCustomLogisticsHologram(AFGHologram* OriginalHologram);
@@ -1853,9 +1873,6 @@ private:
 	/** Copy essential properties from original hologram to custom hologram */
 	void CopyHologramProperties(AFGHologram* Source, AFGHologram* Destination);
 	
-	/** Replace original hologram with custom one in build gun system */
-	bool ReplaceHologramInBuildGun(AFGHologram* OriginalHologram, AFGHologram* CustomHologram);
-
 	// ========================================
 	// Debug Tools
 	// ========================================

@@ -7,12 +7,15 @@
  */
 
 #include "Features/PipeAutoConnect/SFPipeAutoConnectManager.h"
+#include "Features/PipeAutoConnect/SFPipeTierSettings.h"
 #include "SmartFoundations.h"
 #include "Subsystem/SFSubsystem.h"
 #include "FGPlayerController.h"  // AFGPlayerController (don't rely on transitive unity-build includes)
 #include "Subsystem/SFHologramHelperService.h"
 #include "Features/AutoConnect/SFAutoConnectService.h"
 #include "Features/PipeAutoConnect/SFPipeConnectorFinder.h"
+#include "Features/PipeAutoConnect/SFPipeManifoldRows.h"
+#include "Features/Scaling/SFGridCoordComponent.h"
 #include "Shared/Conduits/SFDistributorTopology.h"
 #include "Data/SFBuildableSizeRegistry.h"
 #include "Buildables/FGBuildable.h"
@@ -25,6 +28,97 @@
 #include "FGPipeConnectionComponent.h"
 #include "Holograms/Logistics/SFPipelineHologram.h"
 #include "Subsystem/SFHologramDataService.h"
+
+namespace
+{
+	FVector ManifoldRun(AFGHologram* Junction, FName FactoryPort)
+	{
+		const auto Topology = FSFDistributorTopologyResolver::Resolve(Junction->GetBuildClass(), FactoryPort);
+		if (!Topology.bRecognized || !Topology.bValidManifold) return FVector::ZeroVector;
+		TInlineComponentArray<UFGPipeConnectionComponent*> Ports(Junction);
+		for (const auto* Port : Ports)
+		{
+			if (Port->GetFName() == Topology.LanePortA || Port->GetFName() == Topology.LanePortB)
+				return Port->GetConnectorNormal();
+		}
+		return FVector::ZeroVector;
+	}
+}
+
+void SFPipeManifold::AppendRows(FName BuildingPort, const TArray<AFGHologram*>& Junctions, const AFGHologram* Parent,
+	const TMap<AFGHologram*, FName>& FactoryPorts, TArray<FRow>& Out)
+{
+	if (Junctions.IsEmpty()) return;
+	struct FMember { AFGHologram* Junction; FVector Run; FIntVector Cell; };
+	TArray<FMember> Members;
+	TMap<FIntVector, int32> At;
+	for (auto* Junction : Junctions)
+	{
+		FIntVector Cell = FIntVector::ZeroValue;
+		const FVector Run = ManifoldRun(Junction, FactoryPorts.FindRef(Junction));
+		if (Run.IsNearlyZero() || (Junction != Parent && !USFGridCoordComponent::TryGetCell(Junction, Cell)) || At.Contains(Cell)) break;
+		At.Add(Cell, Members.Add({Junction, Run, Cell}));
+	}
+	int32 Along = INDEX_NONE;
+	if (Members.Num() == Junctions.Num())
+	{
+		// Use the actual grid poses to identify which cell coordinate follows the transfer mouths.
+		// A player's scaling frame can differ from the world, the root actor, and the axis of a modded machine.
+		double Best = 0;
+		for (int32 Axis = 0; Axis < 3; ++Axis)
+		{
+			double Alignment = 0;
+			int32 Samples = 0;
+			for (const auto& Member : Members)
+			{
+				FIntVector Neighbor = Member.Cell;
+				++Neighbor[Axis];
+				const int32* Index = At.Find(Neighbor);
+				if (!Index) continue;
+				const auto& Next = Members[*Index];
+				const FVector Travel = (Next.Junction->GetActorLocation() - Member.Junction->GetActorLocation()).GetSafeNormal();
+				Alignment += (FMath::Abs(FVector::DotProduct(Member.Run, Travel)) + FMath::Abs(FVector::DotProduct(Next.Run, Travel))) * 0.5;
+				++Samples;
+			}
+			if (Samples && Alignment / Samples > Best)
+			{
+				Best = Alignment / Samples;
+				Along = Axis;
+			}
+		}
+	}
+	if (Along == INDEX_NONE)
+	{
+		// Restored and third-party previews may have no scaling cells or named transfer ports.
+		// Keep their geometric ordering and let the existing facing and distance checks choose the pair.
+		auto& Row = Out.AddDefaulted_GetRef();
+		Row.BuildingPort = BuildingPort;
+		Row.Junctions = Junctions;
+		FBox Bounds(ForceInit);
+		for (const auto* Junction : Junctions) Bounds += Junction->GetActorLocation();
+		const int32 Axis = Bounds.GetSize().Y > Bounds.GetSize().X ? 1 : 0;
+		Row.Junctions.Sort([Axis](const AFGHologram& A, const AFGHologram& B)
+		{
+			const double APos = A.GetActorLocation()[Axis], BPos = B.GetActorLocation()[Axis];
+			return APos != BPos ? APos < BPos : A.GetFName().LexicalLess(B.GetFName());
+		});
+		return;
+	}
+	const int32 Across = (Along + 1) % 3, Layer = (Along + 2) % 3;
+	Members.Sort([=](const FMember& A, const FMember& B)
+	{
+		if (A.Cell[Layer] != B.Cell[Layer]) return A.Cell[Layer] < B.Cell[Layer];
+		if (A.Cell[Across] != B.Cell[Across]) return A.Cell[Across] < B.Cell[Across];
+		return A.Cell[Along] < B.Cell[Along];
+	});
+	for (int32 Index = 0; Index < Members.Num(); ++Index)
+	{
+		const auto& Member = Members[Index];
+		if (!Index || Member.Cell[Across] != Members[Index-1].Cell[Across] || Member.Cell[Layer] != Members[Index-1].Cell[Layer])
+			Out.AddDefaulted_GetRef().BuildingPort = BuildingPort;
+		Out.Last().Junctions.Add(Member.Junction);
+	}
+}
 
 void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunctionHologram)
 {
@@ -62,7 +156,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 		}
 		
 		const FName ConnectorName = BuildingConnector->GetFName();
-		JunctionsByPortName.FindOrAdd(ConnectorName).Add(Junction);
+		JunctionsByPortName.FindOrAdd(ConnectorName).AddUnique(Junction);
 		
 		UE_LOG(LogSmartAutoConnect, VeryVerbose, TEXT("      Junction %s → Building %s.%s"),
 			*Junction->GetName(), *BuildingActor->GetName(), *ConnectorName.ToString());
@@ -71,61 +165,22 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 	UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔗 Pipe Manifolds: Found %d input index groups"),
 		JunctionsByPortName.Num());
 	
-	// For each input index group, chain the junctions together
-	for (const auto& Group : JunctionsByPortName)
+	TArray<SFPipeManifold::FRow> Rows;
+	TArray<FName> PortNames;
+	JunctionsByPortName.GetKeys(PortNames);
+	PortNames.Sort(FNameLexicalLess());
+	for (FName Name : PortNames)
+		SFPipeManifold::AppendRows(Name, JunctionsByPortName.FindChecked(Name), ParentJunctionHologram, ParentConnectorNames, Rows);
+
+	TSet<UFGPipeConnectionComponent*> Claimed;
+	for (const auto& Row : Rows)
 	{
-		const FName InputPortName = Group.Key;
-		const TArray<AFGHologram*>& JunctionsInGroup = Group.Value;
-		
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("   📋 Port[%s]: %d junction(s)"),
-			*InputPortName.ToString(), JunctionsInGroup.Num());
-		
-		if (JunctionsInGroup.Num() < 2)
-		{
-			UE_LOG(LogSmartAutoConnect, Verbose, TEXT("      ⏭️ Skipping (need at least 2 junctions for manifold)"));
-			
-			// Clean up any existing manifold children for junctions in this group (no longer part of chain)
-			for (AFGHologram* Junction : JunctionsInGroup)
-			{
-				TWeakObjectPtr<ASFPipelineHologram>* ExistingManifoldChild = ManifoldPipeChildren.Find(Junction);
-				if (ExistingManifoldChild && ExistingManifoldChild->IsValid())
-				{
-					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE CHILD: Removing manifold child (group too small) for junction %s"),
-						*Junction->GetName());
-					RemovePipeChild(Junction, ExistingManifoldChild->Get());
-					ManifoldPipeChildren.Remove(Junction);
-					ManifoldTargetJunctions.Remove(Junction);
-				}
-			}
-			continue; // Need at least 2 junctions to chain
-		}
-		
-		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("   🔗 Port[%s]: Chaining %d junctions in manifold"),
-			*InputPortName.ToString(), JunctionsInGroup.Num());
-		
-		// #423: Sort junctions along the manifold's DOMINANT run axis (X vs Y), not always world-X, so a
-		// manifold running along Y (or a rotated / restore-preview lane) chains in order instead of
-		// scrambling and wrapping. Mirrors the belt path's dominant-axis pick.
-		TArray<AFGHologram*> SortedJunctions = JunctionsInGroup;
-		{
-			double MinX = TNumericLimits<double>::Max(), MaxX = TNumericLimits<double>::Lowest();
-			double MinY = MinX, MaxY = MaxX;
-			for (const AFGHologram* J : SortedJunctions)
-			{
-				if (!J) continue;
-				const FVector P = J->GetActorLocation();
-				MinX = FMath::Min(MinX, P.X); MaxX = FMath::Max(MaxX, P.X);
-				MinY = FMath::Min(MinY, P.Y); MaxY = FMath::Max(MaxY, P.Y);
-			}
-			const bool bSortByY = (MaxY - MinY) > (MaxX - MinX);
-			SortedJunctions.Sort([bSortByY](const AFGHologram& A, const AFGHologram& B)
-			{
-				const FVector PA = A.GetActorLocation();
-				const FVector PB = B.GetActorLocation();
-				return bSortByY ? (PA.Y < PB.Y) : (PA.X < PB.X);
-			});
-		}
-		
+		const FName InputPortName = Row.BuildingPort;
+		const TArray<AFGHologram*>& SortedJunctions = Row.Junctions;
+		if (SortedJunctions.Num() < 2) continue;  // Stale children are retired after every row has been evaluated.
+		UE_LOG(LogSmartAutoConnect, Verbose, TEXT("Pipe manifold: %s row with %d junctions"),
+			*InputPortName.ToString(), SortedJunctions.Num());
+
 		// Chain junctions ONWARD in the lane - not necessarily to the immediate next member.
 		// [#464] Mirrors the belt manifold lookahead: a staggered two-level lane interleaves BOTH
 		// levels along the run, so the consecutive pair is cross-level (too steep / not facing) and
@@ -138,7 +193,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 		for (int32 i = 0; i < SortedJunctions.Num() - 1; i++)
 		{
 			AFGHologram* SourceJunction = SortedJunctions[i];
-			if (!SourceJunction)
+			if (!SourceJunction || ValidManifoldSources.Contains(SourceJunction))
 			{
 				continue;
 			}
@@ -172,7 +227,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 					*SourceJunction->GetName(), *Candidate->GetName(), CandidateIdx - i);
 
 				// Find best facing connector pair between the two junctions
-				FindBestManifoldConnectorPair(SourceJunction, Candidate, SourceConnector, TargetConnector);
+				FindBestManifoldConnectorPair(SourceJunction, Candidate, SourceConnector, TargetConnector, Claimed);
 				if (SourceConnector && TargetConnector)
 				{
 					TargetJunction = Candidate;
@@ -188,7 +243,13 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 			}
 			
 			// This source junction has a valid manifold connection - track it
-			ValidManifoldSources.Add(SourceJunction);
+			auto RecordChild = [&]()
+			{
+				ValidManifoldSources.Add(SourceJunction);
+				Claimed.Add(SourceConnector);
+				Claimed.Add(TargetConnector);
+				ManifoldTargetJunctions.Add(SourceJunction, TargetJunction);
+			};
 			
 			// Check if we already have a child hologram for this manifold
 			TWeakObjectPtr<ASFPipelineHologram>* ExistingChild = ManifoldPipeChildren.Find(SourceJunction);
@@ -207,13 +268,17 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 				UClass* ExpectedBuildClass = Subsystem->GetPipeClassFromConfig(ConfigTier, bWithIndicator, PlayerController);
 				UClass* CurrentBuildClass = PipeChild->GetBuildClass();
 				
-				if (ExpectedBuildClass && CurrentBuildClass != ExpectedBuildClass)
+				// A reused spline must construct at the same two ports it previews. Recreate the
+				// child when the assignment changes so native snap data follows the new pair too.
+				const auto* Endpoints = USFHologramDataService::GetOrCreateData(PipeChild);
+				const bool bNewEndpoints = !Endpoints || Endpoints->PipeAutoConnectConn0 != SourceConnector ||
+					Endpoints->PipeAutoConnectConn1 != TargetConnector;
+				if (bNewEndpoints || (ExpectedBuildClass && CurrentBuildClass != ExpectedBuildClass))
 				{
-					// Tier/style changed - destroy existing and spawn new with correct tier
-					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE MANIFOLD: Tier changed - recreating pipe for junction %s (old=%s, new=%s)"),
+					// Recreate with current endpoints, tier and style.
+					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE MANIFOLD: Recreating pipe for changed endpoints or tier on junction %s (old=%s, new=%s)"),
 						*SourceJunction->GetName(),
-						CurrentBuildClass ? *CurrentBuildClass->GetName() : TEXT("null"),
-						*ExpectedBuildClass->GetName());
+						*GetNameSafe(CurrentBuildClass), *GetNameSafe(ExpectedBuildClass));
 					
 					RemovePipeChild(SourceJunction, PipeChild);
 					ManifoldPipeChildren.Remove(SourceJunction);
@@ -229,7 +294,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 					if (NewChild)
 					{
 						ManifoldPipeChildren.Add(SourceJunction, NewChild);
-						ManifoldTargetJunctions.Add(SourceJunction, TargetJunction);
+						RecordChild();
 						UE_LOG(LogSmartAutoConnect, Verbose, TEXT("🔧 PIPE MANIFOLD: Recreated with new tier for junction %s"),
 							*SourceJunction->GetName());
 					}
@@ -331,7 +396,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 				PipeChild->SetPlacementMaterialState(USFHologramDataService::GetRawPlacementMaterialState(SourceJunction));
 				
 				// Update target junction tracking (in case target changed)
-				ManifoldTargetJunctions.Add(SourceJunction, TargetJunction);
+				RecordChild();
 				
 				UE_LOG(LogSmartAutoConnect, Verbose, TEXT("         🔄 Updated existing manifold pipe child (parentLocked=%d, childRelocked=%d)"),
 					bParentLocked ? 1 : 0, bParentLocked ? 1 : 0);
@@ -348,7 +413,7 @@ void FSFPipeAutoConnectManager::EvaluatePipeConnections(AFGHologram* ParentJunct
 				if (NewChild)
 				{
 					ManifoldPipeChildren.Add(SourceJunction, NewChild);
-					ManifoldTargetJunctions.Add(SourceJunction, TargetJunction);  // Track target for cleanup
+					RecordChild();
 					UE_LOG(LogSmartAutoConnect, Verbose, TEXT("         ✅ Created manifold pipe child (now have %d manifold children)"),
 						ManifoldPipeChildren.Num());
 				}
@@ -400,7 +465,8 @@ void FSFPipeAutoConnectManager::FindBestManifoldConnectorPair(
 	AFGHologram* SourceJunction,
 	AFGHologram* TargetJunction,
 	UFGPipeConnectionComponent*& OutSourceConnector,
-	UFGPipeConnectionComponent*& OutTargetConnector)
+	UFGPipeConnectionComponent*& OutTargetConnector,
+	const TSet<UFGPipeConnectionComponent*>& Claimed)
 {
 	OutSourceConnector = nullptr;
 	OutTargetConnector = nullptr;
@@ -455,18 +521,25 @@ void FSFPipeAutoConnectManager::FindBestManifoldConnectorPair(
 			if (Connector && Connector->GetFName() != *TargetFactoryPort) TargetCandidates.Add(Connector);
 	}
 
-	const FVector DirectionToTarget = (TargetJunction->GetActorLocation() - SourceJunction->GetActorLocation()).GetSafeNormal();
+	const FVector Delta = TargetJunction->GetActorLocation() - SourceJunction->GetActorLocation();
+	const FVector DirectionToTarget = Delta.GetSafeNormal();
+	const FName SecondSource = ParentConnectorNamesB.FindRef(SourceJunction);
+	const FName SecondTarget = ParentConnectorNamesB.FindRef(TargetJunction);
 	float BestScore = 0.30f;
 	FString BestKey;
 	for (UFGPipeConnectionComponent* SourceConnector : SourceCandidates)
 	{
-		const float SourceAlignment = FVector::DotProduct(SourceConnector->GetConnectorNormal(), DirectionToTarget);
+		if (Claimed.Contains(SourceConnector) || SourceConnector->GetFName() == SecondSource) continue;
+		const FVector FromNormal = SourceConnector->GetConnectorNormal();
+		const float SourceAlignment = FVector::DotProduct(FromNormal, DirectionToTarget);
 		if (SourceAlignment < 0.30f) continue;
 		for (UFGPipeConnectionComponent* TargetConnector : TargetCandidates)
 		{
-			const float TargetAlignment = FVector::DotProduct(TargetConnector->GetConnectorNormal(), -DirectionToTarget);
+			if (Claimed.Contains(TargetConnector) || TargetConnector->GetFName() == SecondTarget) continue;
+			const FVector ToNormal = TargetConnector->GetConnectorNormal();
+			const float TargetAlignment = FVector::DotProduct(ToNormal, -DirectionToTarget);
 			if (TargetAlignment < 0.30f) continue;
-			const float Facing = -FVector::DotProduct(SourceConnector->GetConnectorNormal(), TargetConnector->GetConnectorNormal());
+			const float Facing = -FVector::DotProduct(FromNormal, ToNormal);
 			const float Score = (SourceAlignment + TargetAlignment + Facing) / 3.0f;
 			const FString Key = SourceConnector->GetName() + TEXT("|") + TargetConnector->GetName();
 			if (Score > BestScore + KINDA_SMALL_NUMBER ||
@@ -753,7 +826,7 @@ ASFPipelineHologram* FSFPipeAutoConnectManager::SpawnPipeChildAtPosition(
 	
 	// Get configured pipe tier and style (building-side tier, not manifold)
 	const auto& RuntimeSettings = Subsystem->GetAutoConnectRuntimeSettings();
-	int32 ConfigTier = RuntimeSettings.PipeTierToBuilding;
+	int32 ConfigTier = SFPipeTierSettings::GetSupportTier(RuntimeSettings);
 	bool bWithIndicator = RuntimeSettings.bPipeIndicator;
 	
 	AFGPlayerController* PlayerController = Cast<AFGPlayerController>(World->GetFirstPlayerController());

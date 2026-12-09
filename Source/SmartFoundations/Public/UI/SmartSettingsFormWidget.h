@@ -43,9 +43,13 @@ class SMARTFOUNDATIONS_API USmartSettingsFormWidget : public UFGInteractWidget
 {
     GENERATED_BODY()
     friend class FSFTabbedRestoreDraftsTest;
+    friend class FSFPresetOverwriteWorkflowTest;
+    friend class FSFPresetImportWorkflowTest;
     friend class FSFInterfaceOwnershipTest;
     friend class FSFPanelToggleCloseTest;
     friend class FSFExtendPanelWorkflowTest;
+    friend class FSFScalingSpacingControlsTest;
+    friend class FSFPipeControlUnlocksTest;
 
 public:
     // Called by subsystem to populate form with current values
@@ -567,8 +571,7 @@ private:
     UCanvasPanelSlot* BackgroundPanelSlot = nullptr;
     UCanvasPanelSlot* RestoreSidePanelSlot = nullptr;
 
-    // Issue #231: Snapshot all SpinBox values on any change. On commit, UMG may
-    // overwrite internal values from stale text. We restore from our snapshot.
+    // Retained for native layout compatibility. Programmatic updates use the guard below.
     TMap<USpinBox*, float> SpinBoxValueSnapshot;
     bool bRestoringSpinBoxValues = false;
 
@@ -656,6 +659,11 @@ private:
     UFUNCTION()
     void OnImportFromExtendClicked();
 
+    void ImportPresetCode(const FString& ClipboardText);
+    void SaveGridPresetFromPanel(const FString& Name, bool bUpdateExistingOnly);
+    void RequestPresetSave(const FSFRestorePreset& Preset, bool bUpdateExistingOnly = false);
+    void FinishPresetSave(const FSFRestorePreset& Preset, bool bSaved);
+
     UFUNCTION()
     void OnPresetSelectionChanged(FString SelectedItem, ESelectInfo::Type SelectionType);
 
@@ -724,9 +732,6 @@ private:
 
     // Refresh the preset dropdown from disk
     void RefreshPresetDropdown(const FString& PreferredSelection = FString());
-
-    // Update description/timestamp display for the selected preset
-    void UpdateRestorePresetDetails(const FString& PresetName);
 
     // Populate the main Smart Panel counter inputs from a selected Restore preset without applying them yet
     void PopulateSmartPanelFromPreset(const FSFRestorePreset& Preset);

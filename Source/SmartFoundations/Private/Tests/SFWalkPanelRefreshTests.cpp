@@ -6,13 +6,91 @@
 #include "Subsystem/SFSubsystem.h"
 #include "Engine/World.h"
 #include "Engine/Engine.h"
+#include "Engine/GameViewportClient.h"
 #include "Hologram/FGRailroadTrackHologram.h"
 #include "Hologram/FGVehiclePathSegmentHologram.h"
 #include "Components/SplineComponent.h"
 #include "UObject/UnrealType.h"
 #include "Misc/AutomationTest.h"
+#include "Widgets/SOverlay.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
+namespace
+{
+    USpinBox* FindAdvanceEditor(UWidgetTree& Tree, int32 Segment)
+    {
+        USpinBox* Found = nullptr;
+        Tree.ForEachWidget([&](UWidget* Widget)
+        {
+            if (USpinBox* Spin = Cast<USpinBox>(Widget))
+            {
+                for (UObject* Listener : Spin->OnValueChanged.GetAllObjects())
+                {
+                    auto* Binding = Cast<USFWalkCellBinding>(Listener);
+                    if (Binding && Binding->SegmentIndex == Segment && Binding->FieldId == 0) Found = Spin;
+                }
+            }
+        });
+        return Found;
+    }
+
+    UButton* FindBoundButton(USFWalkPanelWidget& Panel, FName Handler)
+    {
+        UButton* Found = nullptr;
+        Panel.WidgetTree->ForEachWidget([&](UWidget* Widget)
+        {
+            if (UButton* Button = Cast<UButton>(Widget); Button && Button->OnClicked.Contains(&Panel, Handler))
+                Found = Button;
+        });
+        return Found;
+    }
+
+    void VerifyDraftReopen(FAutomationTestBase& Test, USFWalkPanelWidget& Panel, USFSubsystem& Subsystem, USFWalkService& Walk)
+    {
+        if (!Test.TestTrue(TEXT("Walking panel is registered with the viewport"), Panel.IsInViewport())) return;
+        const auto Before = Walk.GetSegmentViews();
+        const int32 Active = Before.IndexOfByPredicate([](const FSFWalkSegmentView& View) { return View.bActive; });
+        if (!Test.TestTrue(TEXT("Active segment follows its neighbor"), Active > 0)) return;
+        const FTransform Head = Walk.GetHeadFrame();
+        const float NewAdvanceM = Before[Active].Advance / 100.f + 4.f;
+        USpinBox* Editor = FindAdvanceEditor(*Panel.WidgetTree, Active);
+        UButton* Close = FindBoundButton(Panel, TEXT("OnClose"));
+        if (!Test.TestNotNull(TEXT("Active row has a bound advance editor"), Editor) ||
+            !Test.TestNotNull(TEXT("Panel has a bound Close button"), Close)) return;
+
+        Editor->SetValue(NewAdvanceM);
+        Close->OnClicked.Broadcast();
+        Test.TestTrue(TEXT("Close hides the viewport panel and keeps Walking active"),
+            Panel.GetVisibility() == ESlateVisibility::Collapsed && Panel.IsInViewport() && Walk.IsActive());
+        Test.TestTrue(TEXT("Hiding a staged edit leaves the route where it was"), Walk.GetHeadFrame().Equals(Head));
+        Subsystem.OnToggleSettingsForm();
+        Test.TestTrue(TEXT("The ordinary panel action reopens the same Walking panel"),
+            Subsystem.IsWalkPanelVisible() && Panel.GetVisibility() == ESlateVisibility::Visible);
+        USpinBox* Reopened = FindAdvanceEditor(*Panel.WidgetTree, Active);
+        UButton* Apply = FindBoundButton(Panel, TEXT("OnApply"));
+        if (!Test.TestNotNull(TEXT("Reopened row has a bound advance editor"), Reopened) ||
+            !Test.TestNotNull(TEXT("Reopened panel has a bound Apply button"), Apply)) return;
+        Test.TestTrue(TEXT("Reopening rebuilds the row controls"), Reopened != Editor);
+        Test.TestEqual(TEXT("Reopened row displays the deferred metres"), Reopened->GetValue(), NewAdvanceM);
+        Test.TestEqual(TEXT("Reopening has not committed the distance"), Walk.GetSegmentViews()[Active].Advance, Before[Active].Advance);
+        Test.TestTrue(TEXT("Reopening preserves the world-space head frame"), Walk.GetHeadFrame().Equals(Head));
+
+        Apply->OnClicked.Broadcast();
+        const auto After = Walk.GetSegmentViews();
+        Test.TestEqual(TEXT("Apply commits the edited row in centimetres"), After[Active].Advance, NewAdvanceM * 100.f);
+        Test.TestTrue(TEXT("Apply preserves the active segment"), After[Active].bActive);
+        const auto& Neighbor = After[Active - 1];
+        const auto& Previous = Before[Active - 1];
+        Test.TestTrue(TEXT("Apply preserves the preceding segment and its exit heading"),
+            Neighbor.Advance == Previous.Advance && Neighbor.TurnDegrees == Previous.TurnDegrees &&
+            Neighbor.Rise == Previous.Rise && Neighbor.Shift == Previous.Shift && Neighbor.ExitHeadingDeg == Previous.ExitHeadingDeg);
+        // A straight Walking leg advances along negative local X; its own heading does not turn.
+        const FVector Expected = Head.GetLocation() - Head.GetUnitAxis(EAxis::X) * 400.;
+        Test.TestTrue(TEXT("The four added metres follow the rotated active frame"),
+            Walk.GetHeadFrame().GetLocation().Equals(Expected, .1) && Walk.GetHeadFrame().GetRotation().Equals(Head.GetRotation(), .001));
+    }
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFWalkPanelRefreshTest,
     "SmartFoundations.Walking.PanelRefreshPreservesEdits",
     EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -52,19 +130,24 @@ bool FSFWalkPanelRefreshTest::RunTest(const FString& Parameters)
     for (const auto Type : {ESFWalkConveyanceType::Belt, ESFWalkConveyanceType::Pipe,
         ESFWalkConveyanceType::Hypertube, ESFWalkConveyanceType::Railroad, ESFWalkConveyanceType::VehiclePath})
     {
-        auto* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
-        GEngine->CreateNewWorldContext(EWorldType::EditorPreview).SetCurrentWorld(World);
+        const bool bExerciseReopen = Type == ESFWalkConveyanceType::Belt;
+        const auto WorldType = bExerciseReopen ? EWorldType::GamePreview : EWorldType::EditorPreview;
+        auto* World = UWorld::CreateWorld(WorldType, false);
+        auto& Context = GEngine->CreateNewWorldContext(WorldType);
+        Context.SetCurrentWorld(World);
         auto* Subsystem = NewObject<USFSubsystem>(World);
         auto* Walk = NewObject<USFWalkService>(Subsystem);
         Subsystem->WalkService = Walk;
         Walk->bActive = true;
         Walk->ConveyanceType = Type;
         Walk->ActiveIndex = 7;
+        if (bExerciseReopen) Walk->OriginFrame = FTransform(FRotator(0, 37, 0), FVector(1234, -5678, 913));
         for (int32 Index = 0; Index < 8; ++Index)
         {
             FSFWalkSegment Segment;
             Segment.Advance = 2400.f + Index * 100.f;
             Segment.TurnDegrees = Index % 2 ? 15.f : -10.f;
+            if (bExerciseReopen && Index == Walk->ActiveIndex) Segment.TurnDegrees = 0.f;
             Segment.Rise = Index * 50.f;
             Segment.Shift = -Index * 25.f;
             AFGHologram* NativeSpan = nullptr;
@@ -117,6 +200,18 @@ bool FSFWalkPanelRefreshTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Staged Apply commits the chosen turn"), Walk->GetSegmentViews()[3].TurnDegrees, 40.f);
         TestTrue(TEXT("Staged Apply consumes pending edits"), RoutePanel->PendingEdits.IsEmpty());
         TestEqual(TEXT("Staged Apply preserves another segment"), Walk->GetSegmentViews()[4].TurnDegrees, Before[4].TurnDegrees);
+        if (bExerciseReopen)
+        {
+            // Keep the viewport overlay alive without creating an OS window or opening a map.
+            TSharedRef<SOverlay> Overlay = SNew(SOverlay);
+            Context.GameViewport = NewObject<UGameViewportClient>(GEngine);
+            Context.GameViewport->SetViewportOverlayWidget(nullptr, Overlay);
+            Subsystem->WalkPanelWidget = RoutePanel;
+            Subsystem->bWalkModeActive = true;
+            RoutePanel->AddToViewport(100);
+            VerifyDraftReopen(*this, *RoutePanel, *Subsystem, *Walk);
+            RoutePanel->RemoveFromParent();
+        }
         GEngine->DestroyWorldContext(World);
         World->DestroyWorld(false);
     }

@@ -8,10 +8,11 @@ Workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 
 - **Triggers:** pushes to this repository (any branch; docs-only changes are skipped) and manual
   runs from the Actions tab.
-- **Steps:** sync the CI workspace to the commit, build all targets, run all
+- **Steps:** sync the CI workspace to the commit, verify the gate on one good and three broken Editor reports, build all targets, run all
   `SmartFoundations.*` automation tests, upload logs and the test report as an artifact.
-- **Gate:** the build must succeed for every target; the test report must show no failures, no
-  tests left unrun, every discovered test passing, and at least 40 tests.
+- **Gate:** every build must succeed and the Editor must exit successfully. Each expected test
+  must have exactly one passing result. Discovery, individual results and summary counts must
+  agree. The workflow also requires at least 40 successes.
 
 ## Scripts
 
@@ -20,15 +21,39 @@ Workflow: [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 | `New-CIWorkspace.ps1` | Create or refresh the isolated CI project copy. |
 | `Invoke-SmartBuild.ps1` | Build all targets in a CI workspace. |
 | `Invoke-SmartTests.ps1` | Run the automation tests headless and gate on the report. |
+| `expected-automation-tests.txt` | Reviewed test names independent of Editor discovery. Update alongside added, removed or renamed automation tests. |
+| `Test-SmartAutomationReport.ps1` | Evaluate an exported report and the Editor process exit code using the same gate as CI. |
+| `tests/Test-AutomationGate.ps1 -FullSuite` | Check the production runner with an Editor stand-in, including report isolation and rejection of incomplete runs. |
 | `SmartCI.psm1` | Shared helpers. |
 
-All scripts refuse to run against a folder without the `.sfci-workspace` marker, so CI can never
-build in a working tree. Run them locally the same way the workflow does:
+Before building, CI uses the CSS engine's bundled Python to compare the canonical
+building-size CSV with its generated C++, verify Mod Settings wiring, and check
+that literal input action and context paths resolve to files with the correct casing. The same
+commands work from the repository root with a local Python installation:
+
+```powershell
+python scripts/gen_size_registry.py --check
+python scripts/ci/check_mod_settings.py
+python scripts/ci/check_input_assets.py
+python -B -m unittest discover -s scripts/ci/tests
+```
+
+The build and Editor runners require the `.sfci-workspace` marker. Run them locally the same way
+the workflow does:
 
 ```powershell
 .\scripts\ci\Invoke-SmartBuild.ps1 -ProjectRoot $env:SF_CI_ROOT
 .\scripts\ci\Invoke-SmartTests.ps1 -ProjectRoot $env:SF_CI_ROOT
 ```
+
+Each local test run prints its own report directory. To pick a destination, pass
+`-ReportDir` with a new or empty directory. Completed runs retain their reports across retries.
+
+The expected test list starts with the 142 native tests declared in `v35.1.7`. Keep it under
+review alongside changes to test declarations. For a focused run, `-Filter SmartFoundations.Input.LatchedTransform`
+selects just those expected tests. The gate also supports Unreal's substring, `StartsWith:`, anchor
+and `+` name filters. For a configured Unreal group or a different suite, pass `-ExpectedTestsPath`
+with the exact expected names for that run. The workflow uses the checked-in list.
 
 ## Why a separate workspace
 

@@ -1,5 +1,6 @@
 // Copyright (c) 2025-present Finalomega. All rights reserved. See LICENSE.md.
 #include "Subsystem/SFSubsystemImpl.h"
+#include "Subsystem/SFPlacementPanelContext.h"
 #include "UI/SmartSettingsFormWidget.h"
 #include "UI/SFInterfaceCapabilities.h"
 #include "UI/SmartUpgradePanel.h"
@@ -31,21 +32,29 @@ bool USFSubsystem::IsWalkingOnlyContext() const
     return ActiveHologram.IsValid() && (ActiveHologram->IsA<AFGRailroadTrackHologram>() || ActiveHologram->IsA<AFGVehiclePathSegmentHologram>());
 }
 
+FSFPlacementPanelContext::FSFPlacementPanelContext(const USFSubsystem& Subsystem)
+    : bRouteOnly(Subsystem.IsWalkingOnlyContext())
+    , bNativeUpgrade(Subsystem.IsUpgradeCapableContext())
+    , bScaling(Subsystem.GetActiveHologram() && !bRouteOnly && !bNativeUpgrade)
+{
+}
+
 FSFInterfaceCapabilities USFSubsystem::GetInterfaceCapabilities() const
 {
     FSFInterfaceCapabilities Result;
-    const bool bRouteOnly = IsWalkingOnlyContext();
+    const FSFPlacementPanelContext Placement(*this);
+    const bool bRouteOnly = Placement.bRouteOnly;
     const bool bWalking = IsWalkModeActive();
-    const bool bPlacement = ActiveHologram.IsValid() && !bRouteOnly && !IsUpgradeCapableContext();
+    const bool bPlacement = Placement.bScaling;
     const bool bConduit = ActiveHologram.IsValid() && (ActiveHologram->IsA<AFGConveyorBeltHologram>() || ActiveHologram->IsA<AFGPipelineHologram>());
     const bool bCanWalk = bWalking || IsCurrentHologramWalkable();
-    bool bCanUpgrade = IsUpgradeCapableContext();
+    bool bCanUpgrade = Placement.bNativeUpgrade;
     if (ActiveHologram.IsValid() && ActiveHologram->GetBuildClass())
         bCanUpgrade |= USFUpgradeAuditService::GetUpgradeFamily(ActiveHologram->GetBuildClass()->GetDefaultObject<AFGBuildable>()) != ESFUpgradeFamily::None;
     if (bWalking && WalkService)
         bCanUpgrade |= WalkService->GetConveyanceType() == ESFWalkConveyanceType::Belt || WalkService->GetConveyanceType() == ESFWalkConveyanceType::Pipe;
     const bool bCanExtend = ExtendService && ExtendService->CanOfferPanel(ActiveHologram.Get());
-    Result.DefaultTask = bRouteOnly ? 1 : IsUpgradeCapableContext() ? 2 : 0;
+    Result.DefaultTask = bRouteOnly ? 1 : Placement.bNativeUpgrade ? 2 : 0;
     Result.Tasks = {
         {0, LOCTEXT("Task_Panel", "Scaling"), bPlacement, bPlacement, !bRouteOnly, LOCTEXT("Task_PlacementUnavailable", "Select a buildable with Smart placement controls.")},
         {1, LOCTEXT("Task_Walking", "Walking"), bCanWalk || bConduit, bCanWalk, true, bConduit ? LOCTEXT("Task_WalkSupport", "Equip the matching stackable support to start or resume Walking. To resume a bus, close the Panel, aim at an open end of the existing run with that support equipped, then reopen the Panel and choose Walking. Do not build the starting support.") : LOCTEXT("Task_WalkUnavailable", "This buildable does not support Walking.")},
@@ -62,23 +71,21 @@ FSFInterfaceCapabilities USFSubsystem::GetInterfaceCapabilities() const
     return Result;
 }
 
+FText USFSubsystem::GetInterfaceNavigationBlockReason() const
+{
+    if (!SettingsFormWidget.IsValid() || !SettingsFormWidget->IsVisible()) return FText::GetEmpty();
+    if (SettingsFormWidget->HasPendingPresetLoad())
+        return LOCTEXT("Task_PresetLoading", "The build gun is switching to the preset's building. Please wait.");
+    if (SettingsFormWidget->HasPendingConfirmation())
+        return LOCTEXT("Task_ConfirmationPending", "Finish or cancel the current confirmation before changing tasks.");
+    return FText::GetEmpty();
+}
+
 bool USFSubsystem::CanNavigateInterfaceTask(int32 Task, FText* Reason) const
 {
-    if (SettingsFormWidget.IsValid() && SettingsFormWidget->IsVisible() && SettingsFormWidget->HasPendingPresetLoad())
-    {
-        if (Reason) *Reason = LOCTEXT("Task_PresetLoading", "The build gun is switching to the preset's building. Please wait.");
-        return false;
-    }
-    if (SettingsFormWidget.IsValid() && SettingsFormWidget->IsVisible() && SettingsFormWidget->HasPendingConfirmation())
-    {
-        if (Reason) *Reason = LOCTEXT("Task_ConfirmationPending", "Finish or cancel the current confirmation before changing tasks.");
-        return false;
-    }
-    const auto Capabilities = GetInterfaceCapabilities();
-    if (!Capabilities.Tasks.IsValidIndex(Task)) return false;
-    const auto& Capability = Capabilities.Tasks[Task];
-    if (Reason) *Reason = Capability.bAvailable && Task != 0 && Task != 3 ? FText::GetEmpty() : Capability.Reason;
-    return Capability.bAvailable && Capability.bVisible;
+    const FText BlockReason = GetInterfaceNavigationBlockReason();
+    const auto Capabilities = BlockReason.IsEmpty() ? GetInterfaceCapabilities() : FSFInterfaceCapabilities();
+    return Capabilities.CanNavigate(Task, BlockReason, Reason);
 }
 
 void USFSubsystem::NavigateInterfaceTask(int32 Task)

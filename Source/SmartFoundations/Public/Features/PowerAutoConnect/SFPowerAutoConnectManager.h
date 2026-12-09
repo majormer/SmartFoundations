@@ -64,7 +64,7 @@ public:
 	void OnPowerPoleBuilt(class AFGBuildablePowerPole* BuiltPole, bool bCostsPreDeducted = false);
 
 	/**
-	 * Clear all connection reservations (called when grid changes)
+	 * Clear legacy reservations for native callers using the published manager API.
 	 */
 	void ClearAllReservations();
 	
@@ -146,27 +146,6 @@ private:
 	 */
 	UFGPowerConnectionComponent* GetPowerConnection(AFGHologram* PoleHologram);
 
-	/** 
-	 * Reserve a circuit connection for a specific pole
-	 * @param Connection The circuit connection to reserve
-	 * @param Pole The pole that will use this connection
-	 * @return True if reservation was successful, false if already reserved
-	 */
-	bool ReserveConnection(class UFGCircuitConnectionComponent* Connection, AFGHologram* Pole);
-
-	/**
-	 * Release a circuit connection reservation
-	 * @param Connection The circuit connection to release
-	 */
-	void ReleaseConnection(class UFGCircuitConnectionComponent* Connection);
-
-	/**
-	 * Check if a circuit connection is reserved
-	 * @param Connection The circuit connection to check
-	 * @return True if reserved, false if available
-	 */
-	bool IsConnectionReserved(class UFGCircuitConnectionComponent* Connection) const;
-
 	/**
 	 * Deduct cable cost from player inventory when creating a power line
 	 * @param World The world context
@@ -186,7 +165,7 @@ private:
 	// Track pole transforms to detect movement
 	TMap<AFGHologram*, FTransform> LastPoleTransforms;
 
-	/** Reservation system to prevent multiple poles from connecting to the same circuit connection */
+	// Retained for native clients compiled against the published manager layout.
 	TMap<class UFGCircuitConnectionComponent*, AFGHologram*> ReservedConnectors;
 	
 	// Context-aware spacing tracking (mirrors pipe auto-connect)

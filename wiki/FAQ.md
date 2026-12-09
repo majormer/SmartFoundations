@@ -46,7 +46,7 @@ Install the same Smart! version on the server and on every client; the Mod Manag
 
 ## Will Smart! Work With Satisfactory 1.2?
 
-Smart! 35.0.0 targets Satisfactory 1.2.4 / CL 502094 or newer with SML 3.12.x. Older game builds are unsupported; update the game and mods together.
+Smart! 35.1.8 targets Satisfactory 1.2.5.1 / CL 520140 or newer with SML 3.12.1. Older game builds are unsupported; update the game and mods together.
 
 ## Why Doesn't Smart! Load On My Dedicated Server After Updating To 1.2?
 
@@ -203,4 +203,4 @@ For Extend or Auto-Connect issues, include a screenshot of the source layout bef
 
 ---
 
-_Last updated: 2026-10-20 · Smart! v35.0.0 / Smart Camera v2.0.0_
+_Last updated: 2026-12-08 · Smart! v35.1.8 / Smart Camera v2.0.0_

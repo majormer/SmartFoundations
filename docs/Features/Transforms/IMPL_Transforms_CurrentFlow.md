@@ -31,6 +31,8 @@ The current implemented transform set is Spacing, Steps, Stagger, and Z-axis Rot
 |------|------|
 | `Source/SmartFoundations/Public/Subsystem/SFPositionCalculator.h` | Position calculator interface and transform helper declarations |
 | `Source/SmartFoundations/Private/Subsystem/SFPositionCalculator.cpp` | Combines base grid offset, spacing, steps, stagger, and rotation into child positions |
+| `Source/SmartFoundations/Private/Shared/SFGridArc.h` | Scaling, live Extend, and the HUD share the calculation from placement pitch and turn angle to radius. |
+| `Source/SmartFoundations/Private/Features/Extend/SFExtendRestoreReplayService.cpp` | `GetRestoredBaseRowRadius` measures the restored row using its own placement function. The HUD shows the angle alone when the row has no single radius. `SmartFoundations.HUD.CurveRadius` compares the display with placed-cell geometry. |
 | `Source/SmartFoundations/Public/Services/SFGridStateService.h` | Counter mutation, mode routing, axis cycling, and adjustment increments |
 | `Source/SmartFoundations/Public/HUD/SFHUDTypes.h` | `FSFCounterState` storage for grid and transform counters |
 | `Source/SmartFoundations/Private/Input/SFInputRegistry.cpp` | Input bindings for transform modes, axis cycling, and value adjustment |

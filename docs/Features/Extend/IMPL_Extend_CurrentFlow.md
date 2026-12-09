@@ -38,7 +38,8 @@ replacement-preview isolation and expired-preview rejection.
 | `Source/SmartFoundations/Public/Features/Extend/SFExtendService.h` | Main Extend orchestrator and Scaled Extend state |
 | `Source/SmartFoundations/Private/Features/Extend/SFExtendService.cpp` | Activation, refresh, build registration, wiring, validation |
 | `Source/SmartFoundations/Public/Features/Extend/SFExtendDetectionService.h` | Source-target validation and direction handling |
-| `Source/SmartFoundations/Private/Features/Extend/SFExtendDetectionService.cpp` | Valid target detection and direction availability |
+| `Source/SmartFoundations/Private/Features/Extend/SFExtendDetectionService.cpp` | `SupportsSource` owns building eligibility. `MatchSource` also checks the equipped hologram's build class for fresh aim, active aim, and explicit Panel selection. Exercise these paths with `SmartFoundations.Extend.TargetEligibility`. |
+| `Source/SmartFoundations/Private/Features/Extend/SFExtendDirections.cpp` | The detector and Extend service share the placement axis and occupied-side check. For a rotated building without a size profile, placement pitch determines the next cell and the building's local footprint determines the collision box. See `SmartFoundations.Extend.Direction.OccupiedCell` and `SmartFoundations.Extend.Direction.UnregisteredFootprint`. |
 | `Source/SmartFoundations/Public/Features/Extend/SFExtendTopologyService.h` | Captured topology model and walking service |
 | `Source/SmartFoundations/Private/Features/Extend/SFExtendTopologyService.cpp` | Belt, lift, pipe, distributor, and junction topology walking |
 | `Source/SmartFoundations/Public/Features/Extend/SFExtendHologramService.h` | Preview/child hologram management |

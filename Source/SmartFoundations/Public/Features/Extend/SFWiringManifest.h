@@ -291,12 +291,6 @@ private:
     static UFGPipeConnectionComponentBase* FindPipeConnection(AActor* Actor, const FString& ConnectorName);
     
     /**
-     * Wire a single belt/lift connection
-     * @return true if wired successfully
-     */
-    bool WireBeltConnection(const FSFWiringConnection& Connection, UWorld* World) const;
-    
-    /**
      * Wire a single pipe connection (includes network merging)
      * @return true if wired successfully
      */

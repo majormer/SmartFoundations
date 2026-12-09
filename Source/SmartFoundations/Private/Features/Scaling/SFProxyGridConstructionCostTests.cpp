@@ -4,6 +4,7 @@
 #include "Features/Scaling/SFProxyGridConstructionCost.h"
 #include "Engine/World.h"
 #include "Hologram/FGHologram.h"
+#include "Features/Scaling/SFScalingSpec.h"
 #include "Misc/AutomationTest.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFGridPaymentRequestLifetimeTest,
@@ -40,6 +41,38 @@ bool FSFGridPaymentRequestLifetimeTest::RunTest(const FString& Parameters)
         TestEqual(TEXT("Outer quote was not overwritten"), Observed[0].Amount, 2);
     }
     TestFalse(TEXT("Completed request cannot charge a subsequent build"), SFProxyGridConstructionCost::GetAcceptedCost(Parent, Observed));
+    World->DestroyWorld(false);
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFStagedGridPaymentTest,
+    "SmartFoundations.Scaling.StagedGridPayment",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFStagedGridPaymentTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    if (!TestNotNull(TEXT("Isolated authority world"), World)) return false;
+    AFGHologram* Root = World->SpawnActor<AFGHologram>();
+    if (!Root) { World->DestroyWorld(false); return false; }
+
+    FSFScalingSpec Spec;
+    Spec.bValid = true;
+    const auto RetainsPrice = [&]()
+    {
+        SFProxyGridConstructionCost::FRequestScope Request;
+        SFProxyGridConstructionCost::RetainStagedCostForRequest(Root, Spec);
+        TArray<FItemAmount> Observed;
+        return SFProxyGridConstructionCost::GetAcceptedCost(Root, Observed);
+    };
+    Spec.Counters.GridCounters = FIntVector(40, 40, 1);
+    TestTrue(TEXT("Deferred construction keeps the entire validated grid price"), RetainsPrice());
+    Spec.Counters.GridCounters = FIntVector(2, 2, 1);
+    TestFalse(TEXT("An ordinary inline grid is paid from its native children"), RetainsPrice());
+    Spec.bScaleDaisyChainPower = true;
+    TestTrue(TEXT("A post-construct wire still needs the validated price"), RetainsPrice());
+    Spec.bScaleDaisyChainPower = false;
+    Spec.ConduitPlan.AddDefaulted_GetRef().Kind = ESFConduitPlanKind::Wire;
+    TestTrue(TEXT("An explicit wire plan still needs the validated price"), RetainsPrice());
     World->DestroyWorld(false);
     return true;
 }

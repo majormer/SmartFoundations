@@ -2,6 +2,7 @@
 #include "Features/AutoConnect/SFBlueprintRailSeams.h"
 #include "SmartFoundations.h"
 #include "SFBlueprintRailSourceIdentity.h"
+#include "SFBlueprintSeamWorld.h"
 #include "Features/Scaling/SFScalingSpec.h"
 #include "Features/Scaling/SFGridCoordComponent.h"
 #include "Holograms/Core/SFScalingSpecExpansion.h"
@@ -121,20 +122,21 @@ void FSFBlueprintRailSeams::Discard(FSession& Session)
     for (auto& R : Session.Records)
     {
         if (R->Native) R->Native->ResetAutomaticConnections();
-        if (auto* B = R->Blueprint.Get())
+        auto* B = R->Blueprint.Get();
+        for (auto& Child : R->Children) if (auto* C = Child.Get())
         {
-            for (auto& Child : R->Children) if (auto* C = Child.Get())
+            if (B)
             {
                 B->mChildren.Remove(C);
-                ManagedNudgeSkips.Remove(C);
                 for (auto It = B->mChildrenNameLookupMap.CreateIterator(); It; ++It) if (It.Value() == C) It.RemoveCurrent();
-                C->Destroy();
             }
-            for (auto& Port : R->Duplicates) if (auto* C = Port.Get())
-            {
-                B->mDuplicateConnectionToOriginalMap.Remove(C);
-                C->DestroyComponent();
-            }
+            ManagedNudgeSkips.Remove(C);
+            C->Destroy();
+        }
+        for (auto& Port : R->Duplicates) if (auto* C = Port.Get())
+        {
+            if (B) B->mDuplicateConnectionToOriginalMap.Remove(C);
+            C->DestroyComponent();
         }
         R->Native.Reset();
     }
@@ -146,11 +148,11 @@ void FSFBlueprintRailSeams::Reset(AFGHologram* Root)
     auto* Blueprint = Cast<AFGBlueprintHologram>(Root);
     if (auto* S = Sessions().Find(Blueprint)) { Discard(**S); Sessions().Remove(Blueprint); }
 }
-void FSFBlueprintRailSeams::ResetAll()
+void FSFBlueprintRailSeams::ResetForWorld(const UWorld* World)
 {
-    for (auto& Pair : Sessions()) Discard(*Pair.Value);
-    Sessions().Reset();
-    ManagedNudgeSkips.Reset();
+    SFBlueprintSeamWorld::Retire(Sessions(), World,
+        [](AFGBlueprintHologram*, TSharedPtr<FSession>& Session) { Discard(*Session); });
+    SFBlueprintSeamWorld::Retire(ManagedNudgeSkips, World);
 }
 
 void FSFBlueprintRailSeams::Update(AFGBlueprintHologram* Root)
@@ -803,3 +805,55 @@ bool FSFBlueprintRailSeams::RestoreBindings(FSession& Session, const TArray<FSFB
     }
     return true;
 }
+
+#if WITH_DEV_AUTOMATION_TESTS
+#include "SFBlueprintSeamWorldTest.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFBlueprintRailWorldTeardownTest, "SmartFoundations.AutoConnect.BlueprintSeamWorld.Rail",
+    EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FSFBlueprintRailWorldTeardownTest::RunTest(const FString& Parameters)
+{
+    FSFBlueprintSeamTestWorld A, B;
+    using FSession = FSFBlueprintRailSeams::FSession;
+    auto& Sessions = FSFBlueprintRailSeams::Sessions();
+    auto Stage = [&](AFGBlueprintHologram* Root, uint32 Count)
+    {
+        auto Session = MakeShared<FSession>();
+        Session->bPrepared = true;
+        auto Record = MakeShared<FSession::FRecord>();
+        auto* Child = Root->GetWorld()->SpawnActor<AFGBlueprintHologram>();
+        Root->AddChild(Child, TEXT("SeamWorldTestPreview"));
+        Record->Blueprint = Root;
+        Record->Children.Add(Child);
+        Session->Records.Add(Record);
+        Sessions.Add(Root, Session);
+        ManagedNudgeSkips.Add(Child, Count);
+        return TWeakObjectPtr<AFGHologram>(Child);
+    };
+    const auto ChildA = Stage(A.Root, 3);
+    const auto ChildB = Stage(B.Root, 7);
+    auto* Orphan = A.World->SpawnActor<AFGBlueprintHologram>();
+    const TWeakObjectPtr<AFGBlueprintHologram> InvalidKey(Orphan);
+    Sessions.Add(InvalidKey, MakeShared<FSession>());
+    ManagedNudgeSkips.Add(Orphan, 5);
+    Orphan->Destroy();
+    TestFalse(TEXT("Stale root is invalid before cleanup"), InvalidKey.IsValid());
+    TestTrue(TEXT("Both prepared rail plans exist before shutdown"),
+        FSFBlueprintRailSeams::IsPrepared(A.Root) && FSFBlueprintRailSeams::IsPrepared(B.Root));
+
+    A.Service->Shutdown();
+    A.Service->Shutdown();
+    TestFalse(TEXT("World A retired its rail plan"), FSFBlueprintRailSeams::IsPrepared(A.Root));
+    TestFalse(TEXT("World A destroyed its rail preview"), ChildA.IsValid());
+    TestFalse(TEXT("World A removed its nudge state"), ManagedNudgeSkips.Contains(ChildA));
+    TestFalse(TEXT("A stale rail session was retired"), Sessions.Contains(InvalidKey));
+    TestFalse(TEXT("A stale nudge key was retired"), ManagedNudgeSkips.Contains(InvalidKey));
+    TestTrue(TEXT("World B still has its prepared rail plan"), FSFBlueprintRailSeams::IsPrepared(B.Root));
+    TestTrue(TEXT("World B rail preview is alive"), ChildB.IsValid());
+    TestEqual(TEXT("World B rail preview kept its nudge count"), ManagedNudgeSkips.FindRef(ChildB), 7u);
+    B.Service->Shutdown();
+    TestFalse(TEXT("World B can retire its own rail preview"), ChildB.IsValid());
+    return !HasAnyErrors();
+}
+#endif

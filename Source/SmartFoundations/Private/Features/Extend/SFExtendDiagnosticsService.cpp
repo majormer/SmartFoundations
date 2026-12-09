@@ -462,33 +462,6 @@ FSFBuildableSnapshot USFExtendDiagnosticsService::CaptureNearbyBuildables(float 
 
 void USFExtendDiagnosticsService::CapturePreviewSnapshot()
 {
-    // DISABLED: RadarPulse generates too much log output (~1400 lines per Extend)
-    // Re-enable for debugging by uncommenting the block below
-    /*
-    // Use RadarPulse service for enhanced capture (200m radius)
-    USFRadarPulseService* RadarPulse = Subsystem.IsValid() ? Subsystem->GetRadarPulseService() : nullptr;
-    if (RadarPulse)
-    {
-        // Capture with RadarPulse (200m = 20000cm)
-        FSFRadarPulseSnapshot PulseSnapshot = RadarPulse->CaptureSnapshot(20000.0f, TEXT("EXTEND_PRE"));
-
-        // Flag EXTEND source objects
-        RadarPulse->FlagExtendSourceObjects(PulseSnapshot, GetCurrentTopology(), CurrentExtendTarget.Get());
-
-        // Cache for later comparison
-        RadarPulse->CacheSnapshot(TEXT("EXTEND_PRE"), PulseSnapshot);
-
-        // Log the snapshot with EXTEND source details
-        // RadarPulse->LogFlaggedObjects(PulseSnapshot, TEXT("ExtendSource"), true);  // DISABLED: Too verbose (~2000 lines)
-
-        bHasPreviewSnapshot = true;
-        SF_EXTEND_DIAGNOSTIC_LOG(LogSmartExtend, Log, TEXT("📡 RadarPulse: EXTEND preview snapshot captured (%d objects, %d EXTEND sources)"),
-            PulseSnapshot.TotalObjects, PulseSnapshot.ExtendSourceCount);
-        return;
-    }
-    */
-
-    // Fallback to legacy capture if RadarPulse unavailable
     PreviewSnapshot = CaptureNearbyBuildables(15000.0f);  // 150m
     bHasPreviewSnapshot = true;
 
@@ -639,41 +612,6 @@ void USFExtendDiagnosticsService::CapturePostBuildSnapshotAndLogDiff()
         return;
     }
 
-    // DISABLED: RadarPulse generates too much log output (~1400 lines per Extend)
-    // Re-enable for debugging by uncommenting the block below
-    /*
-    // Use RadarPulse service for enhanced capture and diff
-    USFRadarPulseService* RadarPulse = Subsystem.IsValid() ? Subsystem->GetRadarPulseService() : nullptr;
-    if (RadarPulse)
-    {
-        // Capture POST snapshot (200m = 20000cm)
-        FSFRadarPulseSnapshot PostSnapshot = RadarPulse->CaptureSnapshot(20000.0f, TEXT("EXTEND_POST"));
-
-        // Get the PRE snapshot from cache
-        FSFRadarPulseSnapshot PreSnapshot;
-        if (RadarPulse->GetCachedSnapshot(TEXT("EXTEND_PRE"), PreSnapshot))
-        {
-            // Compare and log the diff
-            FSFSnapshotDiff Diff = RadarPulse->CompareSnapshots(PreSnapshot, PostSnapshot);
-            RadarPulse->LogDiff(Diff, true);  // Verbose output
-
-            SF_EXTEND_DIAGNOSTIC_LOG(LogSmartExtend, Log, TEXT("📡 RadarPulse: EXTEND build diff - %d new, %d removed, %d modified"),
-                Diff.NewObjects.Num(), Diff.RemovedObjects.Num(), Diff.ModifiedObjects.Num());
-        }
-        else
-        {
-            // No PRE snapshot cached, just log the POST snapshot
-            RadarPulse->LogSnapshot(PostSnapshot, true);
-        }
-
-        // Clear cache
-        RadarPulse->ClearCache(TEXT("EXTEND_PRE"));
-        bHasPreviewSnapshot = false;
-        return;
-    }
-    */
-
-    // Fallback to legacy capture if RadarPulse unavailable
     FSFBuildableSnapshot PostBuildSnapshot = CaptureNearbyBuildables(15000.0f);  // 150m
 
     UE_LOG(LogSmartExtend, VeryVerbose, TEXT("📊 DIAG: Captured POST-BUILD snapshot - %d buildables within 150m"),
