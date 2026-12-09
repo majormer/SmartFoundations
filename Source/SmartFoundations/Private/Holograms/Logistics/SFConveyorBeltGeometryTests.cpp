@@ -4,6 +4,11 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 #include "Misc/AutomationTest.h"
+#include "Misc/ScopeExit.h"
+#include "UObject/UnrealType.h"
+#include "Engine/World.h"
+#include "Components/SplineComponent.h"
+#include "Holograms/Logistics/SFConveyorBeltHologram.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFConveyorBeltGeometryTest,
     "SmartFoundations.Conveyor.CanonicalGeometry",
@@ -105,6 +110,48 @@ bool FSFConveyorBeltGeometryTest::RunTest(const FString& Parameters)
     const FTransform OriginalIncomplete = Incomplete;
     TestFalse(TEXT("Missing spline does not change frame"), SFConveyorBeltGeometry::BakeActorRotation(Incomplete, Empty));
     TestTrue(TEXT("Incomplete transform is untouched"), Incomplete.Equals(OriginalIncomplete, 0.0));
+    return true;
+}
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FSFStraightBeltJoinTest,
+    "SmartFoundations.Conveyor.StraightBeltJoin", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+bool FSFStraightBeltJoinTest::RunTest(const FString& Parameters)
+{
+    UWorld* World = UWorld::CreateWorld(EWorldType::EditorPreview, false);
+    if (!TestNotNull(TEXT("Preview world"), World)) { return false; }
+    ON_SCOPE_EXIT { World->DestroyWorld(false); };
+    auto* Belt = World->SpawnActor<ASFConveyorBeltHologram>();
+    if (!TestNotNull(TEXT("Belt hologram"), Belt)) { return false; }
+    // The Starter Project Editor supplies stub native constructors. Give its hologram the
+    // spline component the distributed game creates before Smart receives the preview.
+    if (!Belt->GetSplineComponent())
+    {
+        auto* Slot = FindFProperty<FObjectPropertyBase>(AFGSplineHologram::StaticClass(), TEXT("mSplineComponent"));
+        if (!TestNotNull(TEXT("Native spline property"), Slot)) { return false; }
+        auto* Spline = NewObject<USplineComponent>(Belt);
+        Belt->SetRootComponent(Spline);
+        Spline->RegisterComponent();
+        Slot->SetObjectPropertyValue_InContainer(Belt, Spline);
+    }
+    Belt->SetRoutingMode(2);
+    const FVector Start(-43600, 323300, 3000);
+    for (const FVector& Axis : {FVector::RightVector, FRotator(0, 30, 0).Vector()})
+    {
+        const FVector End = Start + Axis * 200;
+        // The Editor also stubs native mesh refresh. Assert the geometry Smart hands off to construction.
+        Belt->TryUseBuildModeRouting(Start, Axis, End, -Axis);
+        const auto& Points = Belt->GetSplineData();
+        if (!TestTrue(TEXT("Both endpoints exist"), Points.Num() >= 2)) { return false; }
+        const FTransform Frame = Belt->GetSplineComponent()->GetComponentTransform();
+        TestTrue(TEXT("Starts on sending port"), Frame.TransformPosition(Points[0].Location).Equals(Start, 0.001));
+        TestTrue(TEXT("Ends on receiving port"), Frame.TransformPosition(Points.Last().Location).Equals(End, 0.001));
+        for (const FSplinePointData* Point : {&Points[0], &Points.Last()})
+        {
+            TestTrue(TEXT("Belt surface enters the join along the travel direction"),
+                Frame.TransformVector(Point->ArriveTangent).GetSafeNormal().Equals(Axis, 0.001));
+            TestTrue(TEXT("Belt surface leaves the join along the travel direction"),
+                Frame.TransformVector(Point->LeaveTangent).GetSafeNormal().Equals(Axis, 0.001));
+        }
+    }
     return true;
 }
 #endif

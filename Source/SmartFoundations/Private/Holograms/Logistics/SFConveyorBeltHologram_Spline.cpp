@@ -415,31 +415,12 @@ bool ASFConveyorBeltHologram::TryUseBuildModeRouting(
 	// 0=Auto, 1=2D, 2=Straight, 3=Curve
 	if (RoutingMode == 2)
 	{
-		// Straight: Force a simple 2-point spline (leave tangents as zero).
-		SetActorLocation(StartPos);
-		mSplineComponent->SetWorldLocation(StartPos);
-		mSplineData.Empty();
-		mSplineComponent->ClearSplinePoints();
-		
-		FSplinePointData Point0;
-		Point0.Location = StartPos;
-		Point0.ArriveTangent = FVector::ZeroVector;
-		Point0.LeaveTangent = FVector::ZeroVector;
-		mSplineData.Add(Point0);
-		
-		FSplinePointData Point1;
-		Point1.Location = EndPos;
-		Point1.ArriveTangent = FVector::ZeroVector;
-		Point1.LeaveTangent = FVector::ZeroVector;
-		mSplineData.Add(Point1);
-		
-		FTransform SplineTransform = mSplineComponent->GetComponentTransform();
-		for (int32 i = 0; i < mSplineData.Num(); i++)
+		// Use the belt's own Straight mode so both ends retain the directions used to draw the belt.
+		if (ApplyBeltBuildModeRouting(RoutingMode, StartPos, StartNormal, EndPos, EndNormal))
 		{
-			mSplineData[i].Location = SplineTransform.InverseTransformPosition(mSplineData[i].Location);
-			mSplineData[i].ArriveTangent = SplineTransform.InverseTransformVector(mSplineData[i].ArriveTangent);
-			mSplineData[i].LeaveTangent = SplineTransform.InverseTransformVector(mSplineData[i].LeaveTangent);
+			return true;
 		}
+		// The native router already generated a fallback spline. Validate that result below.
 	}
 	else if (RoutingMode == 3)
 	{

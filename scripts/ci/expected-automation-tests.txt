@@ -50,6 +50,7 @@ SmartFoundations.Construction.PipePassthrough.SavedEnds
 SmartFoundations.Controls.CounterResetMirror
 SmartFoundations.Controls.ExpandedGrid
 SmartFoundations.Conveyor.CanonicalGeometry
+SmartFoundations.Conveyor.StraightBeltJoin
 SmartFoundations.Dismantle.BlueprintReassignedMembers
 SmartFoundations.Dismantle.BlueprintSeamGroupOwnership
 SmartFoundations.Dismantle.PipelineIndicatorGrouping
