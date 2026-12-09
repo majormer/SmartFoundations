@@ -7,25 +7,47 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 > **Audience note:** This changelog is read by players, not developers. Entries should describe what players experience — what was broken, what it felt like, and what's better now. Class names, internal APIs, and implementation details belong in code comments or design docs, not here. Unless an entry says otherwise, changes apply to both single-player and multiplayer.
 
-## [35.1.8] - Unreleased
+## [35.1.8] - 2026-12-08
 
 ### Fixed
 
-- **Straight belts between Blueprint copies** - Auto-Connect now builds a continuous belt surface at both ends of each connection. (Issue #600, reported by myaw)
+#### Blueprints, belts, lifts, and pipes
 
-- **Conveyor lifts between foundations** - A supported lift row now places across the shared edge of two level foundations at the positions shown in the preview. (Issue #646, reported by Beans42)
-- **Conveyor lift rows on rotated foundations** - Supported rows keep the facing you chose on angled foundations, including when the lifts face a different direction from the foundation underneath. (Issue #649, reported by Beans42, and #759)
-- **Large grids on dedicated servers** - When a scaled grid builds over several frames, the server now charges the materials shown for the whole grid. (Issue #750)
-- **Pipe tees in stacked rows** - Scaling pipe tees now connects neighboring tees along each row and feeds the machines beside them. The pipes follow the preview on each floor. (Issue #741, reported by Undead)
-- **Power cables in restored rows** - Restoring a row of Smelters now connects the power cable shown between them, including when the row is rotated. (Issue #745)
-- **Control names in the Controls menu** - Smart! keybind names and categories now follow the game language. Existing custom keybinds and deliberately unbound controls keep their settings. (Issue #703)
+- **Straight belts between Blueprint copies** - Auto-Connect now leaves a continuous belt surface at both ends of each join. On myaw's Line Blueprint, +2 m spacing connects all three lanes. At +1 m, the game considers the belt too short to build. (Issue #600, reported by myaw)
 - **Splitter grids with conveyor lifts** - Placing a splitter grid beside machines now builds the previewed belts and lifts for the displayed material cost, including when the rows are staggered. (Issue #739, reported by Erich Hartmann)
-- **Resuming Walking from existing conveyor belts** - You can place several steps of a conveyor row in one click on a dedicated server. Each lane stays connected to its starting belt. (Issue #752, reported by @StaliniumDev2)
-- **Refused Extend placements on dedicated servers** - If a copy needs more support, the full preview stays visible after you click. Add the missing support and you can place the same copy. (Issue #746)
-- **Extending machines through floor holes** - Extend finds supporting foundations inside placed Blueprints. If a copied conveyor lift floor hole has no support, the preview shows a foundation warning before you build. (Issue #652, reported by Gegenschein)
+- **Conveyor lifts between foundations** - A supported lift row now places across the shared edge of two level foundations at the positions shown in the preview. (Issue #646, reported by @Beans42)
+- **Conveyor lift rows on rotated foundations** - Supported rows keep the facing you chose on angled foundations, including when the lifts face a different direction from the foundation underneath. (Issue #649, reported by @Beans42. See also #759.)
+- **Conveyor lifts with Infinite Nudge** - Holding Large Adjustment keeps a previously nudged lift grid at its selected position so you can place it. (Issue #650, reported by @Beans42)
+- **Pipe tees in stacked rows** - Neighboring tees connect along each row and feed the machines beside them. Turning or replacing a tee in the middle of a preview updates the connections on either side. (Issue #741, reported by Undead. See also #687.)
+- **Pipe floor holes** - Auto-Connect picks the aligned side of a floor hole even when the pipe ends at a different height. Dismantling the pipe frees that side for a new connection. Loading an older factory also repairs affected connections made by Smart. (Issue #651, reported by @leanwrldd. See also #723.)
+- **Pipe tiers and styles** - The shortcuts, wheel, and Smart Panel offer the same unlocked choices. A scaled row of stackable pipeline supports uses the **To Building** tier you selected for it. (Issues #724 and #726)
+- **Auto-Connect defaults** - When Smart needs to use its fallback settings, stackable belt connections and Extend power are enabled, and Power Auto-Connect reserves one connection. Saved preferences still take priority. (Issue #661)
+
+#### Scaling, presets, and controls
+
+- **Named presets** - Saving over an existing Restore preset requires confirmation for that specific preset. Canceling or failing to save preserves the original. When you load a large grid preset, Smart waits for the complete layout and your confirmation before applying it. (Issues #655 and #707)
+- **Editing a grid in the Smart Panel** - Changing the count refreshes the grid once. Applying unchanged values or discarding an edit keeps the current preview in place. Adjusting spacing leaves other active belt previews alone, including another player's. (Issues #663, #693, and #731)
+- **Overlapping shortcuts** - Keep holding U after releasing Spacing and the wheel continues to adjust your recipe or Auto-Connect setting. In Player Relative mode, holding Spacing and Stagger together selects Spacing until you release it. The axis control, arrow, and wheel follow the same adjustment. (Issues #734 and #735)
+- **Curved rows** - The HUD shows the radius of the row you are previewing, including its spacing along the build direction. This also works for extended and restored rows. Layouts without a single radius show the angle. (Issue #714)
+- **Control names and belt tiers** - Smart! keybind names in the Controls menu follow the game language. The HUD shows each belt tier once in that language when you change it. Existing custom and unbound controls keep their settings. (Issues #703 and #669)
+- **Wall floodlights** - The HUD shows Power Chain when the row runs along the wall. (Issue #660)
+- **Direction arrows** - Canceling a preview also cancels any direction arrows still waiting to appear on it. (Issue #677)
+- **Modded factory spacing** - Scaled machines keep the spacing shown in the preview when placed, including on rotated foundations. Verified with Industrial Evolution Mk.2 Assemblers and Refineries on a dedicated server. (Issue #676)
+
+#### Extend, Restore, and Upgrade
+
+- **Extending through floor holes** - Extend finds supporting foundations inside placed Blueprints. If a copied conveyor lift floor hole has no support, the preview shows a foundation warning before you build. (Issue #652, reported by Gegenschein)
+- **Choosing an Extend source and direction** - Aiming and the Smart Panel both recognize the vanilla FICSMAS Gift Tree. Extend checks the next previewed cell for obstructions, including for rectangular modded factories rotated off the world grid. (Issues #713, #716, and #720)
+- **Water Extractor rows** - The Panel, HUD, and arrows offer the horizontal directions a Water Extractor can actually extend. (Issue #710)
+- **Power cables in restored rows** - Restoring a row of Smelters now connects the internal power wire shown in the preview, including when the row is rotated. (Issue #745)
 - **Upgrading mixed conveyor lines** - Network Scan can follow a modded belt to reach standard belts on the other side. Upgrade replaces only the supported belts and keeps the modded section connected. (Issue #675)
-- **Reconnecting a pipe floor hole** - Dismantling a pipe that Smart! attached frees the same side of the floor hole for a new pipe. (Issue #651, reported by leanwrldd)
-- **Conveyor lifts with Infinite Nudge** - Holding Large Adjustment keeps a previously nudged lift grid at its selected position so you can place it. (Issue #650, reported by Beans42)
+
+#### Multiplayer and dedicated servers
+
+- **Large grids** - When a dedicated server builds a scaled grid over several frames, it charges the displayed materials for the whole grid. (Issue #750)
+- **Resuming Walking from existing belts** - You can resume a multi-lane conveyor row and place several steps in one click. Each lane stays connected to its starting belt. Verified on a Windows dedicated server with nine starting belts and three new steps. (Issue #752, reported by @StaliniumDev2)
+- **Refused Extend placements** - If a copy needs more support, the full preview stays visible after you click on a dedicated server. Add the missing support and you can place the same copy. (Issue #746)
+- **Construction previews** - Nearby players can see a large curved preview even when its pieces arrive over several updates. Closing one world also preserves any Blueprint connection previews still active in another. (Issues #668 and #671)
 
 ## [35.1.7] - 2026-12-02
 
